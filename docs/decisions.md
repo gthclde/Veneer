@@ -21,7 +21,7 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
 | uBlock Origin | 1.77.0 | git tags of github.com/gorhill/uBlock | Not bundled yet; that is spike 1. |
 | compileSdk | 37.2 | SDK repository (dl.google.com/android/repository) | **Deviation:** brainstorm says 37 unless a 37.1-only API is needed. GeckoView 160 requires compiling against 37.2 and Compose UI 1.13 against 37.1, so the build fails on 37.0. |
 | targetSdk | 37 | | Unchanged. |
-| minSdk | 33 | | Proposed in the brainstorm; still awaiting confirmation or veto. |
+| minSdk | 33 | | Confirmed by the owner on 2026-11-23. |
 | Build tools | 37.0.0 | SDK repository | AGP 9.5 minimum is 36.0.0. |
 | JDK | 21 (toolchain), Java 17 bytecode | developer.android.com AGP 9.5 compatibility table (minimum 17) | Temurin 21 in CI. |
 | activity-compose / core-ktx | 1.13.0 / 1.19.1 | Google Maven | Latest stable. |
@@ -59,7 +59,8 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   uncompressed (the default; the library is mapped straight from the APK). Compressing
   native libraries (`useLegacyPackaging`) would bring the APK to roughly 130 MB but costs more
   storage after install, because Android then extracts the libraries. Left at the default.
-- minSdk 33: confirm or veto.
+- Going public: either this repo is flipped to public or a fresh repo is created; the owner
+  decides later. Until then, assume everything here (history, tags, releases) may become public.
 - Licence: undecided. No NewPipe code is copied.
 
 ## Spike results
