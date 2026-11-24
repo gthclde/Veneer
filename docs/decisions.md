@@ -170,8 +170,8 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   and seek now use the player API (`playVideo`, `seekTo`), which restarts it. The "ended"
   state stays until playback starts again, and YouTube's own controls, end screen and pause
   overlays are hidden by the adapter's CSS (the app has its own controls).
-- **2026-11-24 — Subtitles** are 1.1 scope in the brainstorm; tracked in #8 until the owner
-  decides whether they move into 1.0.
+- **2026-11-24 — Subtitles stay in 1.1** (owner), tracked in #8. Seek-bar preview frames are
+  in the backlog as #9 (from YouTube's storyboard sprites; version not decided).
 
 ## Open items
 
