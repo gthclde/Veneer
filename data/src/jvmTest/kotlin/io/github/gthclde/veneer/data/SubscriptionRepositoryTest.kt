@@ -1,0 +1,96 @@
+package io.github.gthclde.veneer.data
+
+import io.github.gthclde.veneer.data.repo.HistoryRepository
+import io.github.gthclde.veneer.data.repo.SubscriptionRepository
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+class SubscriptionRepositoryTest {
+    private val db = inMemoryDatabase()
+    private val clock = FakeClock()
+    private val repo = SubscriptionRepository(db, clock)
+
+    @AfterTest
+    fun close() = db.close()
+
+    @Test
+    fun feedIsNewestFirstAcrossChannels() = runTest {
+        repo.subscribe("A", "Alpha")
+        repo.subscribe("B", "Beta")
+        repo.storeFeed("A", listOf(video("a1", "A", publishedAt = 10), video("a2", "A", publishedAt = 30)))
+        repo.storeFeed("B", listOf(video("b1", "B", publishedAt = 20)))
+
+        assertEquals(listOf("a2", "b1", "a1"), repo.observeFeed().first().map { it.video.id })
+    }
+
+    @Test
+    fun unsubscribingRemovesFeedButKeepsHistory() = runTest {
+        val history = HistoryRepository(db, FakeSettings(), clock)
+        repo.subscribe("A", "Alpha")
+        repo.storeFeed("A", listOf(video("a1", "A", publishedAt = 10)))
+        history.onPlaybackStarted(video("a1", "A"))
+
+        repo.unsubscribe("A")
+
+        assertTrue(repo.observeFeed().first().isEmpty())
+        assertFalse(repo.observeIsSubscribed("A").first())
+        assertEquals(listOf("a1"), history.observeHistory().first().map { it.video.id })
+    }
+
+    @Test
+    fun feedRefreshKeepsKnownDurations() = runTest {
+        repo.subscribe("A", "Alpha")
+        repo.storeFeed("A", listOf(video("a1", "A", publishedAt = 10, durationSeconds = 120)))
+        repo.storeFeed("A", listOf(video("a1", "A", publishedAt = 10, durationSeconds = null)))
+
+        assertEquals(120, repo.observeFeed().first().single().video.durationSeconds)
+    }
+
+    @Test
+    fun feedIsPrunedPerChannel() = runTest {
+        repo.subscribe("A", "Alpha")
+        val many = (1..(SubscriptionRepository.KEEP_PER_CHANNEL + 20)).map { video("v$it", "A", publishedAt = it.toLong()) }
+        repo.storeFeed("A", many)
+
+        val feed = repo.observeFeed().first()
+        assertEquals(SubscriptionRepository.KEEP_PER_CHANNEL, feed.size)
+        assertEquals("v${many.size}", feed.first().video.id)
+        assertNotNull(db.videos().get("v1"), "pruned feed entries keep their video rows")
+    }
+
+    @Test
+    fun refreshBookkeeping() = runTest {
+        repo.subscribe("A", "Alpha")
+        repo.subscribe("B", "Beta")
+        clock.advance(1_000)
+        repo.storeFeed("A", emptyList())
+        repo.markRefreshFailed("B")
+        repo.markRefreshFailed("B")
+
+        val subs = repo.observeSubscriptions().first().associateBy { it.channelId }
+        assertEquals(clock.now, subs.getValue("A").lastRefreshedAt)
+        assertEquals(2, subs.getValue("B").refreshFailures)
+
+        assertEquals(listOf("B"), repo.dueForRefresh(maxAgeMs = 500).map { it.channelId }, "A is fresh, B never refreshed")
+        clock.advance(10_000)
+        assertEquals(listOf("B", "A"), repo.dueForRefresh(maxAgeMs = 500).map { it.channelId }, "never refreshed first")
+    }
+
+    @Test
+    fun resubscribingKeepsTheOriginalDate() = runTest {
+        repo.subscribe("A", "Alpha")
+        val first = repo.observeSubscriptions().first().single().subscribedAt
+        clock.advance(5_000)
+        repo.subscribe("A", "Alpha (renamed)")
+
+        val sub = repo.observeSubscriptions().first().single()
+        assertEquals(first, sub.subscribedAt)
+        assertEquals("Alpha (renamed)", sub.name)
+    }
+}

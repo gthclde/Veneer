@@ -6,8 +6,6 @@ import java.util.zip.ZipInputStream
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.ksp)
-    alias(libs.plugins.room)
 }
 
 // The app version lives in exactly one place: version.properties in the repo root.
@@ -147,10 +145,6 @@ kotlin {
     }
 }
 
-room3 {
-    schemaDirectory("$projectDir/schemas")
-}
-
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -161,9 +155,7 @@ dependencies {
     implementation(libs.compose.material3)
     debugImplementation(libs.compose.ui.tooling)
 
-    implementation(libs.room.runtime)
-    implementation(libs.sqlite.bundled)
-    ksp(libs.room.compiler)
+    implementation(project(":data"))
 
     implementation(libs.media3.common)
     implementation(libs.media3.session)
