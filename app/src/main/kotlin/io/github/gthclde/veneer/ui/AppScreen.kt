@@ -24,7 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -123,7 +123,8 @@ fun AppScreen(
     BoxWithConstraints(
         Modifier.fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
-            .then(if (fullscreen) Modifier else Modifier.windowInsetsPadding(WindowInsets.systemBars)),
+            // safeDrawing = system bars, cutout and keyboard: the mini bar sits on the keyboard.
+            .then(if (fullscreen) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing)),
     ) {
         val width = maxWidth
         val height = maxHeight

@@ -416,6 +416,8 @@ class PlayerController(
 
     private fun onEnded(source: PlaySession) {
         val s = _state.value
+        // Reported once per end by the adapter; this also covers a late or repeated report.
+        if (s.phase == Phase.Ended || s.phase == Phase.Loading) return
         // Watched to the end: next time this video starts from the beginning.
         scope.launch { history.forgetPosition(source.videoId) }
         if (s.queue.hasNext) {

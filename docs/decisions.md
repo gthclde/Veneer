@@ -173,6 +173,17 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
 - **2026-11-24 — Subtitles stay in 1.1** (owner), tracked in #8. Seek-bar preview frames are
   in the backlog as #9 (from YouTube's storyboard sprites; version not decided).
 
+- **2026-11-24 — Adapter CSS is now an allow-list:** inside `#movie_player` only the video
+  container, YouTube's buffering spinner and the caption area (for subtitles, 1.1) are shown.
+  The owner's test showed a new end-screen grid that the old block-list missed; an allow-list
+  also covers whatever YouTube adds or renames later.
+- **2026-11-24 — End of a video from two signals:** the `ended` event of the video element and
+  YouTube's player state (`getPlayerState() == 0`); on a long video only the latter came, so the
+  queue did not move on. The adapter reports the end once per play, the controller ignores
+  repeats.
+- **2026-11-24 — Keyboard:** the app frame pads for `safeDrawing` (system bars, cutout and
+  keyboard, `adjustResize`), so the mini player sits on top of the keyboard while typing.
+
 ## Open items
 
 - **APK size.** See "APK size breakdown" below. Open choices: when to switch on R8, and
