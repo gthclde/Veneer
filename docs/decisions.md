@@ -106,6 +106,15 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   unavailable: YouTube's reason text). The full page is shown only for states the adapter
   does not recognise.
 
+- **2026-11-24 — Age restriction as reported by YouTube** (same test, log): `playabilityStatus`
+  is `LOGIN_REQUIRED` with reason "Sign in to confirm your age", and the response has no
+  formats at all. The adapter kept retrying to switch off autoplay every 3 s on that page;
+  the player core stops all page work once a video is reported unplayable.
+- **2026-11-24 — Workflow (owner).** One branch per pull request is fine. The owner tests each
+  pull request's APK; after the OK it is merged and the merge produces a new version. The
+  version is raised as the last commit of each pull request: minor for each Phase 2 step,
+  patch for fixes.
+
 ## Open items
 
 - **APK size.** See "APK size breakdown" below. Open choices: when to switch on R8, and
