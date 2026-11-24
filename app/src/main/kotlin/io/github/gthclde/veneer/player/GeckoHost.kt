@@ -1,0 +1,166 @@
+package io.github.gthclde.veneer.player
+
+import android.content.Context
+import io.github.gthclde.veneer.diagnostics.DebugLog
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
+import org.mozilla.geckoview.ContentBlocking
+import org.mozilla.geckoview.GeckoRuntime
+import org.mozilla.geckoview.GeckoRuntimeSettings
+import org.mozilla.geckoview.StorageController
+import org.mozilla.geckoview.WebExtension
+import org.mozilla.geckoview.WebExtensionController
+import java.util.concurrent.atomic.AtomicLong
+
+/**
+ * The one GeckoRuntime of the process, with the two built-in extensions: uBlock Origin and the
+ * Veneer adapter (all YouTube-specific CSS, JS and parsing, brainstorm Q12).
+ */
+class GeckoHost(context: Context) {
+    val runtime: GeckoRuntime = GeckoRuntime.create(
+        context,
+        GeckoRuntimeSettings.Builder()
+            .consoleOutput(false)
+            .aboutConfigEnabled(false)
+            .remoteDebuggingEnabled(false)
+            // No crash handler and no telemetry delegate are registered: nothing is reported.
+            .contentBlocking(
+                ContentBlocking.Settings.Builder()
+                    .antiTracking(ContentBlocking.AntiTracking.NONE) // uBlock Origin does the blocking
+                    .safeBrowsing(ContentBlocking.SafeBrowsing.NONE) // no list downloads from Google
+                    .build(),
+            )
+            .build(),
+    )
+
+    private val _adapter = MutableStateFlow<WebExtension?>(null)
+
+    /** The adapter extension once it is installed and allowed in private sessions. */
+    val adapter: StateFlow<WebExtension?> = _adapter
+
+    private val _ublockVersion = MutableStateFlow<String?>(null)
+    val ublockVersion: StateFlow<String?> = _ublockVersion
+
+    var ublockDashboardUrl: String? = null
+        private set
+
+    private var backgroundPort: WebExtension.Port? = null
+    private val pending = mutableMapOf<String, CompletableDeferred<JSONObject>>()
+    private val requestIds = AtomicLong()
+
+    /** Called for every message of the adapter's background script that is not a reply. */
+    var onBackgroundEvent: (JSONObject) -> Unit = {}
+
+    init {
+        clearLeftovers()
+        installExtensions()
+    }
+
+    /**
+     * Plays run in private sessions, which never write cookies or storage to disk. As a safety
+     * net, YouTube's and Google's site data is cleared at every start anyway. Extension storage
+     * (uBO's filter lists) is not touched.
+     */
+    private fun clearLeftovers() {
+        val storage = runtime.storageController
+        for (domain in listOf("youtube.com", "google.com", "googlevideo.com", "ytimg.com", "doubleclick.net")) {
+            storage.clearDataFromBaseDomain(domain, StorageController.ClearFlags.ALL)
+        }
+    }
+
+    private fun installExtensions() {
+        val controller = runtime.webExtensionController
+        controller.ensureBuiltIn(UBLOCK_URI, UBLOCK_ID).accept({ ext ->
+            if (ext == null) return@accept
+            ublockDashboardUrl = "${ext.metaData.baseUrl}dashboard.html#3p-filters.html"
+            DebugLog.add("uBO ${ext.metaData.version} installed, enabled=${ext.metaData.enabled}")
+            // uBO must always run; an earlier build could switch it off.
+            if (!ext.metaData.enabled) controller.enable(ext, WebExtensionController.EnableSource.USER)
+            controller.setAllowedInPrivateBrowsing(ext, true).accept(
+                { _ublockVersion.value = ext.metaData.version },
+                { DebugLog.add("uBO private-mode permission FAILED: $it") },
+            )
+        }, { DebugLog.add("uBO install FAILED: $it") })
+
+        controller.ensureBuiltIn(ADAPTER_URI, ADAPTER_ID).accept({ ext ->
+            if (ext == null) return@accept
+            ext.setMessageDelegate(backgroundDelegate, "veneerBg")
+            controller.setAllowedInPrivateBrowsing(ext, true).accept(
+                { allowed ->
+                    val ready = allowed ?: ext
+                    ready.setMessageDelegate(backgroundDelegate, "veneerBg")
+                    _adapter.value = ready
+                    DebugLog.add("adapter ${ready.metaData.version} ready")
+                },
+                { DebugLog.add("adapter private-mode permission FAILED: $it") },
+            )
+        }, { DebugLog.add("adapter install FAILED: $it") })
+    }
+
+    private val backgroundDelegate = object : WebExtension.MessageDelegate {
+        override fun onConnect(port: WebExtension.Port) {
+            backgroundPort = port
+            port.setDelegate(object : WebExtension.PortDelegate {
+                override fun onPortMessage(message: Any, port: WebExtension.Port) {
+                    if (message !is JSONObject) return
+                    val tag = message.optString("tag")
+                    val waiting = pending.remove(tag)
+                    if (waiting != null) waiting.complete(message) else onBackgroundEvent(message)
+                }
+
+                override fun onDisconnect(port: WebExtension.Port) {
+                    if (backgroundPort === port) backgroundPort = null
+                }
+            })
+        }
+    }
+
+    suspend fun awaitAdapter(): WebExtension = adapter.filterNotNull().first()
+
+    /** Number of cookies in Gecko's private store, or null if the background script did not answer. */
+    suspend fun privateCookieCount(): Int? {
+        val port = backgroundPort ?: return null
+        val tag = "req-${requestIds.incrementAndGet()}"
+        val reply = CompletableDeferred<JSONObject>()
+        pending[tag] = reply
+        port.postMessage(JSONObject().put("cmd", "cookieCount").put("tag", tag))
+        val answer = withTimeoutOrNull(REPLY_TIMEOUT_MS) { reply.await() }
+        pending.remove(tag)
+        return answer?.optJSONObject("stores")?.optInt("firefox-private", 0)
+    }
+
+    /**
+     * Gecko shares one cookie jar between all open private sessions and empties it only after
+     * the last one has closed. Waits (briefly) until it is empty, so the next play really
+     * starts as a new visitor.
+     */
+    suspend fun awaitPrivateDataGone(): Boolean {
+        repeat(PURGE_POLLS) {
+            val count = privateCookieCount()
+            if (count == 0) return true
+            delay(PURGE_POLL_MS)
+        }
+        DebugLog.add("private cookies still present after close; continuing")
+        return false
+    }
+
+    fun setPresetConsent(on: Boolean) {
+        backgroundPort?.postMessage(JSONObject().put("cmd", "presetConsent").put("on", on))
+    }
+
+    companion object {
+        private const val UBLOCK_URI = "resource://android/assets/extensions/ublock/"
+        private const val UBLOCK_ID = "uBlock0@raymondhill.net"
+        private const val ADAPTER_URI = "resource://android/assets/extensions/veneer/"
+        private const val ADAPTER_ID = "adapter@veneer.gthclde.github.io"
+        private const val REPLY_TIMEOUT_MS = 1_000L
+        private const val PURGE_POLLS = 15
+        private const val PURGE_POLL_MS = 100L
+    }
+}

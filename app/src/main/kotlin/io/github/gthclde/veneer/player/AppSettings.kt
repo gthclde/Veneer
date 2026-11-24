@@ -1,0 +1,44 @@
+package io.github.gthclde.veneer.player
+
+import android.content.Context
+import androidx.core.content.edit
+import io.github.gthclde.veneer.data.repo.PrivacySettings
+
+/**
+ * The app's settings, stored on the device. Defaults follow the brainstorm (Q14: history,
+ * resume and search history on, incognito off) and the owner's audio requirement (original
+ * audio track preferred). The settings screen arrives with Phase 2 step 6.
+ */
+class AppSettings(context: Context) : PrivacySettings {
+    private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    override var watchHistoryEnabled: Boolean
+        get() = prefs.getBoolean(KEY_WATCH_HISTORY, true)
+        set(value) = prefs.edit { putBoolean(KEY_WATCH_HISTORY, value) }
+
+    override var resumePlaybackEnabled: Boolean
+        get() = prefs.getBoolean(KEY_RESUME, true)
+        set(value) = prefs.edit { putBoolean(KEY_RESUME, value) }
+
+    override var searchHistoryEnabled: Boolean
+        get() = prefs.getBoolean(KEY_SEARCH_HISTORY, true)
+        set(value) = prefs.edit { putBoolean(KEY_SEARCH_HISTORY, value) }
+
+    override var incognito: Boolean
+        get() = prefs.getBoolean(KEY_INCOGNITO, false)
+        set(value) = prefs.edit { putBoolean(KEY_INCOGNITO, value) }
+
+    /** "original", a language code such as "de", or null to keep YouTube's choice. */
+    var audioLanguage: String?
+        get() = prefs.getString(KEY_AUDIO, AUDIO_ORIGINAL)
+        set(value) = prefs.edit { putString(KEY_AUDIO, value) }
+
+    companion object {
+        const val AUDIO_ORIGINAL = "original"
+        private const val KEY_WATCH_HISTORY = "watch_history"
+        private const val KEY_RESUME = "resume_playback"
+        private const val KEY_SEARCH_HISTORY = "search_history"
+        private const val KEY_INCOGNITO = "incognito"
+        private const val KEY_AUDIO = "audio_language"
+    }
+}

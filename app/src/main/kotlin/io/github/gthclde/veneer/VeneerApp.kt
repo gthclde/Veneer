@@ -1,39 +1,32 @@
 package io.github.gthclde.veneer
 
 import android.app.Application
-import io.github.gthclde.veneer.engine.CrashForensics
-import io.github.gthclde.veneer.engine.PlaybackEngine
-import io.github.gthclde.veneer.engine.SpikeLog
 import io.github.gthclde.veneer.data.db.VeneerDatabase
 import io.github.gthclde.veneer.data.openVeneerDatabase
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
+import io.github.gthclde.veneer.data.repo.HistoryRepository
+import io.github.gthclde.veneer.data.repo.WallClock
+import io.github.gthclde.veneer.diagnostics.CrashForensics
+import io.github.gthclde.veneer.diagnostics.DebugLog
+import io.github.gthclde.veneer.player.AppSettings
+import io.github.gthclde.veneer.player.GeckoHost
+import io.github.gthclde.veneer.player.PlayerController
 
+/**
+ * Process-wide objects, created on first use and only in the main process (Gecko's child
+ * processes run this class too but never ask for them).
+ */
 class VeneerApp : Application() {
-    /** Created on first use, and only in the main process (Gecko's child processes never ask). */
-    val engine: PlaybackEngine by lazy { PlaybackEngine(this) }
-
+    val settings: AppSettings by lazy { AppSettings(this) }
     val database: VeneerDatabase by lazy { openVeneerDatabase(this) }
-
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val clock = WallClock { System.currentTimeMillis() }
+    val history: HistoryRepository by lazy { HistoryRepository(database, settings, clock) }
+    val gecko: GeckoHost by lazy { GeckoHost(this) }
+    val player: PlayerController by lazy { PlayerController(gecko, history, settings) }
 
     override fun onCreate() {
         super.onCreate()
-        // Gecko's child processes run this class too; only the main process keeps the log.
         if (getProcessName() != packageName) return
-        SpikeLog.init(this)
+        DebugLog.init(this)
         CrashForensics.install(this)
-        // Proves on the device that Room's generated Android code opens the database.
-        appScope.launch {
-            val result = runCatching {
-                val subscriptions = database.subscriptions().getAll().size
-                val playlists = database.playlists().observeSummaries().first().size
-                "database ok: $subscriptions subscriptions, $playlists playlists"
-            }
-            SpikeLog.add(result.getOrElse { "database FAILED: $it" })
-        }
     }
 }

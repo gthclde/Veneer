@@ -8,8 +8,8 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import io.github.gthclde.veneer.MainActivity
-import io.github.gthclde.veneer.engine.PlaybackEngine
-import io.github.gthclde.veneer.engine.SpikeLog
+import io.github.gthclde.veneer.VeneerApp
+import io.github.gthclde.veneer.diagnostics.DebugLog
 
 /** Hosts the MediaSession so playback survives the activity and shows system controls. */
 class PlaybackService : MediaSessionService() {
@@ -18,7 +18,7 @@ class PlaybackService : MediaSessionService() {
 
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            SpikeLog.add("service: isPlaying=$isPlaying")
+            DebugLog.add("service: isPlaying=$isPlaying")
             val lock = wakeLock ?: return
             if (isPlaying) lock.acquire(WAKE_LOCK_TIMEOUT_MS) else if (lock.isHeld) lock.release()
         }
@@ -26,7 +26,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        val player = PlaybackEngine.get(this).player
+        val player = (application as VeneerApp).player.player
         wakeLock = (getSystemService(Context.POWER_SERVICE) as PowerManager)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "veneer:playback")
             .apply { setReferenceCounted(false) }
@@ -36,17 +36,17 @@ class PlaybackService : MediaSessionService() {
         )
         mediaSession = MediaSession.Builder(this, player).setSessionActivity(activity).build()
         player.addListener(listener)
-        SpikeLog.add("service: created")
+        DebugLog.add("service: created")
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
 
     override fun onDestroy() {
-        PlaybackEngine.get(this).player.removeListener(listener)
+        (application as VeneerApp).player.player.removeListener(listener)
         mediaSession?.release()
         mediaSession = null
         wakeLock?.takeIf { it.isHeld }?.release()
-        SpikeLog.add("service: destroyed")
+        DebugLog.add("service: destroyed")
         super.onDestroy()
     }
 

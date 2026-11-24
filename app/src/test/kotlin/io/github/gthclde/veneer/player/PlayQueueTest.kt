@@ -83,4 +83,11 @@ class PlayQueueTest {
         assertEquals(2L, q.skippedTo(2).current?.uid)
         assertEquals(listOf(1L), q.removed(2).uids())
     }
+
+    @Test
+    fun updateKeepsUidAndPosition() {
+        val q = PlayQueue().replaced(listOf(item(1), item(2))).updated(2) { it.copy(title = "Known", uid = 99) }
+        assertEquals(listOf(1L, 2L), q.uids())
+        assertEquals("Known", q.items[1].title)
+    }
 }

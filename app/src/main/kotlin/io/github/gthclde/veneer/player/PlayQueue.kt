@@ -7,6 +7,8 @@ data class QueueItem(
     val title: String,
     val channelName: String? = null,
     val durationSeconds: Long? = null,
+    /** Start here instead of the resume position (a shared link with a time). */
+    val startSeconds: Long? = null,
 )
 
 /**
@@ -65,6 +67,10 @@ data class PlayQueue(
         }
         return PlayQueue(remaining, newCurrent)
     }
+
+    /** Replaces one entry (for example once the page has told its title and duration). */
+    fun updated(uid: Long, transform: (QueueItem) -> QueueItem): PlayQueue =
+        copy(items = items.map { if (it.uid == uid) transform(it).copy(uid = uid) else it })
 
     /** Moves the entry at [from] to [to]; the current entry stays current. */
     fun moved(from: Int, to: Int): PlayQueue {

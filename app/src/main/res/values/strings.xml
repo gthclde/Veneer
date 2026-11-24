@@ -1,5 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Veneer</string>
-    <string name="debug_notice">Test build: this screen only exists to try out playback.</string>
+
+    <!-- Home -->
+    <string name="link_hint">YouTube link or video ID</string>
+    <string name="link_play">Play</string>
+    <string name="link_play_next">Play next</string>
+    <string name="link_enqueue">Add to queue</string>
+    <string name="link_invalid">No YouTube video found in that text.</string>
+    <string name="queue_title">Queue</string>
+    <string name="queue_empty">The queue is empty. Paste a YouTube link above or share one to Veneer from another app.</string>
+    <string name="queue_remove">Remove from queue</string>
+    <string name="queue_now_playing">Now playing</string>
+    <string name="open_diagnostics">Diagnostics</string>
+
+    <!-- Player -->
+    <string name="player_play">Play</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_next">Next</string>
+    <string name="player_previous">Previous</string>
+    <string name="player_replay">Play again</string>
+    <string name="player_speed_value">%1$s×</string>
+    <string name="player_time">%1$s / %2$s</string>
+    <string name="player_ad">Ad</string>
+    <string name="player_loading">Loading…</string>
+    <string name="player_ended">End of queue</string>
+    <string name="player_retry">Try again</string>
+    <string name="player_skip">Skip to next</string>
+    <string name="player_showing_page">The YouTube page is shown because the video did not start.</string>
+    <string name="player_back_to_player">Back to player</string>
+    <string name="blocked_age">This video is age-restricted. YouTube only plays it for a signed-in, age-verified account, and Veneer has no sign-in.</string>
+    <string name="blocked_bot">YouTube asks to confirm that you are not a bot. That needs a sign-in; trying again later often works.</string>
+    <string name="blocked_sign_in">YouTube only plays this video for a signed-in account.</string>
+    <string name="blocked_unavailable">This video cannot be played.</string>
+    <string name="blocked_reason">YouTube says: %1$s</string>
+
+    <!-- Diagnostics -->
+    <string name="diagnostics_title">Diagnostics</string>
+    <string name="diagnostics_back">Back</string>
+    <string name="diagnostics_versions">Veneer %1$s · uBlock Origin %2$s</string>
+    <string name="diagnostics_share_log">Share log</string>
+    <string name="diagnostics_clear_log">Clear log</string>
+    <string name="diagnostics_stats">Log player stats</string>
+    <string name="diagnostics_ublock">uBlock Origin filter lists</string>
+    <string name="diagnostics_log_header">Log (newest first)</string>
+    <string name="diagnostics_log_subject">Veneer diagnostics log</string>
 </resources>
