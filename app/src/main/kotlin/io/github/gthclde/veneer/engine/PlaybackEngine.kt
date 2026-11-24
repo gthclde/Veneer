@@ -420,12 +420,14 @@ class PlaybackEngine(appContext: Context) : PlayerCommands {
     }
 
     private fun applyTime(msg: JSONObject) {
-        val duration = msg.optDouble("dur").takeIf { it.isFinite() } ?: 0.0
+        // Non-finite values arrive as null (see content.js); keep the last known ones then.
+        val duration = msg.optDouble("dur").takeIf { it.isFinite() }
+        val position = msg.optDouble("pos").takeIf { it.isFinite() }
         _state.update {
             it.copy(
                 playing = !msg.optBoolean("paused"),
-                positionSec = msg.optDouble("pos", 0.0),
-                durationSec = duration,
+                positionSec = position ?: it.positionSec,
+                durationSec = duration ?: it.durationSec,
                 rate = msg.optDouble("rate", 1.0).toFloat(),
             )
         }

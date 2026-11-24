@@ -4,8 +4,12 @@
 
 const page = window.wrappedJSObject;
 const port = browser.runtime.connectNative("veneer");
+// Every message goes through a JSON round trip: GeckoView 160 cannot convert NaN or
+// Infinity (a video's duration during a stream switch, for example) and crashes the whole
+// app on them (NullPointerException in WebExtension.Port.portMessage).
+const clean = (value) => JSON.parse(JSON.stringify(value));
 const send = (type, data = {}) => {
-  try { port.postMessage({ type, t: Date.now(), ...data }); } catch (e) { /* port closed */ }
+  try { port.postMessage(clean({ type, t: Date.now(), ...data })); } catch (e) { /* port closed */ }
 };
 // Serialise page-owned objects with the page's own JSON so nothing crosses compartments.
 const pageJson = (value) => {

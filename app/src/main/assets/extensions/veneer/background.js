@@ -6,9 +6,11 @@
 const CONSENT_COOKIE = "SOCS=CAI";
 let presetConsent = true;
 
+// JSON round trip before every message: GeckoView crashes the app on NaN or Infinity.
+const clean = (value) => JSON.parse(JSON.stringify(value));
 let lastStoreId = null;
 let bgPort = null;
-const report = (msg) => { try { bgPort?.postMessage(msg); } catch (e) { /* not connected */ } };
+const report = (msg) => { try { bgPort?.postMessage(clean(msg)); } catch (e) { /* not connected */ } };
 
 browser.webRequest.onBeforeSendHeaders.addListener(
   (details) => {
@@ -68,16 +70,16 @@ function connect() {
   bgPort = port;
   port.onMessage.addListener(async (msg) => {
     if (msg.cmd === "cookieCount") {
-      port.postMessage({ type: "cookieCount", tag: msg.tag, ...(await countCookies()) });
+      port.postMessage(clean({ type: "cookieCount", tag: msg.tag, ...(await countCookies()) }));
     } else if (msg.cmd === "presetConsent") {
       presetConsent = !!msg.on;
-      port.postMessage({ type: "presetConsent", on: presetConsent });
+      port.postMessage(clean({ type: "presetConsent", on: presetConsent }));
     }
   });
   port.onDisconnect.addListener(() => {
     if (bgPort === port) bgPort = null;
     if (++attempts < 40) setTimeout(connect, 500);
   });
-  port.postMessage({ type: "bgReady", attempt: attempts });
+  port.postMessage(clean({ type: "bgReady", attempt: attempts }));
 }
 connect();

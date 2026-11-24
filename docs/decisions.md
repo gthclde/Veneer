@@ -164,9 +164,39 @@ Location seen by YouTube: Germany (EU consent rules apply).
   and playback stops. The form is hidden while the player-only CSS is on, so the real app
   must fall back to showing the full page when the player does not start (brainstorm Q12,
   graceful degradation).
-- **Quality changes still crash the app:** `tiny`, `small` and `medium` all crash it, also
-  with AV1 or with everything but H.264 hidden from YouTube. So it is not codec-specific.
-  The crash record could not be read yet: sharing the log failed because the whole log was
-  sent as intent text, which is too large. dev.6 shares it as a file.
+- **Quality changes still crash the app:** `tiny`, `small` and `medium` all crash it at once,
+  also with AV1 or everything but H.264 hidden, and also with GrapheneOS's exploit protection
+  compatibility mode on. Root cause found in run 3 (below).
 - **Ads:** none seen so far, but no video was watched for long.
+
+### Run 3 — 2026-11-24, build 0.1.0-dev.5 (log shared from dev.6)
+
+- **Crash cause found: GeckoView, not the decoder.** Every crash (quality change, and the
+  earlier autoplay one) is the same Java exception in the main thread:
+  `NullPointerException ... EventCallback.sendError` in `WebExtension$Port.portMessage`.
+  GeckoView 160 converts each port message to `org.json`, which rejects `NaN` and `Infinity`;
+  its error path then calls a callback that is null for port messages, and the app dies.
+  During a stream switch the video's duration is briefly not finite, and our time updates
+  carried it. Fix in dev.7: every message from the adapter goes through a JSON round trip,
+  which turns non-finite numbers into `null`. Worth reporting to Mozilla (owner's call).
+- **Start-time test, 20 plays each**, uBO on, YouTube seeing Germany:
+
+  | Mode | Played | Start min / median / max | Bot checks | Consent pages | Leftover cookies | Distinct visitors |
+  |---|---|---|---|---|---|---|
+  | Private | 20/20 | 3.8 / 4.5 / 6.8 s | 0 | 0 | 0 | 20 |
+  | Context | 20/20 | 4.0 / 4.5 / 8.2 s | 0 | 0 | 0 | 20 |
+
+  Each play holds 8 cookies while open and 0 after closing; the first request of every play
+  carried no cookies at all. With uBO on, the median start is about 1.2 s faster than run 1
+  (5.7 s without uBO).
+- **Private vs. context:** both isolate fully, but in context mode the cookies sit in Gecko's
+  normal (on-disk) cookie store until the session's data is cleared, so a crash mid-play
+  would leave them behind. Private sessions keep everything in memory. **Recommendation:
+  private sessions**, plus clearing all site data at app start as a safety net.
+- **Consent preset proven:** without it, YouTube shows its consent dialog (detected in 2 of 2
+  plays) and returns no visitor ID; playback starts and is paused by the dialog, again
+  after every attempt to resume. With the preset, never.
+- **Ads with uBO on:** 0 of 40 plays (8 s each). Not yet a long-viewing test.
+- **Codec filter:** YouTube picks VP9/AV1 at 1080p or 1440p within 2.5–5 s; with "no AV1"
+  the first frame was 320x240 and the switch up was not observed before the crash.
 
