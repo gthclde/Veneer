@@ -18,7 +18,8 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
 | Room | 3.0.3 (`androidx.room3`) | developer.android.com/jetpack/androidx/releases/room3 | 3.1.0 is alpha. With `androidx.sqlite:sqlite-bundled` 2.7.1 and the Room Gradle plugin (schemas in `app/schemas`). |
 | Media3 | 1.11.1 | developer.android.com/jetpack/androidx/releases/media3 | 1.12.0 is beta. |
 | GeckoView | 160.0.20261116130455 | maven.mozilla.org (`org.mozilla.geckoview:geckoview`) | **Deviation:** brainstorm says 161.x, which is not published yet (beta channel is already 162). Bump when 161 appears. |
-| uBlock Origin | 1.77.0 | git tags of github.com/gorhill/uBlock | Not bundled yet; that is spike 1. |
+| uBlock Origin | 1.77.0 | git tags of github.com/gorhill/uBlock | Official Firefox build from the GitHub release, fetched at build time and pinned by SHA-256. |
+| kotlinx-coroutines / lifecycle-runtime-ktx | 1.11.0 / 2.11.1 | Maven Central, Google Maven | Latest stable. |
 | compileSdk | 37.2 | SDK repository (dl.google.com/android/repository) | **Deviation:** brainstorm says 37 unless a 37.1-only API is needed. GeckoView 160 requires compiling against 37.2 and Compose UI 1.13 against 37.1, so the build fails on 37.0. |
 | targetSdk | 37 | | Unchanged. |
 | minSdk | 33 | | Confirmed by the owner on 2026-11-23. |
@@ -52,6 +53,24 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   Gradle files.
 - **2026-11-23 — Release builds are not minified yet.** R8 is switched on once there is real
   code to shrink and GeckoView's keep rules can be tested on a device.
+
+- **2026-11-24 — uBlock Origin is fetched at build time**, not committed: the `fetchUblock`
+  Gradle task downloads the signed Firefox build from uBO's GitHub release, verifies the
+  SHA-256 and unpacks it into the APK as a built-in GeckoView extension. F-Droid will need
+  this replaced by a source build or a vendored copy.
+- **2026-11-24 — The adapter is a second built-in WebExtension** (`assets/extensions/veneer`).
+  GeckoView has no "run this JavaScript" call; page scripts and CSS can only come from an
+  extension. All YouTube-specific CSS, JS and parsing live there (brainstorm Q12), and it
+  talks to the app over a native-messaging port.
+- **2026-11-24 — Consent is pre-set by request header, not by a stored cookie.** The adapter
+  adds `SOCS=CAI` ("reject all") to the Cookie header of YouTube requests that carry no
+  consent cookie. GeckoView has no API to write a cookie into a session before it loads.
+- **2026-11-24 — Gecko's own Safe Browsing and tracking protection are off.** Safe Browsing
+  would download lists from Google; the engine only ever loads youtube.com, and uBlock Origin
+  does the blocking. No crash handler and no telemetry delegate are registered.
+- **2026-11-24 — Media3's `SimpleBasePlayer` is used behind `@OptIn(UnstableApi)`.** It is the
+  intended base class for a player that mirrors an external one, but Media3 still marks it
+  unstable, so its API may change between Media3 releases.
 
 ## Open items
 
@@ -94,4 +113,10 @@ What can be saved:
 
 ## Spike results
 
-None yet.
+Numbers come from the debug screen on the owner's Pixel 9a (GrapheneOS, Android 17); the
+build sandbox has no device and cannot reach YouTube. Pending the first device run.
+
+Known before measuring (from uBlock Origin's design, to be confirmed on the device):
+the bundled uBO updates its **filter lists** by itself, on its own schedule, from the list
+servers. Its **code**, including the scriptlets YouTube ad blocking depends on, only changes
+when Veneer ships a newer uBO, because GeckoView does not update built-in extensions.

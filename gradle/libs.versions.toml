@@ -6,10 +6,13 @@ ksp = "2.3.14"
 composeBom = "2026.11.01"
 activity = "1.13.0"
 coreKtx = "1.19.1"
+lifecycle = "2.11.1"
 room = "3.0.3"
 sqlite = "2.7.1"
 media3 = "1.11.1"
 geckoview = "160.0.20261116130455"
+coroutines = "1.11.0"
+ublock = "1.77.0"
 junit = "4.13.2"
 
 [libraries]
@@ -24,8 +27,10 @@ room-runtime = { module = "androidx.room3:room3-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room" }
 sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
 media3-common = { module = "androidx.media3:media3-common", version.ref = "media3" }
+androidx-lifecycle-runtime-ktx = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version.ref = "lifecycle" }
 media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
 geckoview = { module = "org.mozilla.geckoview:geckoview", version.ref = "geckoview" }
+kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]

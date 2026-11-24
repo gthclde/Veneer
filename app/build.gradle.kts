@@ -1,4 +1,7 @@
+import java.net.URI
+import java.security.MessageDigest
 import java.util.Properties
+import java.util.zip.ZipInputStream
 
 plugins {
     alias(libs.plugins.android.application)
@@ -90,6 +93,48 @@ android {
     }
 }
 
+/**
+ * Downloads the official uBlock Origin Firefox build from its GitHub release, checks its
+ * SHA-256 and unpacks it as a built-in GeckoView extension under assets/extensions/ublock.
+ */
+abstract class FetchUblock : DefaultTask() {
+    @get:Input abstract val url: Property<String>
+    @get:Input abstract val sha256: Property<String>
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun fetch() {
+        val bytes = URI(url.get()).toURL().openStream().use { it.readBytes() }
+        val actual = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        check(actual == sha256.get()) { "uBlock Origin checksum mismatch: expected ${sha256.get()}, got $actual" }
+        val target = outputDir.get().asFile.resolve("extensions/ublock")
+        target.deleteRecursively()
+        ZipInputStream(bytes.inputStream()).use { zip ->
+            generateSequence { zip.nextEntry }.forEach { entry ->
+                val out = target.resolve(entry.name)
+                check(out.canonicalPath.startsWith(target.canonicalPath)) { "Unsafe zip entry ${entry.name}" }
+                if (entry.isDirectory) out.mkdirs() else {
+                    out.parentFile.mkdirs()
+                    out.outputStream().use { zip.copyTo(it) }
+                }
+            }
+        }
+    }
+}
+
+val ublockVersion = libs.versions.ublock.get()
+val fetchUblock = tasks.register<FetchUblock>("fetchUblock") {
+    url = "https://github.com/gorhill/uBlock/releases/download/$ublockVersion/uBlock0_$ublockVersion.firefox.signed.xpi"
+    sha256 = "894ea48dedd26a637ab98ba627ae70b7ed94798eabfd4b089f5e5e73524a24eb"
+    outputDir = layout.buildDirectory.dir("generated/ublock")
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(fetchUblock, FetchUblock::outputDir)
+    }
+}
+
 kotlin {
     jvmToolchain(21)
     compilerOptions {
@@ -105,6 +150,7 @@ room3 {
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.tooling.preview)
@@ -119,6 +165,7 @@ dependencies {
     implementation(libs.media3.session)
 
     implementation(libs.geckoview)
+    implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)
 }

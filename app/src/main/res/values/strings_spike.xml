@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Labels of the Phase 1 debug screen. Deliberately untranslated; removed with the screen. -->
+<resources>
+    <string name="spike_video_ids" translatable="false">Video IDs (first one is loaded; all are used in a batch)</string>
+    <string name="spike_isolate" translatable="false">player only</string>
+    <string name="spike_load" translatable="false">Load</string>
+    <string name="spike_close" translatable="false">Close + wipe</string>
+    <string name="spike_play" translatable="false">Play</string>
+    <string name="spike_pause" translatable="false">Pause</string>
+    <string name="spike_stats" translatable="false">Stats</string>
+    <string name="spike_pip" translatable="false">PiP</string>
+    <string name="spike_batch" translatable="false">Batch ×%1$d</string>
+    <string name="spike_batch_cancel" translatable="false">Cancel batch (%1$s)</string>
+    <string name="spike_cookies" translatable="false">Count cookies</string>
+    <string name="spike_ublock" translatable="false">uBO lists</string>
+    <string name="spike_share_log" translatable="false">Share log</string>
+    <string name="spike_clear_log" translatable="false">Clear log</string>
+</resources>
