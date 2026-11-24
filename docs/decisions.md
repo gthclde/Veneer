@@ -197,6 +197,5 @@ Location seen by YouTube: Germany (EU consent rules apply).
   plays) and returns no visitor ID; playback starts and is paused by the dialog, again
   after every attempt to resume. With the preset, never.
 - **Ads with uBO on:** 0 of 40 plays (8 s each). Not yet a long-viewing test.
-- **Codec filter:** YouTube picks VP9/AV1 at 1080p or 1440p within 2.5–5 s; with "no AV1"
-  the first frame was 320x240 and the switch up was not observed before the crash.
-
+- **Resolution:** the first frame is often 320x240; YouTube then moves to 1080p or 1440p
+  within 2.5–5 s (codec not yet read; the stats after a quality change will show it).
