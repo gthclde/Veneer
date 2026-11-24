@@ -88,8 +88,10 @@ private fun Shield(player: PlayerController) {
 private fun Controls(player: PlayerController, state: PlayerState) {
     var visible by remember { mutableStateOf(true) }
     var lastTouch by remember { mutableStateOf(0L) }
-    LaunchedEffect(visible, state.isPlaying, lastTouch) {
-        if (visible && state.isPlaying) {
+    var menuOpen by remember { mutableStateOf(false) }
+    // Hide after a while of no touch, but never while a menu is open.
+    LaunchedEffect(visible, state.isPlaying, lastTouch, menuOpen) {
+        if (visible && state.isPlaying && !menuOpen) {
             delay(CONTROLS_HIDE_MS)
             visible = false
         }
@@ -150,7 +152,12 @@ private fun Controls(player: PlayerController, state: PlayerState) {
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.weight(1f),
                 )
-                SpeedButton(player, state.rate)
+                SpeedButton(
+                    player = player,
+                    rate = state.rate,
+                    open = menuOpen,
+                    onOpenChange = { menuOpen = it; lastTouch = System.nanoTime() },
+                )
             }
         }
     }
@@ -174,17 +181,16 @@ private fun SeekBar(player: PlayerController, state: PlayerState, onTouch: () ->
 }
 
 @Composable
-private fun SpeedButton(player: PlayerController, rate: Float) {
-    var open by remember { mutableStateOf(false) }
+private fun SpeedButton(player: PlayerController, rate: Float, open: Boolean, onOpenChange: (Boolean) -> Unit) {
     Box {
-        TextButton(onClick = { open = true }) {
+        TextButton(onClick = { onOpenChange(true) }) {
             Text(stringResource(R.string.player_speed_value, formatRate(rate)), color = Color.White)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        DropdownMenu(expanded = open, onDismissRequest = { onOpenChange(false) }) {
             SPEEDS.forEach { speed ->
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.player_speed_value, formatRate(speed))) },
-                    onClick = { player.setRate(speed); open = false },
+                    onClick = { player.setRate(speed); onOpenChange(false) },
                 )
             }
         }
