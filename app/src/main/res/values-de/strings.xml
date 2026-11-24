@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="setup_headline">Noch nichts abzuspielen</string>
-    <string name="setup_body">Dieser Build zeigt nur, dass sich das Projekt bauen und installieren lässt. Die Wiedergabe folgt mit den nächsten Builds.</string>
-    <string name="setup_version">Version %1$s</string>
+    <string name="debug_notice">Testversion: Dieser Bildschirm dient nur zum Ausprobieren der Wiedergabe.</string>
 </resources>

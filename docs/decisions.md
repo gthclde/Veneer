@@ -18,7 +18,8 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
 | Room | 3.0.3 (`androidx.room3`) | developer.android.com/jetpack/androidx/releases/room3 | 3.1.0 is alpha. With `androidx.sqlite:sqlite-bundled` 2.7.1 and the Room Gradle plugin (schemas in `app/schemas`). |
 | Media3 | 1.11.1 | developer.android.com/jetpack/androidx/releases/media3 | 1.12.0 is beta. |
 | GeckoView | 160.0.20261116130455 | maven.mozilla.org (`org.mozilla.geckoview:geckoview`) | **Deviation:** brainstorm says 161.x, which is not published yet (beta channel is already 162). Bump when 161 appears. |
-| uBlock Origin | 1.77.0 | git tags of github.com/gorhill/uBlock | Not bundled yet; that is spike 1. |
+| uBlock Origin | 1.77.0 | git tags of github.com/gorhill/uBlock | Official Firefox build from the GitHub release, fetched at build time and pinned by SHA-256. |
+| kotlinx-coroutines / lifecycle-runtime-ktx | 1.11.0 / 2.11.1 | Maven Central, Google Maven | Latest stable. |
 | compileSdk | 37.2 | SDK repository (dl.google.com/android/repository) | **Deviation:** brainstorm says 37 unless a 37.1-only API is needed. GeckoView 160 requires compiling against 37.2 and Compose UI 1.13 against 37.1, so the build fails on 37.0. |
 | targetSdk | 37 | | Unchanged. |
 | minSdk | 33 | | Confirmed by the owner on 2026-11-23. |
@@ -52,6 +53,24 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   Gradle files.
 - **2026-11-23 — Release builds are not minified yet.** R8 is switched on once there is real
   code to shrink and GeckoView's keep rules can be tested on a device.
+
+- **2026-11-24 — uBlock Origin is fetched at build time**, not committed: the `fetchUblock`
+  Gradle task downloads the signed Firefox build from uBO's GitHub release, verifies the
+  SHA-256 and unpacks it into the APK as a built-in GeckoView extension. F-Droid will need
+  this replaced by a source build or a vendored copy.
+- **2026-11-24 — The adapter is a second built-in WebExtension** (`assets/extensions/veneer`).
+  GeckoView has no "run this JavaScript" call; page scripts and CSS can only come from an
+  extension. All YouTube-specific CSS, JS and parsing live there (brainstorm Q12), and it
+  talks to the app over a native-messaging port.
+- **2026-11-24 — Consent is pre-set by request header, not by a stored cookie.** The adapter
+  adds `SOCS=CAI` ("reject all") to the Cookie header of YouTube requests that carry no
+  consent cookie. GeckoView has no API to write a cookie into a session before it loads.
+- **2026-11-24 — Gecko's own Safe Browsing and tracking protection are off.** Safe Browsing
+  would download lists from Google; the engine only ever loads youtube.com, and uBlock Origin
+  does the blocking. No crash handler and no telemetry delegate are registered.
+- **2026-11-24 — Media3's `SimpleBasePlayer` is used behind `@OptIn(UnstableApi)`.** It is the
+  intended base class for a player that mirrors an external one, but Media3 still marks it
+  unstable, so its API may change between Media3 releases.
 
 ## Open items
 
@@ -94,4 +113,174 @@ What can be saved:
 
 ## Spike results
 
-None yet.
+Numbers come from the debug screen on the owner's Pixel 9a (GrapheneOS, Android 17); the
+build sandbox has no device and cannot reach YouTube.
+
+Known from uBlock Origin's design, to be confirmed on the device: the bundled uBO updates
+its **filter lists** by itself, on its own schedule, from the list servers. Its **code**,
+including the scriptlets YouTube ad blocking depends on, only changes when Veneer ships a
+newer uBO, because GeckoView does not update built-in extensions.
+
+### Run 1 — 2026-11-24, build 0.1.0-dev.4
+
+Location seen by YouTube: Germany (EU consent rules apply).
+
+- **uBO did not install** ("Extension is invalid"). Cause: AGP's default asset filter drops
+  folders starting with `_`, so uBO's `_locales` folder was missing from the APK. Fixed in
+  dev.5 by setting `ignoreAssetsPatterns`; all 672 files of the XPI are now in the APK.
+  Everything below therefore ran **without** an ad blocker.
+- **Adapter extension:** installs and runs, also in private sessions. Desktop Firefox 160 UA
+  confirmed; desktop viewport 980x552.
+- **Consent:** no consent page or dialog in 9 plays, with the "reject all" header preset.
+  Not yet shown that the page would appear without the preset (dev.5 has a switch for it).
+- **Isolation between plays (private mode):** every play got a different YouTube visitor ID
+  (9 of 9), and 0 cookies were left in any store after closing. Context mode not yet run.
+- **Player control:** play, pause, seek, speed 1.5x/2x work; isolation CSS shows the player only.
+- **Page data:** title, channel, channel ID, length, description, chapters and 20 related
+  videos read from `ytInitialPlayerResponse` / `ytInitialData` on every play. Chapters were
+  listed twice (the page holds them twice); de-duplicated in dev.5.
+- **Start-up time** (session opened → video playing), 9 plays: min 3.9 s, median 5.7 s,
+  max 7.0 s. Opening the session alone took about 1.1 s in most plays (up to 2.6 s), so
+  pre-opening the next session should save about a second.
+- **Bot checks:** 0 of 9 plays (all `playabilityStatus` OK).
+- **Ads:** the player response announced ads for 3 of the 6 videos (`adPlacements` 1), but
+  none was detected playing in the first seconds. To be re-checked with uBO on and off.
+- **Background audio** with screen off, **notification and lock-screen controls**, and
+  **picture-in-picture** work (owner's test).
+- **Two crashes, cause unknown yet:** (1) YouTube's own autoplay moved to the next video
+  after the countdown and the app died about 3 s later; (2) switching quality to `tiny`
+  (144p). Both change the video stream inside a running page, which points at the video
+  decoder, but there is no stack trace yet. dev.5 records the Android exit reason (including
+  native crashes) on the next start, and adds a codec filter (no AV1 / H.264 only) and more
+  quality steps to narrow it down.
+- **YouTube autoplay** was still on. dev.5 switches it off on every page and, as a safety net,
+  stops playback and closes the session if YouTube moves to another video anyway.
+
+### Run 2 — 2026-11-24, build 0.1.0-dev.5
+
+- **uBO installs and runs** (status line shows 1.77.0; its dashboard opens).
+- **YouTube autoplay is off:** the video stops at the end and nothing else happens; no crash.
+- **Consent preset proven:** with the preset switched off, YouTube shows its consent form
+  and playback stops. The form is hidden while the player-only CSS is on, so the real app
+  must fall back to showing the full page when the player does not start (brainstorm Q12,
+  graceful degradation).
+- **Quality changes still crash the app:** `tiny`, `small` and `medium` all crash it at once,
+  also with AV1 or everything but H.264 hidden, and also with GrapheneOS's exploit protection
+  compatibility mode on. Root cause found in run 3 (below).
+- **Ads:** none seen so far, but no video was watched for long.
+
+### Run 3 — 2026-11-24, build 0.1.0-dev.5 (log shared from dev.6)
+
+- **Crash cause found: GeckoView, not the decoder.** Every crash (quality change, and the
+  earlier autoplay one) is the same Java exception in the main thread:
+  `NullPointerException ... EventCallback.sendError` in `WebExtension$Port.portMessage`.
+  GeckoView 160 converts each port message to `org.json`, which rejects `NaN` and `Infinity`;
+  its error path then calls a callback that is null for port messages, and the app dies.
+  During a stream switch the video's duration is briefly not finite, and our time updates
+  carried it. Fix in dev.7: every message from the adapter goes through a JSON round trip,
+  which turns non-finite numbers into `null`. Worth reporting to Mozilla (owner's call).
+- **Start-time test, 20 plays each**, uBO on, YouTube seeing Germany:
+
+  | Mode | Played | Start min / median / max | Bot checks | Consent pages | Leftover cookies | Distinct visitors |
+  |---|---|---|---|---|---|---|
+  | Private | 20/20 | 3.8 / 4.5 / 6.8 s | 0 | 0 | 0 | 20 |
+  | Context | 20/20 | 4.0 / 4.5 / 8.2 s | 0 | 0 | 0 | 20 |
+
+  Each play holds 8 cookies while open and 0 after closing; the first request of every play
+  carried no cookies at all. With uBO on, the median start is about 1.2 s faster than run 1
+  (5.7 s without uBO).
+- **Private vs. context:** both isolate fully, but in context mode the cookies sit in Gecko's
+  normal (on-disk) cookie store until the session's data is cleared, so a crash mid-play
+  would leave them behind. Private sessions keep everything in memory. **Recommendation:
+  private sessions**, plus clearing all site data at app start as a safety net.
+- **Consent preset proven:** without it, YouTube shows its consent dialog (detected in 2 of 2
+  plays) and returns no visitor ID; playback starts and is paused by the dialog, again
+  after every attempt to resume. With the preset, never.
+- **Ads with uBO on:** 0 of 40 plays (8 s each). Not yet a long-viewing test.
+- **Resolution:** the first frame is often 320x240; YouTube then moves to 1080p or 1440p
+  within 2.5–5 s (codec not yet read; the stats after a quality change will show it).
+
+### Run 4 — 2026-11-24, build 0.1.0-dev.8
+
+- **Quality changes work** (`tiny`, `small`, `medium`); the NaN fix holds.
+- **Audio stays at full quality when video drops (hard requirement): confirmed.** The
+  playing audio is itag 251 (Opus, about 130–150 kbps, the best track the web player uses)
+  at 144p and 240p, with AV1 (itag 395), VP9 (278) and H.264 (160, 133, 134) video. The
+  video quality request only ever changes the video track.
+- **Ads:** none played in any test, also with uBO switched off (Despacito; a 3-hour talk
+  show watched for 10 minutes). The player response announced ads (`adPlacements` 1) for 3 of
+  14 loads. YouTube apparently serves few or no video ads to fresh visitors who rejected
+  consent; uBO stays in as the protection when that changes. A sponsored tile was visible on
+  the YouTube home page with uBO off.
+- **Touching the page breaks isolation:** dragging the video starts YouTube's own desktop
+  miniplayer, which moves the page to the home feed while the video keeps playing in a
+  corner. dev.9 puts a touch shield over the player (tap = play/pause, drags are taken by the
+  app) and hides YouTube's miniplayer; the shield is where the app's own controls go
+  (NewPipe-style drag-down to minimize: Phase 2).
+- **Audio language:** a German video started with an English track. YouTube picks the track
+  from the browser language (`hl=en_US` here, from the phone's locale) and can choose an
+  automatic dub. Requirement from the owner: a setting "always prefer the original audio
+  track", plus an optional preferred language for other users. dev.9 tries the player API
+  (`getAvailableAudioTracks` / `setAudioTrack`) and marks tracks as original or dub from the
+  format's `xtags` (`acont`).
+- **Private sessions overlap:** loading a new video while one is open opens the new private
+  session before the old one is gone, so Gecko does not purge the old private cookies at once
+  (8 still counted right after the close). The new session's first request still carried no
+  cookies. Phase 2: open the next session only after the previous one is fully closed and
+  check the first request, as the spike does.
+
+### Run 5 — 2026-11-24, build 0.1.0-dev.10
+
+- **Touch shield works:** dragging no longer moves the page; a tap plays/pauses; drags arrive
+  in the app (dy logged), ready for drag-down-to-minimize.
+- **Audio tracks are readable:** for `QxMuH1bjMwo` the player lists `en.3` ("English",
+  `acont=dubbed`, YouTube's default for an English browser) and `de.4` ("German original",
+  `acont=original`). The per-track language info comes from `getLanguageInfo()`.
+- **Switching did not stick:** `setAudioTrack` was called while the player still reported a
+  placeholder track (`und`); about 2 s later YouTube applied its own choice (English). The
+  `de` choice also matched the wrong track (the search hit "de" in the caption list). dev.11
+  waits for real playback, matches on the language ID only, verifies after 2 s and retries up
+  to 3 times.
+
+### Run 6 — 2026-11-24, build 0.1.0-dev.11
+
+- **Audio language works:** `original` and `de` switch `QxMuH1bjMwo` from the English dub
+  (`en.3`) to the German original (`de.4`) with one `setAudioTrack` call once playback runs;
+  `en` keeps `en.3`. The first 1–2 s still play in the dubbed language; choosing the track
+  before playback is tracked in issue #4.
+
+## Phase 1 summary (2026-11-24)
+
+| Spike | Result |
+|---|---|
+| 1. GeckoView + bundled uBO | Works (after keeping `_locales`). uBO 1.77.0 installs as a built-in extension, also in private sessions. Lists update on uBO's own schedule; its code only with app updates. No video ads were seen in any test, **also with uBO off**, so its effect on YouTube ads is not yet shown. |
+| 2. Private session per play, consent preset | Works. Consent never shown with the preset (shown without it). 0 cookies after closing; no cookie on the first request of any play; a new visitor ID every play. Private sessions preferred over context IDs (nothing on disk). |
+| 3. Desktop page, isolation, control, page data | Works. Desktop Firefox 160 UA; player-only CSS; play/pause/seek/speed/quality from JS; title, channel, description, chapters, 20 related videos and audio tracks from the page data. Touch shield needed (done). |
+| 4. Background audio | Works: screen off, notification and lock-screen controls via Media3. **Audio stays at itag 251 (Opus, best web track) when video drops to 144p/240p**, with AV1, VP9 and H.264. |
+| 5. Start-up and bot checks | Median 4.5 s from opening a session to playing (min 3.8, max 6.8; 20 plays, uBO on); 5.7 s without uBO. **0 bot checks in 60+ fresh-session plays.** |
+| 6. Picture-in-picture | Works, including auto-enter when leaving the app while playing. |
+
+Problems found and fixed in the spike: uBO's `_locales` dropped by AGP; GeckoView crashes the
+app on `NaN`/`Infinity` in extension messages (adapter sends JSON-clean messages); YouTube's
+autoplay (switched off); YouTube's miniplayer on drag (touch shield); audio dub (track switch).
+
+Open: rotation (#3), audio track before playback (#4), GeckoView `NaN` bug (report to Mozilla
+is the owner's call), consent/bot-check fallback UI, uBO list-update timing not observed,
+APK size (R8 not yet on), GeckoView 161 not yet on Maven.
+
+### Recommended changes to the plan
+
+1. **Private sessions, never two at once.** Gecko shares one cookie jar between all open
+   private sessions and purges it only when the last one closes. So the next play starts
+   only after the previous session is fully closed, and preloading the next video (brainstorm
+   Q6) would share a visitor between two plays; keep preload off unless that is acceptable.
+   Also clear all site data at app start.
+2. **Fallback when the player does not start** within a few seconds (consent dialog, bot
+   check, layout change): show the full page in the player area instead of a black box.
+3. **Own player controls over a touch shield** are required, not optional: any touch on the
+   page can trigger YouTube's own features.
+4. **Audio-language setting in 1.0:** "prefer original audio" (default on) and an optional
+   preferred language (owner's requirement).
+5. **Adapter rules:** every message JSON-clean; all selectors, page-data paths and player-API
+   calls stay in the adapter bundle (they already broke twice during the spike).
+
