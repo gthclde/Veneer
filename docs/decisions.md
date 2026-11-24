@@ -229,3 +229,16 @@ Location seen by YouTube: Germany (EU consent rules apply).
   cookies. Phase 2: open the next session only after the previous one is fully closed and
   check the first request, as the spike does.
 
+### Run 5 — 2026-11-24, build 0.1.0-dev.10
+
+- **Touch shield works:** dragging no longer moves the page; a tap plays/pauses; drags arrive
+  in the app (dy logged), ready for drag-down-to-minimize.
+- **Audio tracks are readable:** for `QxMuH1bjMwo` the player lists `en.3` ("English",
+  `acont=dubbed`, YouTube's default for an English browser) and `de.4` ("German original",
+  `acont=original`). The per-track language info comes from `getLanguageInfo()`.
+- **Switching did not stick:** `setAudioTrack` was called while the player still reported a
+  placeholder track (`und`); about 2 s later YouTube applied its own choice (English). The
+  `de` choice also matched the wrong track (the search hit "de" in the caption list). dev.11
+  waits for real playback, matches on the language ID only, verifies after 2 s and retries up
+  to 3 times.
+

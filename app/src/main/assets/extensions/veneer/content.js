@@ -237,50 +237,59 @@ function hookVideo(v) {
 
 // Audio language: launch.audio is "original", a language code such as "de", or absent
 // (leave YouTube's choice, which follows the browser language and may be an automatic dub).
-let audioHandled = false;
-function describeTrack(t) {
-  const d = {};
-  try { d.keys = Array.from(page.Object.keys(t)).slice(0, 20); } catch (e) { /* ignore */ }
-  try { d.json = pageJson(t); } catch (e) { /* ignore */ }
-  try { if (typeof t.getLanguageInfo === "function") d.lang = pageJson(t.getLanguageInfo()); } catch (e) { /* ignore */ }
-  return d;
+// YouTube applies its own track choice once playback has started, overriding anything set
+// earlier, so the switch waits for real playback and is checked and retried afterwards.
+let audioState = "idle"; // idle -> waiting -> done
+let audioAttempts = 0;
+let audioTargetId = null;
+function trackLangId(t) {
+  try { return typeof t.getLanguageInfo === "function" ? pageJson(t.getLanguageInfo())?.id ?? null : null; } catch (e) { return null; }
 }
-function applyAudioPreference() {
-  if (audioHandled || !launch.audio) return;
-  const p = player();
-  if (!p || typeof p.getAvailableAudioTracks !== "function") return;
-  let tracks;
-  try { tracks = Array.from(p.getAvailableAudioTracks() || []); } catch (e) { return; }
-  if (tracks.length === 0) return; // not ready yet, poll again
-  audioHandled = true;
-  const descs = tracks.map(describeTrack);
-  let current = null;
-  try { current = typeof p.getAudioTrack === "function" ? describeTrack(p.getAudioTrack()) : null; } catch (e) { /* ignore */ }
-  let target = launch.audio;
-  if (target === "original") {
+function resolveAudioTarget(ids) {
+  if (launch.audio === "original") {
     const pr = pageJson(page.ytInitialPlayerResponse);
     const formats = pr?.streamingData?.adaptiveFormats || [];
-    const original = formats.find((f) => f.audioTrack && audioContent(f.xtags) === "original")
-      || formats.find((f) => f.audioTrack?.audioIsDefault);
-    target = original?.audioTrack?.id || null;
+    const original = formats.find((f) => f.audioTrack && audioContent(f.xtags) === "original");
+    return original?.audioTrack?.id || null;
   }
-  let chosen = -1;
-  if (target) {
-    chosen = descs.findIndex((d) => JSON.stringify(d).includes(`"${target}`));
-    if (chosen < 0) {
-      const lang = target.split(/[.-]/)[0];
-      chosen = descs.findIndex((d) => JSON.stringify(d).includes(`"${lang}`));
-    }
+  // A language code: exact id first ("de.4"), then the language part ("de" of "de-DE.3").
+  return ids.find((id) => id === launch.audio)
+    || ids.find((id) => id && id.split(/[.-]/)[0] === launch.audio) || null;
+}
+function applyAudioPreference(v) {
+  if (!launch.audio || audioState === "done" || audioState === "waiting") return;
+  const p = player();
+  if (!p || typeof p.getAvailableAudioTracks !== "function" || typeof p.setAudioTrack !== "function") return;
+  // Wait for real playback: before that the player reports a placeholder track ("und").
+  if (!v || v.paused || v.currentTime < 0.5) return;
+  let tracks;
+  try { tracks = Array.from(p.getAvailableAudioTracks() || []); } catch (e) { return; }
+  const ids = tracks.map(trackLangId);
+  const currentId = trackLangId(p.getAudioTrack());
+  if (!currentId || currentId === "und") return;
+  if (audioTargetId === null) audioTargetId = resolveAudioTarget(ids);
+  const base = { wanted: launch.audio, target: audioTargetId, available: ids, current: currentId, attempt: audioAttempts };
+  if (!audioTargetId) {
+    audioState = "done";
+    send("audio", { ...base, result: tracks.length > 1 ? "no matching track" : "single track" });
+    return;
   }
-  let ok = false;
+  if (currentId === audioTargetId) {
+    audioState = "done";
+    send("audio", { ...base, result: "playing wanted track" });
+    return;
+  }
+  if (audioAttempts >= 3) {
+    audioState = "done";
+    send("audio", { ...base, result: "gave up" });
+    return;
+  }
+  audioAttempts++;
   let error = null;
-  if (chosen >= 0 && typeof p.setAudioTrack === "function") {
-    try { ok = p.setAudioTrack(tracks[chosen]) !== false; } catch (e) { error = String(e); }
-  }
-  send("audio", { wanted: launch.audio, target, chosen, ok, error, current, tracks: descs });
-  setTimeout(() => {
-    try { send("audio", { after: true, current: describeTrack(p.getAudioTrack()) }); } catch (e) { /* ignore */ }
-  }, 2000);
+  try { p.setAudioTrack(tracks[ids.indexOf(audioTargetId)]); } catch (e) { error = String(e); }
+  send("audio", { ...base, result: "switching", error });
+  audioState = "waiting";
+  setTimeout(() => { audioState = "idle"; }, 2000); // then the next poll verifies
 }
 
 // Autoplay belongs to the app's queue, so YouTube's own autoplay is switched off. If YouTube
@@ -309,7 +318,7 @@ function poll() {
   const v = video();
   if (v) hookVideo(v);
   guardAutonav(v);
-  applyAudioPreference();
+  applyAudioPreference(v);
   if (expectedVideoId && location.pathname !== "/watch" && !leftWatch) {
     leftWatch = true;
     send("autonav", { action: "left-watch-page", to: location.pathname });
