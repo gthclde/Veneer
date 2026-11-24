@@ -81,6 +81,10 @@ android {
 
     androidResources {
         generateLocaleConfig = true
+        // AGP's default also drops every asset folder whose name starts with "_", which
+        // removes uBlock Origin's _locales folder and makes Gecko reject the extension.
+        ignoreAssetsPatterns.clear()
+        ignoreAssetsPatterns.addAll(listOf("!.svn", "!.git", "!.ds_store", "!*.scc", "!CVS", "!thumbs.db", "!picasa.ini", "!*~"))
     }
 
     lint {

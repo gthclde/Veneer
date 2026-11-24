@@ -19,7 +19,7 @@ object SpikeLog {
     fun init(context: Context) {
         if (file != null) return
         file = File(context.filesDir, "spike-log.txt")
-        add("--- app start ${Instant.now()} ---")
+        add("--- app start ${Instant.now()} (${android.os.Build.FINGERPRINT}) ---")
     }
 
     fun add(message: String) {

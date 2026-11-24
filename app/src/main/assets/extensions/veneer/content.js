@@ -12,6 +12,44 @@ const pageJson = (value) => {
   try { return JSON.parse(page.JSON.stringify(value)); } catch (e) { return null; }
 };
 
+// Settings the app passes in the URL fragment, readable before any YouTube script runs:
+// #veneer=codecs:noav1 (or codecs:h264). The fragment is removed again straight away.
+const launch = (() => {
+  const m = location.hash.match(/veneer=([^&]*)/);
+  const opts = {};
+  if (m) {
+    for (const part of decodeURIComponent(m[1]).split(",")) {
+      const [k, v] = part.split(":");
+      opts[k] = v;
+    }
+    history.replaceState(history.state, "", location.href.replace(/#.*$/, ""));
+  }
+  return opts;
+})();
+const expectedVideoId = new URLSearchParams(location.search).get("v");
+
+// Codec filter: hide codecs from YouTube's capability checks so its player never picks them
+// (the same trick as the h264ify extension). Audio is never filtered.
+function codecBlocked(type) {
+  const t = String(type).toLowerCase();
+  if (!t.startsWith("video/")) return false;
+  if (launch.codecs === "noav1") return t.includes("av01");
+  if (launch.codecs === "h264") return t.includes("av01") || t.includes("vp9") || t.includes("vp09") || t.includes("vp8");
+  return false;
+}
+if (launch.codecs === "noav1" || launch.codecs === "h264") {
+  try {
+    const ms = page.MediaSource;
+    const original = ms.isTypeSupported;
+    exportFunction((type) => (codecBlocked(type) ? false : original.call(ms, type)), ms, { defineAs: "isTypeSupported" });
+    const proto = page.HTMLMediaElement.prototype;
+    const canPlay = proto.canPlayType;
+    exportFunction(function (type) { return codecBlocked(type) ? "" : canPlay.call(this, type); }, proto, { defineAs: "canPlayType" });
+  } catch (e) {
+    send("error", { where: "codec filter", error: String(e) });
+  }
+}
+
 const ISOLATION_CSS = `
 html, body { overflow: hidden !important; background: #000 !important; }
 #masthead-container, #secondary, #below, #chat, ytd-popup-container,
@@ -87,7 +125,9 @@ function readMeta() {
   }
   if (data) {
     const chapters = findAll(data, "macroMarkersListItemRenderer");
-    meta.chapters = chapters.slice(0, 50).map((c) => ({ title: text(c.title), at: text(c.timeDescription) }));
+    const seen = new Set();
+    meta.chapters = chapters.map((c) => ({ title: text(c.title), at: text(c.timeDescription) }))
+      .filter((c) => !seen.has(c.at + c.title) && seen.add(c.at + c.title)).slice(0, 50);
     const related = [
       ...findAll(data.contents?.twoColumnWatchNextResults?.secondaryResults, "compactVideoRenderer")
         .map((r) => ({ id: r.videoId, title: text(r.title) })),
@@ -111,6 +151,13 @@ function readStats() {
       try { stats[fn] = typeof p[fn] === "function" ? pageJson(p[fn]()) : "missing"; } catch (e) { stats[fn] = `error: ${e}`; }
     }
   }
+  // getVideoStats: fmt = video itag, afmt = audio itag actually playing.
+  const vs = stats.getVideoStats;
+  const sfn = stats.getStatsForNerds;
+  stats.summary = {
+    videoItag: vs?.fmt, audioItag: vs?.afmt,
+    codecs: sfn?.codecs, resolution: sfn?.resolution, quality: stats.getPlaybackQuality,
+  };
   if (v) {
     stats.video = { w: v.videoWidth, h: v.videoHeight, rate: v.playbackRate, paused: v.paused, t: v.currentTime, d: v.duration };
   }
@@ -144,7 +191,7 @@ port.onMessage.addListener((msg) => {
   }
 });
 
-send("hello", { url: location.href, ua: navigator.userAgent, w: window.innerWidth, h: window.innerHeight });
+send("hello", { url: location.href, ua: navigator.userAgent, w: window.innerWidth, h: window.innerHeight, launch });
 if (location.hostname.startsWith("consent.")) send("consent", { kind: "redirect", url: location.href });
 
 let hookedVideo = null;
@@ -155,6 +202,7 @@ let lastTimeSent = 0;
 function hookVideo(v) {
   if (hookedVideo === v) return;
   hookedVideo = v;
+  v.addEventListener("resize", () => send("resize", { w: v.videoWidth, h: v.videoHeight, pos: v.currentTime }));
   for (const ev of ["playing", "pause", "ended", "waiting", "ratechange", "error", "loadedmetadata", "seeked"]) {
     v.addEventListener(ev, () => send("video", {
       ev, pos: v.currentTime, dur: v.duration, rate: v.playbackRate, paused: v.paused, ad: adShowing,
@@ -168,9 +216,31 @@ function hookVideo(v) {
   });
 }
 
+// Autoplay belongs to the app's queue, so YouTube's own autoplay is switched off. If YouTube
+// moves to another video anyway, playback is held and the app decides what happens next.
+let autonavClickedAt = 0;
+let navigatedAway = null;
+function guardAutonav(v) {
+  const toggle = document.querySelector(".ytp-autonav-toggle-button");
+  if (toggle && toggle.getAttribute("aria-checked") === "true" && Date.now() - autonavClickedAt > 3000) {
+    autonavClickedAt = Date.now();
+    toggle.click();
+    send("autonav", { action: "switched-off" });
+  }
+  const current = new URLSearchParams(location.search).get("v");
+  if (expectedVideoId && current && current !== expectedVideoId && location.pathname === "/watch") {
+    if (navigatedAway !== current) {
+      navigatedAway = current;
+      send("autonav", { action: "blocked", to: current });
+    }
+    if (v && !v.paused) v.pause();
+  }
+}
+
 function poll() {
   const v = video();
   if (v) hookVideo(v);
+  guardAutonav(v);
   const mp = document.getElementById("movie_player");
   const ad = !!mp && (mp.classList.contains("ad-showing") || mp.classList.contains("ad-interrupting"));
   if (ad !== adShowing) {

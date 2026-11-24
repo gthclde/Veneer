@@ -114,9 +114,44 @@ What can be saved:
 ## Spike results
 
 Numbers come from the debug screen on the owner's Pixel 9a (GrapheneOS, Android 17); the
-build sandbox has no device and cannot reach YouTube. Pending the first device run.
+build sandbox has no device and cannot reach YouTube.
 
-Known before measuring (from uBlock Origin's design, to be confirmed on the device):
-the bundled uBO updates its **filter lists** by itself, on its own schedule, from the list
-servers. Its **code**, including the scriptlets YouTube ad blocking depends on, only changes
-when Veneer ships a newer uBO, because GeckoView does not update built-in extensions.
+Known from uBlock Origin's design, to be confirmed on the device: the bundled uBO updates
+its **filter lists** by itself, on its own schedule, from the list servers. Its **code**,
+including the scriptlets YouTube ad blocking depends on, only changes when Veneer ships a
+newer uBO, because GeckoView does not update built-in extensions.
+
+### Run 1 — 2026-11-24, build 0.1.0-dev.4
+
+Location seen by YouTube: Germany (EU consent rules apply).
+
+- **uBO did not install** ("Extension is invalid"). Cause: AGP's default asset filter drops
+  folders starting with `_`, so uBO's `_locales` folder was missing from the APK. Fixed in
+  dev.5 by setting `ignoreAssetsPatterns`; all 672 files of the XPI are now in the APK.
+  Everything below therefore ran **without** an ad blocker.
+- **Adapter extension:** installs and runs, also in private sessions. Desktop Firefox 160 UA
+  confirmed; desktop viewport 980x552.
+- **Consent:** no consent page or dialog in 9 plays, with the "reject all" header preset.
+  Not yet shown that the page would appear without the preset (dev.5 has a switch for it).
+- **Isolation between plays (private mode):** every play got a different YouTube visitor ID
+  (9 of 9), and 0 cookies were left in any store after closing. Context mode not yet run.
+- **Player control:** play, pause, seek, speed 1.5x/2x work; isolation CSS shows the player only.
+- **Page data:** title, channel, channel ID, length, description, chapters and 20 related
+  videos read from `ytInitialPlayerResponse` / `ytInitialData` on every play. Chapters were
+  listed twice (the page holds them twice); de-duplicated in dev.5.
+- **Start-up time** (session opened → video playing), 9 plays: min 3.9 s, median 5.7 s,
+  max 7.0 s. Opening the session alone took about 1.1 s in most plays (up to 2.6 s), so
+  pre-opening the next session should save about a second.
+- **Bot checks:** 0 of 9 plays (all `playabilityStatus` OK).
+- **Ads:** the player response announced ads for 3 of the 6 videos (`adPlacements` 1), but
+  none was detected playing in the first seconds. To be re-checked with uBO on and off.
+- **Background audio** with screen off, **notification and lock-screen controls**, and
+  **picture-in-picture** work (owner's test).
+- **Two crashes, cause unknown yet:** (1) YouTube's own autoplay moved to the next video
+  after the countdown and the app died about 3 s later; (2) switching quality to `tiny`
+  (144p). Both change the video stream inside a running page, which points at the video
+  decoder, but there is no stack trace yet. dev.5 records the Android exit reason (including
+  native crashes) on the next start, and adds a codec filter (no AV1 / H.264 only) and more
+  quality steps to narrow it down.
+- **YouTube autoplay** was still on. dev.5 switches it off on every page and, as a safety net,
+  stops playback and closes the session if YouTube moves to another video anyway.

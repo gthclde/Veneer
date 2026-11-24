@@ -30,13 +30,19 @@ import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.GeckoView
 import org.mozilla.geckoview.MediaSession
 import org.mozilla.geckoview.WebExtension
+import org.mozilla.geckoview.WebExtensionController
 import java.util.UUID
 
 /** How a play is kept apart from the previous one. Spike 2 compares the two. */
 enum class IsolationMode { PRIVATE, CONTEXT }
 
+/** Video codecs hidden from YouTube's player, to narrow down decoder problems. */
+enum class CodecMode(val fragment: String?) { ANY(null), NO_AV1("noav1"), H264("h264") }
+
 data class EngineState(
     val ublockVersion: String? = null,
+    val ublockEnabled: Boolean = true,
+    val presetConsent: Boolean = true,
     val adapterReady: Boolean = false,
     val sessionOpen: Boolean = false,
     val videoId: String? = null,
@@ -60,6 +66,8 @@ private class PlayRecord(val number: Int, val videoId: String, val mode: Isolati
     var firstPlayingMs: Long? = null
     var contentPlayingMs: Long? = null
     var consent: String? = null
+    var firstRequestCookies: List<String>? = null
+    var autonav: String? = null
     var playability: String? = null
     var playabilityReason: String? = null
     var adsShown = 0
@@ -77,6 +85,8 @@ private class PlayRecord(val number: Int, val videoId: String, val mode: Isolati
         .put("firstPlayingMs", firstPlayingMs ?: JSONObject.NULL)
         .put("contentPlayingMs", contentPlayingMs ?: JSONObject.NULL)
         .put("consent", consent ?: "none")
+        .put("firstRequestCookies", firstRequestCookies?.joinToString(",") ?: JSONObject.NULL)
+        .put("autonav", autonav ?: "none")
         .put("playability", playability ?: JSONObject.NULL)
         .put("reason", playabilityReason ?: "")
         .put("adsShown", adsShown)
@@ -101,6 +111,7 @@ class PlaybackEngine(appContext: Context) : PlayerCommands {
 
     private val runtime: GeckoRuntime
     private var adapter: WebExtension? = null
+    private var ublock: WebExtension? = null
     private var backgroundPort: WebExtension.Port? = null
 
     private var view: GeckoView? = null
@@ -139,8 +150,12 @@ class PlaybackEngine(appContext: Context) : PlayerCommands {
             SpikeLog.add("uBO installed: v${ext.metaData.version} in ${SystemClock.elapsedRealtime() - installStart} ms, enabled=${ext.metaData.enabled}, private=${ext.metaData.allowedInPrivateBrowsing}")
             _state.update { it.copy(ublockVersion = ext.metaData.version) }
             ublockBaseUrl = ext.metaData.baseUrl
+            ublock = ext
             controller.setAllowedInPrivateBrowsing(ext, true).accept(
-                { SpikeLog.add("uBO allowed in private mode: ${it?.metaData?.allowedInPrivateBrowsing}") },
+                {
+                    if (it != null) ublock = it
+                    SpikeLog.add("uBO allowed in private mode: ${it?.metaData?.allowedInPrivateBrowsing}")
+                },
                 { SpikeLog.add("uBO private-mode permission FAILED: $it") },
             )
         }, { SpikeLog.add("uBO install FAILED: $it") })
@@ -172,7 +187,14 @@ class PlaybackEngine(appContext: Context) : PlayerCommands {
             backgroundPort = port
             port.setDelegate(object : WebExtension.PortDelegate {
                 override fun onPortMessage(message: Any, port: WebExtension.Port) {
-                    SpikeLog.add("bg: $message")
+                    if (message is JSONObject && message.optString("type") == "firstRequestCookies") {
+                        val names = message.optJSONArray("names")
+                        val list = (0 until (names?.length() ?: 0)).map { names!!.getString(it) }
+                        record?.let { if (it.firstRequestCookies == null) it.firstRequestCookies = list }
+                        SpikeLog.add("FIRST REQUEST cookies=$list store=${message.optString("storeId")} private=${message.optBoolean("incognito")} consentPreset=${message.optBoolean("presetConsent")}")
+                    } else {
+                        SpikeLog.add("bg: $message")
+                    }
                 }
 
                 override fun onDisconnect(port: WebExtension.Port) {
@@ -199,7 +221,7 @@ class PlaybackEngine(appContext: Context) : PlayerCommands {
 
     // ---- sessions ----
 
-    fun start(videoId: String, mode: IsolationMode) {
+    fun start(videoId: String, mode: IsolationMode, codecs: CodecMode = CodecMode.ANY) {
         finish()
         val adapterExt = adapter
         if (adapterExt == null) {
@@ -292,12 +314,26 @@ class PlaybackEngine(appContext: Context) : PlayerCommands {
             it.copy(sessionOpen = true, videoId = videoId, title = "", channel = "", playing = false,
                 positionSec = 0.0, durationSec = 0.0, rate = 1f, adShowing = false)
         }
-        SpikeLog.add("=== play #${newRecord.number} $videoId mode=$mode ===")
+        SpikeLog.add("=== play #${newRecord.number} $videoId mode=$mode codecs=$codecs uBO=${_state.value.ublockEnabled} consentPreset=${_state.value.presetConsent} ===")
         newSession.open(runtime)
         view?.setSession(newSession)
         newSession.setActive(true)
-        newSession.loadUri("https://www.youtube.com/watch?v=$videoId")
+        val fragment = codecs.fragment?.let { "#veneer=codecs:$it" }.orEmpty()
+        newSession.loadUri("https://www.youtube.com/watch?v=$videoId$fragment")
         publish()
+    }
+
+    /** Counts the session's cookies while it is still open, then ends it. */
+    fun close() {
+        if (session == null) return
+        scope.launch { closeWithCookieCount() }
+    }
+
+    private suspend fun closeWithCookieCount() {
+        val rec = record ?: return finish()
+        sendBackground(JSONObject().put("cmd", "cookieCount").put("tag", "before close of play #${rec.number}"))
+        delay(COOKIE_COUNT_WAIT_MS)
+        if (record === rec) finish()
     }
 
     /** Ends the current play, wipes its data and logs its measurements. */
@@ -348,6 +384,7 @@ class PlaybackEngine(appContext: Context) : PlayerCommands {
                     if (!ad && rec.contentPlayingMs == null) rec.contentPlayingMs = rec.sinceStart()
                 }
                 SpikeLog.add("video $ev +${rec.sinceStart()} ms pos=${"%.1f".format(msg.optDouble("pos"))} rate=${msg.optDouble("rate")} ad=$ad")
+                if (ev == "ended") SpikeLog.add("ENDED: the app's queue would load the next item here")
                 applyTime(msg)
             }
             "time" -> applyTime(msg)
@@ -362,6 +399,22 @@ class PlaybackEngine(appContext: Context) : PlayerCommands {
                 SpikeLog.add("CONSENT seen: ${msg.optString("kind")}")
             }
             "isolation" -> _state.update { it.copy(isolated = msg.optBoolean("on")) }
+            "resize" -> SpikeLog.add("RESIZE +${rec.sinceStart()} ms ${msg.optInt("w")}x${msg.optInt("h")} at ${"%.1f".format(msg.optDouble("pos"))} s")
+            "stats" -> {
+                val stats = msg.optJSONObject("stats")
+                SpikeLog.add("STATS ${stats?.optJSONObject("summary")} video=${stats?.optJSONObject("video")}")
+                SpikeLog.add("stats detail: $stats")
+            }
+            "autonav" -> {
+                val action = msg.optString("action")
+                SpikeLog.add("AUTONAV $action ${msg.optString("to")}")
+                if (action == "blocked") {
+                    rec.autonav = "blocked:${msg.optString("to")}"
+                    close()
+                } else if (rec.autonav == null) {
+                    rec.autonav = action
+                }
+            }
             else -> SpikeLog.add("content: $msg")
         }
     }
@@ -419,10 +472,22 @@ class PlaybackEngine(appContext: Context) : PlayerCommands {
     override fun pause() = command("pause")
     override fun seekTo(positionMs: Long) = command("seek") { put("to", positionMs / 1000.0) }
     override fun setRate(rate: Float) = command("speed") { put("rate", rate.toDouble()) }
-    override fun stop() = finish()
+    override fun stop() = close()
 
     fun seekBy(seconds: Int) = command("seekBy") { put("by", seconds) }
-    fun setQuality(quality: String) = command("quality") { put("q", quality) }
+    fun setQuality(quality: String) {
+        command("quality") { put("q", quality) }
+        val rec = record ?: return
+        // Read back what actually plays once YouTube has switched streams.
+        scope.launch {
+            for (wait in listOf(8_000L, 12_000L)) {
+                delay(wait)
+                if (record !== rec) return@launch
+                SpikeLog.add("stats after quality=$quality:")
+                requestStats()
+            }
+        }
+    }
     fun requestStats() = command("stats")
     fun setIsolated(on: Boolean) {
         _state.update { it.copy(isolated = on) }
@@ -430,6 +495,27 @@ class PlaybackEngine(appContext: Context) : PlayerCommands {
     }
 
     fun countCookies() = sendBackground(JSONObject().put("cmd", "cookieCount").put("tag", "manual"))
+
+    fun setPresetConsent(on: Boolean) {
+        _state.update { it.copy(presetConsent = on) }
+        sendBackground(JSONObject().put("cmd", "presetConsent").put("on", on))
+    }
+
+    /** Switches uBlock Origin off and on, to compare ad behaviour with and without it. */
+    fun setUblockEnabled(on: Boolean) {
+        val ext = ublock ?: return SpikeLog.add("uBO not installed")
+        val controller = runtime.webExtensionController
+        val result = if (on) controller.enable(ext, WebExtensionController.EnableSource.USER)
+        else controller.disable(ext, WebExtensionController.EnableSource.USER)
+        result.accept(
+            { updated ->
+                if (updated != null) ublock = updated
+                _state.update { it.copy(ublockEnabled = updated?.metaData?.enabled ?: on) }
+                SpikeLog.add("uBO enabled=${updated?.metaData?.enabled}")
+            },
+            { SpikeLog.add("uBO enable/disable FAILED: $it") },
+        )
+    }
 
     /** Opens uBlock Origin's own dashboard, to inspect filter lists and their update times. */
     fun openUblockDashboard() {
@@ -449,14 +535,14 @@ class PlaybackEngine(appContext: Context) : PlayerCommands {
 
     // ---- batch measurement (spike 5) ----
 
-    fun runBatch(videoIds: List<String>, plays: Int, mode: IsolationMode) {
+    fun runBatch(videoIds: List<String>, plays: Int, mode: IsolationMode, codecs: CodecMode) {
         if (videoIds.isEmpty() || batchJob?.isActive == true) return
         batchJob = scope.launch {
             val firstIndex = finished.size
-            SpikeLog.add("##### batch start: $plays plays, mode=$mode #####")
+            SpikeLog.add("##### start-time test: $plays plays, mode=$mode codecs=$codecs uBO=${_state.value.ublockEnabled} #####")
             for (i in 0 until plays) {
                 _state.update { it.copy(batch = "${i + 1}/$plays") }
-                start(videoIds[i % videoIds.size], mode)
+                start(videoIds[i % videoIds.size], mode, codecs)
                 val rec = record ?: break
                 var waited = 0L
                 while (rec.contentPlayingMs == null && waited < PLAY_TIMEOUT_MS) {
@@ -465,7 +551,7 @@ class PlaybackEngine(appContext: Context) : PlayerCommands {
                     if (waited == AUTOPLAY_NUDGE_MS && rec.firstPlayingMs == null) command("play")
                 }
                 if (rec.contentPlayingMs != null) delay(WATCH_MS)
-                finish()
+                closeWithCookieCount()
                 delay(PAUSE_BETWEEN_PLAYS_MS)
             }
             summarise(finished.drop(firstIndex), mode)
@@ -488,6 +574,7 @@ class PlaybackEngine(appContext: Context) : PlayerCommands {
             .put("startMsMedian", times.getOrNull(times.size / 2) ?: JSONObject.NULL)
             .put("startMsMax", times.lastOrNull() ?: JSONObject.NULL)
             .put("consentSeen", records.count { it.consent != null })
+            .put("playsWithLeftoverCookies", records.count { r -> r.firstRequestCookies.orEmpty().any { it != "SOCS" } })
             .put("notPlayable", records.count { it.playability != null && it.playability != "OK" })
             .put("reasons", records.mapNotNull { it.playabilityReason }.distinct().joinToString(" | "))
             .put("playsWithAds", records.count { it.adsShown > 0 })
@@ -505,6 +592,7 @@ class PlaybackEngine(appContext: Context) : PlayerCommands {
         private const val AUTOPLAY_NUDGE_MS = 6_000L
         private const val WATCH_MS = 8_000L
         private const val PAUSE_BETWEEN_PLAYS_MS = 1_500L
+        private const val COOKIE_COUNT_WAIT_MS = 600L
 
         fun get(context: Context): PlaybackEngine = (context.applicationContext as VeneerApp).engine
     }

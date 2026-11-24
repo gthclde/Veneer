@@ -9,8 +9,11 @@
     <string name="spike_pause" translatable="false">Pause</string>
     <string name="spike_stats" translatable="false">Stats</string>
     <string name="spike_pip" translatable="false">PiP</string>
-    <string name="spike_batch" translatable="false">Batch ×%1$d</string>
-    <string name="spike_batch_cancel" translatable="false">Cancel batch (%1$s)</string>
+    <string name="spike_batch" translatable="false">Start-time test ×%1$d</string>
+    <string name="spike_batch_cancel" translatable="false">Cancel test (%1$s)</string>
+    <string name="spike_batch_hint" translatable="false">Start-time test: each round opens a fresh session, waits until the video plays, lets it play 8 s, then closes and wipes it. Short plays are intended; it measures start-up time, bot checks and leftover cookies.</string>
+    <string name="spike_ublock_on" translatable="false">uBO on</string>
+    <string name="spike_consent" translatable="false">consent preset</string>
     <string name="spike_cookies" translatable="false">Count cookies</string>
     <string name="spike_ublock" translatable="false">uBO lists</string>
     <string name="spike_share_log" translatable="false">Share log</string>

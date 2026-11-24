@@ -6,11 +6,27 @@
 const CONSENT_COOKIE = "SOCS=CAI";
 let presetConsent = true;
 
+let lastStoreId = null;
+let bgPort = null;
+const report = (msg) => { try { bgPort?.postMessage(msg); } catch (e) { /* not connected */ } };
+
 browser.webRequest.onBeforeSendHeaders.addListener(
   (details) => {
-    if (!presetConsent) return {};
     const headers = details.requestHeaders;
     const cookie = headers.find((h) => h.name.toLowerCase() === "cookie");
+    if (details.type === "main_frame") {
+      // Cookies the very first request of a play carries: anything here survived from earlier.
+      lastStoreId = details.cookieStoreId || lastStoreId;
+      report({
+        type: "firstRequestCookies",
+        url: details.url,
+        storeId: details.cookieStoreId,
+        incognito: details.incognito,
+        names: cookie ? cookie.value.split(";").map((c) => c.split("=")[0].trim()) : [],
+        presetConsent,
+      });
+    }
+    if (!presetConsent) return {};
     if (cookie) {
       if (/(^|;\s*)SOCS=/.test(cookie.value)) return {};
       cookie.value = `${cookie.value}; ${CONSENT_COOKIE}`;
@@ -25,7 +41,7 @@ browser.webRequest.onBeforeSendHeaders.addListener(
 
 async function countCookies() {
   const result = { stores: {}, total: 0, errors: [] };
-  let storeIds = ["firefox-default", "firefox-private"];
+  let storeIds = ["firefox-default", "firefox-private", ...(lastStoreId ? [lastStoreId] : [])];
   try {
     const stores = await browser.cookies.getAllCookieStores();
     storeIds = [...new Set([...storeIds, ...stores.map((s) => s.id)])];
@@ -49,6 +65,7 @@ async function countCookies() {
 let attempts = 0;
 function connect() {
   const port = browser.runtime.connectNative("veneerBg");
+  bgPort = port;
   port.onMessage.addListener(async (msg) => {
     if (msg.cmd === "cookieCount") {
       port.postMessage({ type: "cookieCount", tag: msg.tag, ...(await countCookies()) });
@@ -58,6 +75,7 @@ function connect() {
     }
   });
   port.onDisconnect.addListener(() => {
+    if (bgPort === port) bgPort = null;
     if (++attempts < 40) setTimeout(connect, 500);
   });
   port.postMessage({ type: "bgReady", attempt: attempts });

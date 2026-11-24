@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.gthclde.veneer.R
+import io.github.gthclde.veneer.engine.CodecMode
 import io.github.gthclde.veneer.engine.EngineState
 import io.github.gthclde.veneer.engine.IsolationMode
 import io.github.gthclde.veneer.engine.PlaybackEngine
@@ -65,6 +66,7 @@ fun SpikeScreen(
     val log by SpikeLog.lines.collectAsState()
     var videos by rememberSaveable { mutableStateOf(DEFAULT_VIDEOS) }
     var mode by rememberSaveable { mutableStateOf(IsolationMode.PRIVATE) }
+    var codecs by rememberSaveable { mutableStateOf(CodecMode.ANY) }
     val videoIds = videos.split(',', ' ', '\n').map { it.trim() }.filter { it.isNotEmpty() }
 
     Scaffold { padding ->
@@ -92,6 +94,19 @@ fun SpikeScreen(
                     IsolationMode.entries.forEach {
                         FilterChip(selected = mode == it, onClick = { mode = it }, label = { Text(it.name.lowercase()) })
                     }
+                    CodecMode.entries.forEach {
+                        FilterChip(selected = codecs == it, onClick = { codecs = it }, label = { Text(it.name.lowercase()) })
+                    }
+                    FilterChip(
+                        selected = state.ublockEnabled,
+                        onClick = { engine.setUblockEnabled(!state.ublockEnabled) },
+                        label = { Text(stringResource(R.string.spike_ublock_on)) },
+                    )
+                    FilterChip(
+                        selected = state.presetConsent,
+                        onClick = { engine.setPresetConsent(!state.presetConsent) },
+                        label = { Text(stringResource(R.string.spike_consent)) },
+                    )
                     FilterChip(
                         selected = state.isolated,
                         onClick = { engine.setIsolated(!state.isolated) },
@@ -99,10 +114,10 @@ fun SpikeScreen(
                     )
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button(onClick = { videoIds.firstOrNull()?.let { engine.start(it, mode) } }, enabled = state.adapterReady) {
+                    Button(onClick = { videoIds.firstOrNull()?.let { engine.start(it, mode, codecs) } }, enabled = state.adapterReady) {
                         Text(stringResource(R.string.spike_load))
                     }
-                    OutlinedButton(onClick = { engine.finish() }) { Text(stringResource(R.string.spike_close)) }
+                    OutlinedButton(onClick = { engine.close() }) { Text(stringResource(R.string.spike_close)) }
                     OutlinedButton(onClick = { if (state.playing) engine.pause() else engine.play() }) {
                         Text(stringResource(if (state.playing) R.string.spike_pause else R.string.spike_play))
                     }
@@ -111,16 +126,17 @@ fun SpikeScreen(
                     listOf(1f, 1.5f, 2f).forEach { rate ->
                         OutlinedButton(onClick = { engine.setRate(rate) }) { Text("${rate}x") }
                     }
-                    listOf("tiny", "hd720", "auto").forEach { q ->
+                    listOf("tiny", "small", "medium", "hd720", "auto").forEach { q ->
                         OutlinedButton(onClick = { engine.setQuality(q) }) { Text(q) }
                     }
                     OutlinedButton(onClick = { engine.requestStats() }) { Text(stringResource(R.string.spike_stats)) }
                     OutlinedButton(onClick = onEnterPip) { Text(stringResource(R.string.spike_pip)) }
                 }
+                Text(stringResource(R.string.spike_batch_hint), style = MaterialTheme.typography.labelSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (state.batch == null) {
                         listOf(5, 20).forEach { n ->
-                            Button(onClick = { engine.runBatch(videoIds, n, mode) }, enabled = state.adapterReady) {
+                            Button(onClick = { engine.runBatch(videoIds, n, mode, codecs) }, enabled = state.adapterReady) {
                                 Text(stringResource(R.string.spike_batch, n))
                             }
                         }
