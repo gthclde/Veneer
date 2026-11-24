@@ -143,6 +143,19 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   `OutlinedTextField` are deprecated; the player uses `SliderState` and the link field
   `TextFieldState`.
 
+- **2026-11-24 — Player sheet (step 2b).** One GeckoView that is resized between the expanded
+  position (top, 16:9; full screen in landscape) and the mini bar (bottom left, 64 dp high)
+  while dragging, so the page never has to move to another view. Drag the video down to
+  collapse, tap the mini bar to expand, Back collapses, the mini bar's close button empties the
+  queue. Vertical drags go to the sheet, horizontal drags are still kept from the page.
+- **2026-11-24 — Full screen:** landscape with the player expanded is full screen (system bars
+  hidden, swipe shows them). The full-screen button turns the screen to landscape, or hands
+  rotation back to the sensor.
+- **2026-11-24 — Video quality:** the effective quality is the lowest of the user's choice
+  (remembered across videos; "Auto" leaves it to YouTube), the data-saver cap on metered
+  networks (setting, off by default, switch in step 6), and 144p while the app is in the
+  background without picture-in-picture (brainstorm Q9; the audio track is unaffected, spike 4).
+
 ## Open items
 
 - **APK size.** See "APK size breakdown" below. Open choices: when to switch on R8, and
