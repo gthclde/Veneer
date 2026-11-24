@@ -24,12 +24,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
@@ -38,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.gthclde.veneer.R
+import io.github.gthclde.veneer.engine.AudioPref
 import io.github.gthclde.veneer.engine.CodecMode
 import io.github.gthclde.veneer.engine.EngineState
 import io.github.gthclde.veneer.engine.IsolationMode
@@ -67,6 +73,7 @@ fun SpikeScreen(
     var videos by rememberSaveable { mutableStateOf(DEFAULT_VIDEOS) }
     var mode by rememberSaveable { mutableStateOf(IsolationMode.PRIVATE) }
     var codecs by rememberSaveable { mutableStateOf(CodecMode.ANY) }
+    var audio by rememberSaveable { mutableStateOf(AudioPref.ORIGINAL) }
     val videoIds = videos.split(',', ' ', '\n').map { it.trim() }.filter { it.isNotEmpty() }
 
     Scaffold { padding ->
@@ -97,6 +104,9 @@ fun SpikeScreen(
                     CodecMode.entries.forEach {
                         FilterChip(selected = codecs == it, onClick = { codecs = it }, label = { Text(it.name.lowercase()) })
                     }
+                    AudioPref.entries.forEach {
+                        FilterChip(selected = audio == it, onClick = { audio = it }, label = { Text("audio ${it.name.lowercase()}") })
+                    }
                     FilterChip(
                         selected = state.ublockEnabled,
                         onClick = { engine.setUblockEnabled(!state.ublockEnabled) },
@@ -114,7 +124,7 @@ fun SpikeScreen(
                     )
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button(onClick = { videoIds.firstOrNull()?.let { engine.start(it, mode, codecs) } }, enabled = state.adapterReady) {
+                    Button(onClick = { videoIds.firstOrNull()?.let { engine.start(it, mode, codecs, audio) } }, enabled = state.adapterReady) {
                         Text(stringResource(R.string.spike_load))
                     }
                     OutlinedButton(onClick = { engine.close() }) { Text(stringResource(R.string.spike_close)) }
@@ -136,7 +146,7 @@ fun SpikeScreen(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (state.batch == null) {
                         listOf(5, 20).forEach { n ->
-                            Button(onClick = { engine.runBatch(videoIds, n, mode, codecs) }, enabled = state.adapterReady) {
+                            Button(onClick = { engine.runBatch(videoIds, n, mode, codecs, audio) }, enabled = state.adapterReady) {
                                 Text(stringResource(R.string.spike_batch, n))
                             }
                         }
@@ -161,6 +171,23 @@ private fun Player(engine: PlaybackEngine, modifier: Modifier) {
             factory = { context -> GeckoView(context).also(engine::attachView) },
             onRelease = engine::detachView,
             modifier = Modifier.fillMaxSize(),
+        )
+        // Touch shield: no touch reaches the page, where YouTube would open its own
+        // miniplayer or controls. The app's own player controls will live on this layer.
+        var dragY by remember { mutableFloatStateOf(0f) }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) { detectTapGestures(onTap = { engine.togglePlay() }) }
+                .pointerInput(Unit) {
+                    detectDragGestures(
+                        onDragStart = { dragY = 0f },
+                        onDragEnd = { SpikeLog.add("player drag ended, dy=${dragY.toInt()} px (down = minimize, Phase 2)") },
+                    ) { change, amount ->
+                        change.consume()
+                        dragY += amount.y
+                    }
+                },
         )
     }
 }

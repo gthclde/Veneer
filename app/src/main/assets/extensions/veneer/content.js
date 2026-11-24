@@ -57,7 +57,7 @@ if (launch.codecs === "noav1" || launch.codecs === "h264") {
 const ISOLATION_CSS = `
 html, body { overflow: hidden !important; background: #000 !important; }
 #masthead-container, #secondary, #below, #chat, ytd-popup-container,
-tp-yt-iron-overlay-backdrop, ytd-consent-bump-v2-lightbox, #guide, ytd-mini-guide-renderer {
+tp-yt-iron-overlay-backdrop, ytd-consent-bump-v2-lightbox, #guide, ytd-mini-guide-renderer, ytd-miniplayer {
   display: none !important;
 }
 #movie_player {
@@ -103,6 +103,16 @@ function findAll(root, key, out = [], depth = 0) {
   return out;
 }
 
+// xtags is a base64 protobuf; "acont" says whether an audio track is the original or a dub.
+function audioContent(xtags) {
+  if (!xtags) return undefined;
+  try {
+    const raw = atob(xtags.replace(/-/g, "+").replace(/_/g, "/"));
+    const m = raw.match(/acont[^a-z]*([a-z-]+)/);
+    return m ? m[1] : undefined;
+  } catch (e) { return undefined; }
+}
+
 const text = (node) => node?.simpleText ?? node?.runs?.map((r) => r.text).join("") ?? node?.content ?? "";
 
 function readMeta() {
@@ -123,7 +133,12 @@ function readMeta() {
       || text(pr.playabilityStatus?.errorScreen?.playerErrorMessageRenderer?.subreason);
     const formats = pr.streamingData?.adaptiveFormats || [];
     meta.audioFormats = formats.filter((f) => (f.mimeType || "").startsWith("audio/"))
-      .map((f) => ({ itag: f.itag, mime: f.mimeType, bitrate: f.bitrate, quality: f.audioQuality }));
+      .map((f) => ({
+        itag: f.itag, mime: f.mimeType, bitrate: f.bitrate, quality: f.audioQuality,
+        track: f.audioTrack ? { id: f.audioTrack.id, name: f.audioTrack.displayName, isDefault: f.audioTrack.audioIsDefault } : undefined,
+        content: audioContent(f.xtags),
+      }));
+    meta.audioTracks = [...new Map(meta.audioFormats.filter((f) => f.track).map((f) => [f.track.id, { ...f.track, content: f.content }])).values()];
     meta.videoFormatCount = formats.filter((f) => (f.mimeType || "").startsWith("video/")).length;
     meta.adPlacements = (pr.adPlacements || []).length + (pr.adSlots || []).length;
   }
@@ -220,10 +235,59 @@ function hookVideo(v) {
   });
 }
 
+// Audio language: launch.audio is "original", a language code such as "de", or absent
+// (leave YouTube's choice, which follows the browser language and may be an automatic dub).
+let audioHandled = false;
+function describeTrack(t) {
+  const d = {};
+  try { d.keys = Array.from(page.Object.keys(t)).slice(0, 20); } catch (e) { /* ignore */ }
+  try { d.json = pageJson(t); } catch (e) { /* ignore */ }
+  try { if (typeof t.getLanguageInfo === "function") d.lang = pageJson(t.getLanguageInfo()); } catch (e) { /* ignore */ }
+  return d;
+}
+function applyAudioPreference() {
+  if (audioHandled || !launch.audio) return;
+  const p = player();
+  if (!p || typeof p.getAvailableAudioTracks !== "function") return;
+  let tracks;
+  try { tracks = Array.from(p.getAvailableAudioTracks() || []); } catch (e) { return; }
+  if (tracks.length === 0) return; // not ready yet, poll again
+  audioHandled = true;
+  const descs = tracks.map(describeTrack);
+  let current = null;
+  try { current = typeof p.getAudioTrack === "function" ? describeTrack(p.getAudioTrack()) : null; } catch (e) { /* ignore */ }
+  let target = launch.audio;
+  if (target === "original") {
+    const pr = pageJson(page.ytInitialPlayerResponse);
+    const formats = pr?.streamingData?.adaptiveFormats || [];
+    const original = formats.find((f) => f.audioTrack && audioContent(f.xtags) === "original")
+      || formats.find((f) => f.audioTrack?.audioIsDefault);
+    target = original?.audioTrack?.id || null;
+  }
+  let chosen = -1;
+  if (target) {
+    chosen = descs.findIndex((d) => JSON.stringify(d).includes(`"${target}`));
+    if (chosen < 0) {
+      const lang = target.split(/[.-]/)[0];
+      chosen = descs.findIndex((d) => JSON.stringify(d).includes(`"${lang}`));
+    }
+  }
+  let ok = false;
+  let error = null;
+  if (chosen >= 0 && typeof p.setAudioTrack === "function") {
+    try { ok = p.setAudioTrack(tracks[chosen]) !== false; } catch (e) { error = String(e); }
+  }
+  send("audio", { wanted: launch.audio, target, chosen, ok, error, current, tracks: descs });
+  setTimeout(() => {
+    try { send("audio", { after: true, current: describeTrack(p.getAudioTrack()) }); } catch (e) { /* ignore */ }
+  }, 2000);
+}
+
 // Autoplay belongs to the app's queue, so YouTube's own autoplay is switched off. If YouTube
 // moves to another video anyway, playback is held and the app decides what happens next.
 let autonavClickedAt = 0;
 let navigatedAway = null;
+let leftWatch = false;
 function guardAutonav(v) {
   const toggle = document.querySelector(".ytp-autonav-toggle-button");
   if (toggle && toggle.getAttribute("aria-checked") === "true" && Date.now() - autonavClickedAt > 3000) {
@@ -245,6 +309,11 @@ function poll() {
   const v = video();
   if (v) hookVideo(v);
   guardAutonav(v);
+  applyAudioPreference();
+  if (expectedVideoId && location.pathname !== "/watch" && !leftWatch) {
+    leftWatch = true;
+    send("autonav", { action: "left-watch-page", to: location.pathname });
+  }
   const mp = document.getElementById("movie_player");
   const ad = !!mp && (mp.classList.contains("ad-showing") || mp.classList.contains("ad-interrupting"));
   if (ad !== adShowing) {

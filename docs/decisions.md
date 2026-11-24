@@ -199,3 +199,33 @@ Location seen by YouTube: Germany (EU consent rules apply).
 - **Ads with uBO on:** 0 of 40 plays (8 s each). Not yet a long-viewing test.
 - **Resolution:** the first frame is often 320x240; YouTube then moves to 1080p or 1440p
   within 2.5–5 s (codec not yet read; the stats after a quality change will show it).
+
+### Run 4 — 2026-11-24, build 0.1.0-dev.8
+
+- **Quality changes work** (`tiny`, `small`, `medium`); the NaN fix holds.
+- **Audio stays at full quality when video drops (hard requirement): confirmed.** The
+  playing audio is itag 251 (Opus, about 130–150 kbps, the best track the web player uses)
+  at 144p and 240p, with AV1 (itag 395), VP9 (278) and H.264 (160, 133, 134) video. The
+  video quality request only ever changes the video track.
+- **Ads:** none played in any test, also with uBO switched off (Despacito; a 3-hour talk
+  show watched for 10 minutes). The player response announced ads (`adPlacements` 1) for 3 of
+  14 loads. YouTube apparently serves few or no video ads to fresh visitors who rejected
+  consent; uBO stays in as the protection when that changes. A sponsored tile was visible on
+  the YouTube home page with uBO off.
+- **Touching the page breaks isolation:** dragging the video starts YouTube's own desktop
+  miniplayer, which moves the page to the home feed while the video keeps playing in a
+  corner. dev.9 puts a touch shield over the player (tap = play/pause, drags are taken by the
+  app) and hides YouTube's miniplayer; the shield is where the app's own controls go
+  (NewPipe-style drag-down to minimize: Phase 2).
+- **Audio language:** a German video started with an English track. YouTube picks the track
+  from the browser language (`hl=en_US` here, from the phone's locale) and can choose an
+  automatic dub. Requirement from the owner: a setting "always prefer the original audio
+  track", plus an optional preferred language for other users. dev.9 tries the player API
+  (`getAvailableAudioTracks` / `setAudioTrack`) and marks tracks as original or dub from the
+  format's `xtags` (`acont`).
+- **Private sessions overlap:** loading a new video while one is open opens the new private
+  session before the old one is gone, so Gecko does not purge the old private cookies at once
+  (8 still counted right after the close). The new session's first request still carried no
+  cookies. Phase 2: open the next session only after the previous one is fully closed and
+  check the first request, as the spike does.
+

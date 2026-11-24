@@ -39,6 +39,9 @@ enum class IsolationMode { PRIVATE, CONTEXT }
 /** Video codecs hidden from YouTube's player, to narrow down decoder problems. */
 enum class CodecMode(val fragment: String?) { ANY(null), NO_AV1("noav1"), H264("h264") }
 
+/** Which audio track to play: YouTube's choice (may be an automatic dub), the original, or a language. */
+enum class AudioPref(val fragment: String?) { YOUTUBE(null), ORIGINAL("original"), DE("de"), EN("en") }
+
 data class EngineState(
     val ublockVersion: String? = null,
     val ublockEnabled: Boolean = true,
@@ -221,7 +224,12 @@ class PlaybackEngine(appContext: Context) : PlayerCommands {
 
     // ---- sessions ----
 
-    fun start(videoId: String, mode: IsolationMode, codecs: CodecMode = CodecMode.ANY) {
+    fun start(
+        videoId: String,
+        mode: IsolationMode,
+        codecs: CodecMode = CodecMode.ANY,
+        audio: AudioPref = AudioPref.ORIGINAL,
+    ) {
         finish()
         val adapterExt = adapter
         if (adapterExt == null) {
@@ -314,11 +322,12 @@ class PlaybackEngine(appContext: Context) : PlayerCommands {
             it.copy(sessionOpen = true, videoId = videoId, title = "", channel = "", playing = false,
                 positionSec = 0.0, durationSec = 0.0, rate = 1f, adShowing = false)
         }
-        SpikeLog.add("=== play #${newRecord.number} $videoId mode=$mode codecs=$codecs uBO=${_state.value.ublockEnabled} consentPreset=${_state.value.presetConsent} ===")
+        SpikeLog.add("=== play #${newRecord.number} $videoId mode=$mode codecs=$codecs audio=$audio uBO=${_state.value.ublockEnabled} consentPreset=${_state.value.presetConsent} ===")
         newSession.open(runtime)
         view?.setSession(newSession)
         newSession.setActive(true)
-        val fragment = codecs.fragment?.let { "#veneer=codecs:$it" }.orEmpty()
+        val options = listOfNotNull(codecs.fragment?.let { "codecs:$it" }, audio.fragment?.let { "audio:$it" })
+        val fragment = if (options.isEmpty()) "" else "#veneer=" + options.joinToString(",")
         newSession.loadUri("https://www.youtube.com/watch?v=$videoId$fragment")
         publish()
     }
@@ -399,6 +408,7 @@ class PlaybackEngine(appContext: Context) : PlayerCommands {
                 SpikeLog.add("CONSENT seen: ${msg.optString("kind")}")
             }
             "isolation" -> _state.update { it.copy(isolated = msg.optBoolean("on")) }
+            "audio" -> SpikeLog.add("AUDIO $msg")
             "resize" -> SpikeLog.add("RESIZE +${rec.sinceStart()} ms ${msg.optInt("w")}x${msg.optInt("h")} at ${"%.1f".format(msg.optDouble("pos"))} s")
             "stats" -> {
                 val stats = msg.optJSONObject("stats")
@@ -477,6 +487,8 @@ class PlaybackEngine(appContext: Context) : PlayerCommands {
     override fun stop() = close()
 
     fun seekBy(seconds: Int) = command("seekBy") { put("by", seconds) }
+
+    fun togglePlay() = if (_state.value.playing) pause() else play()
     fun setQuality(quality: String) {
         command("quality") { put("q", quality) }
         val rec = record ?: return
@@ -537,14 +549,14 @@ class PlaybackEngine(appContext: Context) : PlayerCommands {
 
     // ---- batch measurement (spike 5) ----
 
-    fun runBatch(videoIds: List<String>, plays: Int, mode: IsolationMode, codecs: CodecMode) {
+    fun runBatch(videoIds: List<String>, plays: Int, mode: IsolationMode, codecs: CodecMode, audio: AudioPref) {
         if (videoIds.isEmpty() || batchJob?.isActive == true) return
         batchJob = scope.launch {
             val firstIndex = finished.size
-            SpikeLog.add("##### start-time test: $plays plays, mode=$mode codecs=$codecs uBO=${_state.value.ublockEnabled} #####")
+            SpikeLog.add("##### start-time test: $plays plays, mode=$mode codecs=$codecs audio=$audio uBO=${_state.value.ublockEnabled} #####")
             for (i in 0 until plays) {
                 _state.update { it.copy(batch = "${i + 1}/$plays") }
-                start(videoIds[i % videoIds.size], mode, codecs)
+                start(videoIds[i % videoIds.size], mode, codecs, audio)
                 val rec = record ?: break
                 var waited = 0L
                 while (rec.contentPlayingMs == null && waited < PLAY_TIMEOUT_MS) {
