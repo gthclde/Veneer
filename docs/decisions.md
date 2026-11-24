@@ -55,13 +55,42 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
 
 ## Open items
 
-- **APK size.** arm64 release APK is 229 MB, of which `libxul.so` is 155 MB stored
-  uncompressed (the default; the library is mapped straight from the APK). Compressing
-  native libraries (`useLegacyPackaging`) would bring the APK to roughly 130 MB but costs more
-  storage after install, because Android then extracts the libraries. Left at the default.
+- **APK size.** See "APK size breakdown" below. Open choices: when to switch on R8, and
+  whether to compress native libraries.
 - Going public: either this repo is flipped to public or a fresh repo is created; the owner
   decides later. Until then, assume everything here (history, tags, releases) may become public.
 - Licence: undecided. No NewPipe code is copied.
+
+## APK size breakdown
+
+Measured 2026-11-24 on the arm64-v8a APK (GeckoView 160.0.20261116130455).
+
+| Part | Debug (239 MB) | Release (229 MB) | What it is |
+|---|---|---|---|
+| `libxul.so` | 154.6 MB | 154.6 MB | The Gecko engine. Already stripped: 105 MB machine code, 28 MB read-only data, 15 MB unwind tables, no debug symbols. |
+| `assets/omni.ja` | 14.7 MB | 14.6 MB | Gecko's own JavaScript, UI resources and built-in extensions. |
+| Other Gecko libraries | 12.9 MB | 12.9 MB | Media codecs (7.9 MB), NSS crypto (4.1 MB), loader and helpers. |
+| Crash reporter libraries | 9.5 MB | 9.5 MB | `libcrashtools.so`, `libcrashhelper.so`. Shipped inside GeckoView; crash reporting is off. |
+| Dex (Kotlin/Java code) | 44.6 MB | 34.4 MB | Compose 8.5 MB, Media3 2.6 MB, Guava 1.3 MB, Kotlin 1.7 MB, GeckoView's Java side 0.7 MB, and more; nothing is shrunk yet. |
+| Room's bundled SQLite | 1.3 MB | 1.3 MB | `libsqliteJni.so`. |
+| Resources and the rest | 1.0 MB | 1.0 MB | |
+
+Gecko is 192 MB of the 229 MB, and it comes prebuilt from Mozilla, so it cannot be trimmed
+without building GeckoView ourselves.
+
+What can be saved:
+
+- **R8 shrinking (measured):** release dex drops from 34.4 MB to 3.5 MB; the arm64 release APK
+  from 229 MB to 198 MB. Not switched on yet because nothing has been tested on a device with
+  it. Debug builds (the pull-request APKs) stay unshrunk either way.
+- **Compressing native libraries (estimated, not built):** the libraries compress from 176 MB
+  to about 76 MB, so a shrunk release APK would be roughly 100 MB to download. Android then
+  extracts them at install, so storage used on the phone goes up to roughly 275 MB instead
+  of about 200 MB.
+- **Crash reporter libraries, 9.5 MB:** unused, but whether Gecko starts without them is
+  untested. Candidate for a later spike.
+- A custom GeckoView build could drop unused engine features. It is a heavy build and is the
+  same work F-Droid inclusion needs, so it belongs to that step.
 
 ## Spike results
 
