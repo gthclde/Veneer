@@ -1,0 +1,309 @@
+package io.github.gthclde.veneer.ui
+
+import android.graphics.Rect
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
+import io.github.gthclde.veneer.R
+import io.github.gthclde.veneer.player.PlayerController
+import io.github.gthclde.veneer.player.PlayerState
+import io.github.gthclde.veneer.player.QueueItem
+import io.github.gthclde.veneer.player.YouTubeLinks
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+private val MINI_HEIGHT = 64.dp
+private const val EXPANDED = 0f
+private const val COLLAPSED = 1f
+private const val FLING_VELOCITY = 1_000f
+
+/**
+ * The app's frame: home content underneath, and the player on top as a sheet that moves
+ * between expanded (video, title, queue) and a mini bar at the bottom. Drag the video down to
+ * collapse, tap the mini bar to expand, Back collapses. In landscape the expanded player is
+ * full-screen video.
+ */
+@Composable
+fun AppScreen(
+    player: PlayerController,
+    pictureInPicture: Boolean,
+    landscape: Boolean,
+    onToggleFullscreen: () -> Unit,
+    onFullscreenChange: (Boolean) -> Unit,
+    onPlayerBounds: (Rect) -> Unit,
+    onOpenDiagnostics: () -> Unit,
+) {
+    val state by player.state.collectAsState()
+    val playerVisible = !state.queue.isEmpty
+    val scope = rememberCoroutineScope()
+    val sheet = remember { Animatable(EXPANDED) }
+
+    // A new queue (play now, shared link) opens the player.
+    LaunchedEffect(player) {
+        snapshotFlow { player.state.value.queue.items.firstOrNull()?.uid to player.state.value.queue.isEmpty }
+            .collect { (_, empty) -> if (!empty) sheet.animateTo(EXPANDED) }
+    }
+    val fullscreen = playerVisible && landscape && sheet.value == EXPANDED
+    LaunchedEffect(fullscreen) { onFullscreenChange(fullscreen) }
+    BackHandler(enabled = playerVisible && sheet.value < 0.5f && !pictureInPicture) {
+        scope.launch { sheet.animateTo(COLLAPSED) }
+    }
+
+    if (pictureInPicture) {
+        PlayerView(player, state, compact = true, modifier = Modifier.fillMaxSize())
+        return
+    }
+
+    BoxWithConstraints(
+        Modifier.fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface)
+            .then(if (fullscreen) Modifier else Modifier.windowInsetsPadding(WindowInsets.systemBars)),
+    ) {
+        val width = maxWidth
+        val height = maxHeight
+        HomeContent(
+            player = player,
+            onOpenDiagnostics = onOpenDiagnostics,
+            modifier = Modifier.fillMaxSize().padding(bottom = if (playerVisible) MINI_HEIGHT else 0.dp),
+        )
+        if (!playerVisible) return@BoxWithConstraints
+
+        val f = sheet.value
+        val expandedVideoHeight = if (landscape) height else minOf(width * 9f / 16f, height)
+        val videoHeight = lerp(expandedVideoHeight, MINI_HEIGHT, f)
+        val videoWidth = lerp(width, MINI_HEIGHT * 16f / 9f, f)
+        val collapsedTop = height - MINI_HEIGHT
+        val videoTop = lerp(0.dp, collapsedTop, f)
+        val travelPx = with(LocalDensity.current) { collapsedTop.toPx() }.coerceAtLeast(1f)
+
+        // Expanded page behind the video: title and queue.
+        if (f < COLLAPSED && !landscape) {
+            ExpandedPage(
+                player = player,
+                state = state,
+                topSpace = expandedVideoHeight,
+                modifier = Modifier.fillMaxSize().offset { IntOffset(0, videoTop.roundToPx()) }.alpha(1f - f),
+            )
+        }
+        // Mini bar: shown while collapsing.
+        if (f > EXPANDED) {
+            MiniBar(
+                player = player,
+                state = state,
+                videoWidth = MINI_HEIGHT * 16f / 9f,
+                onExpand = { scope.launch { sheet.animateTo(EXPANDED) } },
+                modifier = Modifier.offset { IntOffset(0, collapsedTop.roundToPx()) }.alpha(f),
+            )
+        }
+        // The video itself, on top. Dragging it moves the sheet.
+        Box(
+            Modifier
+                .offset { IntOffset(0, videoTop.roundToPx()) }
+                .size(videoWidth, videoHeight)
+                .draggable(
+                    orientation = Orientation.Vertical,
+                    state = rememberDraggableState { delta ->
+                        scope.launch { sheet.snapTo((sheet.value + delta / travelPx).coerceIn(EXPANDED, COLLAPSED)) }
+                    },
+                    onDragStopped = { velocity ->
+                        val target = when {
+                            velocity > FLING_VELOCITY -> COLLAPSED
+                            velocity < -FLING_VELOCITY -> EXPANDED
+                            sheet.value > 0.5f -> COLLAPSED
+                            else -> EXPANDED
+                        }
+                        sheet.animateTo(target)
+                    },
+                )
+                .onGloballyPositioned {
+                    val b = it.boundsInWindow()
+                    onPlayerBounds(Rect(b.left.roundToInt(), b.top.roundToInt(), b.right.roundToInt(), b.bottom.roundToInt()))
+                },
+        ) {
+            PlayerView(
+                player = player,
+                state = state,
+                compact = f > 0.05f,
+                modifier = Modifier.fillMaxSize(),
+                fullscreen = fullscreen,
+                onToggleFullscreen = onToggleFullscreen,
+                onCompactTap = { scope.launch { sheet.animateTo(EXPANDED) } },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ExpandedPage(player: PlayerController, state: PlayerState, topSpace: Dp, modifier: Modifier) {
+    Surface(modifier) {
+        LazyColumn(Modifier.fillMaxSize()) {
+            item { Spacer(Modifier.height(topSpace)) }
+            item {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    state.title?.let { Text(it, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+                    state.channelName?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+            }
+            item {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.queue_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    TextButton(onClick = player::clearQueue) { Text(stringResource(R.string.queue_clear)) }
+                }
+            }
+            itemsIndexed(state.queue.items, key = { _, item -> item.uid }) { index, item ->
+                QueueRow(player, state, item, current = index == state.queue.currentIndex)
+            }
+        }
+    }
+}
+
+@Composable
+private fun QueueRow(player: PlayerController, state: PlayerState, item: QueueItem, current: Boolean) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable { player.skipTo(item.uid) }
+            .background(if (current) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
+            .padding(start = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+            val title = if (current) state.title ?: item.title else item.title
+            Text(title.ifEmpty { item.videoId }, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (current) {
+                Text(stringResource(R.string.queue_now_playing), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+        IconButton(onClick = { player.remove(item.uid) }) {
+            Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.queue_remove), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    HorizontalDivider()
+}
+
+@Composable
+private fun MiniBar(player: PlayerController, state: PlayerState, videoWidth: Dp, onExpand: () -> Unit, modifier: Modifier) {
+    val expandLabel = stringResource(R.string.player_expand)
+    Surface(modifier.fillMaxWidth().height(MINI_HEIGHT), tonalElevation = 3.dp) {
+        Row(
+            Modifier.fillMaxSize().clickable(onClickLabel = expandLabel, onClick = onExpand),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Spacer(Modifier.width(videoWidth))
+            Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                Text(state.title ?: state.queue.current?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                state.channelName?.let {
+                    Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            IconButton(onClick = player::togglePlay) {
+                Icon(
+                    painterResource(if (state.isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
+                    contentDescription = stringResource(if (state.isPlaying) R.string.player_pause else R.string.player_play),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            IconButton(onClick = player::clearQueue) {
+                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.player_close), tint = MaterialTheme.colorScheme.onSurface)
+            }
+        }
+    }
+}
+
+/** Until subscriptions and search arrive: a link field and the way to diagnostics. */
+@Composable
+private fun HomeContent(player: PlayerController, onOpenDiagnostics: () -> Unit, modifier: Modifier) {
+    val link = rememberTextFieldState()
+    var linkError by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(link) { snapshotFlow { link.text.toString() }.collect { linkError = false } }
+    val hasLink = link.text.isNotBlank()
+
+    fun submit(action: (List<QueueItem>) -> Unit) {
+        val parsed = YouTubeLinks.parse(link.text.toString())
+        if (parsed == null) {
+            linkError = true
+            return
+        }
+        action(listOf(player.newItem(parsed.videoId, startSeconds = parsed.startSeconds)))
+        link.clearText()
+    }
+
+    Column(modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.home_title), style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.home_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedTextField(
+            state = link,
+            label = { Text(stringResource(R.string.link_hint)) },
+            isError = linkError,
+            supportingText = if (linkError) { { Text(stringResource(R.string.link_invalid)) } } else null,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { submit { player.playNow(it) } }, enabled = hasLink) { Text(stringResource(R.string.link_play)) }
+            OutlinedButton(onClick = { submit(player::playNext) }, enabled = hasLink) { Text(stringResource(R.string.link_play_next)) }
+            OutlinedButton(onClick = { submit(player::enqueue) }, enabled = hasLink) { Text(stringResource(R.string.link_enqueue)) }
+        }
+        Box(Modifier.weight(1f))
+        TextButton(onClick = onOpenDiagnostics) { Text(stringResource(R.string.open_diagnostics)) }
+    }
+}

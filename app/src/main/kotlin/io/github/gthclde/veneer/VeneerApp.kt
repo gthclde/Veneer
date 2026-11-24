@@ -1,6 +1,7 @@
 package io.github.gthclde.veneer
 
 import android.app.Application
+import android.net.ConnectivityManager
 import io.github.gthclde.veneer.data.db.VeneerDatabase
 import io.github.gthclde.veneer.data.openVeneerDatabase
 import io.github.gthclde.veneer.data.repo.HistoryRepository
@@ -21,7 +22,10 @@ class VeneerApp : Application() {
     private val clock = WallClock { System.currentTimeMillis() }
     val history: HistoryRepository by lazy { HistoryRepository(database, settings, clock) }
     val gecko: GeckoHost by lazy { GeckoHost(this) }
-    val player: PlayerController by lazy { PlayerController(gecko, history, settings) }
+    val player: PlayerController by lazy {
+        val connectivity = getSystemService(ConnectivityManager::class.java)
+        PlayerController(gecko, history, settings, isMetered = { connectivity.isActiveNetworkMetered })
+    }
 
     override fun onCreate() {
         super.onCreate()

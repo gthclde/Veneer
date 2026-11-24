@@ -3,7 +3,7 @@ package io.github.gthclde.veneer.ui
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,6 +48,7 @@ import io.github.gthclde.veneer.player.Phase
 import io.github.gthclde.veneer.player.Playability
 import io.github.gthclde.veneer.player.PlayerController
 import io.github.gthclde.veneer.player.PlayerState
+import io.github.gthclde.veneer.player.VideoQuality
 import kotlinx.coroutines.delay
 import org.mozilla.geckoview.GeckoView
 import java.text.NumberFormat
@@ -59,7 +60,15 @@ private const val DOUBLE_TAP_SEEK_S = 10.0
 
 /** The video, with the app's own controls on a layer that keeps every touch away from the page. */
 @Composable
-fun PlayerView(player: PlayerController, state: PlayerState, compact: Boolean, modifier: Modifier = Modifier) {
+fun PlayerView(
+    player: PlayerController,
+    state: PlayerState,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
+    fullscreen: Boolean = false,
+    onToggleFullscreen: () -> Unit = {},
+    onCompactTap: () -> Unit = player::togglePlay,
+) {
     Box(modifier.background(Color.Black)) {
         AndroidView(
             factory = { context -> GeckoView(context).also(player::attachView) },
@@ -73,25 +82,30 @@ fun PlayerView(player: PlayerController, state: PlayerState, compact: Boolean, m
             Phase.Ended -> CenterMessage(R.string.player_ended) {
                 FilledTonalButton(onClick = { player.seekTo(0); player.play() }) { Text(stringResource(R.string.player_replay)) }
             }
-            else -> if (!compact) Controls(player, state) else Shield(player)
+            else -> if (!compact) Controls(player, state, fullscreen, onToggleFullscreen) else Shield(onCompactTap)
         }
     }
 }
 
-/** In picture-in-picture: no controls, but still no touch on the page. */
+/** Mini player and picture-in-picture: no controls, but still no touch on the page. */
 @Composable
-private fun Shield(player: PlayerController) {
-    Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onTap = { player.togglePlay() }) })
+private fun Shield(onTap: () -> Unit) {
+    Box(
+        Modifier.fillMaxSize()
+            .pointerInput(onTap) { detectTapGestures(onTap = { onTap() }) }
+            .pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> change.consume() } },
+    )
 }
 
 @Composable
-private fun Controls(player: PlayerController, state: PlayerState) {
+private fun Controls(player: PlayerController, state: PlayerState, fullscreen: Boolean, onToggleFullscreen: () -> Unit) {
     var visible by remember { mutableStateOf(true) }
     var lastTouch by remember { mutableStateOf(0L) }
     var menuOpen by remember { mutableStateOf(false) }
+    var qualityMenuOpen by remember { mutableStateOf(false) }
     // Hide after a while of no touch, but never while a menu is open.
-    LaunchedEffect(visible, state.isPlaying, lastTouch, menuOpen) {
-        if (visible && state.isPlaying && !menuOpen) {
+    LaunchedEffect(visible, state.isPlaying, lastTouch, menuOpen, qualityMenuOpen) {
+        if (visible && state.isPlaying && !menuOpen && !qualityMenuOpen) {
             delay(CONTROLS_HIDE_MS)
             visible = false
         }
@@ -108,9 +122,9 @@ private fun Controls(player: PlayerController, state: PlayerState) {
                     },
                 )
             }
-            // Drags are taken here so they never reach the page (YouTube's own miniplayer);
-            // drag-down to minimise comes with the mini player.
-            .pointerInput(Unit) { detectDragGestures { change, _ -> change.consume() } },
+            // Horizontal drags are taken here so they never reach the page (YouTube's own
+            // miniplayer); vertical drags go on to the player sheet (drag down to minimise).
+            .pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> change.consume() } },
     ) {
         if (state.phase == Phase.Loading) {
             val loading = stringResource(R.string.player_loading)
@@ -152,11 +166,23 @@ private fun Controls(player: PlayerController, state: PlayerState) {
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.weight(1f),
                 )
+                QualityButton(
+                    player = player,
+                    quality = state.quality,
+                    open = qualityMenuOpen,
+                    onOpenChange = { qualityMenuOpen = it; lastTouch = System.nanoTime() },
+                )
                 SpeedButton(
                     player = player,
                     rate = state.rate,
                     open = menuOpen,
                     onOpenChange = { menuOpen = it; lastTouch = System.nanoTime() },
+                )
+                ControlButton(
+                    if (fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
+                    if (fullscreen) R.string.player_exit_fullscreen else R.string.player_fullscreen,
+                    size = 28,
+                    onClick = onToggleFullscreen,
                 )
             }
         }
@@ -192,6 +218,24 @@ private fun SpeedButton(player: PlayerController, rate: Float, open: Boolean, on
                     text = { Text(stringResource(R.string.player_speed_value, formatRate(speed))) },
                     onClick = { player.setRate(speed); onOpenChange(false) },
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QualityButton(player: PlayerController, quality: VideoQuality?, open: Boolean, onOpenChange: (Boolean) -> Unit) {
+    Box {
+        TextButton(onClick = { onOpenChange(true) }) {
+            Text(quality?.label ?: stringResource(R.string.player_quality_auto), color = Color.White)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { onOpenChange(false) }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.player_quality_auto)) },
+                onClick = { player.setQuality(null); onOpenChange(false) },
+            )
+            VideoQuality.menu.forEach { option ->
+                DropdownMenuItem(text = { Text(option.label) }, onClick = { player.setQuality(option); onOpenChange(false) })
             }
         }
     }

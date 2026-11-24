@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.PictureInPictureParams
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Bundle
 import android.util.Rational
@@ -15,7 +17,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.content.FileProvider
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -24,7 +30,7 @@ import io.github.gthclde.veneer.diagnostics.DebugLog
 import io.github.gthclde.veneer.playback.PlaybackService
 import io.github.gthclde.veneer.player.YouTubeLinks
 import io.github.gthclde.veneer.ui.DiagnosticsScreen
-import io.github.gthclde.veneer.ui.HomeScreen
+import io.github.gthclde.veneer.ui.AppScreen
 import io.github.gthclde.veneer.ui.VeneerTheme
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -64,9 +70,12 @@ class MainActivity : ComponentActivity() {
                 if (showDiagnostics && !inPictureInPicture) {
                     DiagnosticsScreen(app.gecko, player, versionName, onShareLog = ::shareLog, onBack = { showDiagnostics = false })
                 } else {
-                    HomeScreen(
+                    AppScreen(
                         player = player,
                         pictureInPicture = inPictureInPicture,
+                        landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE,
+                        onToggleFullscreen = ::toggleFullscreen,
+                        onFullscreenChange = { fullscreen -> showSystemBars(!fullscreen) },
                         onPlayerBounds = { bounds ->
                             if (bounds != playerBounds && !inPictureInPicture) {
                                 playerBounds = bounds
@@ -77,6 +86,33 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        app.player.onAppVisibilityChanged(true)
+    }
+
+    override fun onStop() {
+        // Not called in picture-in-picture, where the video is still visible.
+        app.player.onAppVisibilityChanged(false)
+        super.onStop()
+    }
+
+    /** The full-screen button: turns the screen to landscape, or hands rotation back to the sensor. */
+    private fun toggleFullscreen() {
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        requestedOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    }
+
+    private fun showSystemBars(show: Boolean) {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        if (show) {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
         }
     }
 
