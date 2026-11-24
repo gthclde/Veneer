@@ -97,6 +97,15 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   are only written when their setting is on and incognito is off; incognito does not even
   store the video. Resume skips the first 5 s and the last 10 s.
 
+- **2026-11-24 — What an age-restricted video looks like** (owner's test, `HtVdAasjOgU`,
+  build dev.14): YouTube shows "Sign in to confirm your age — This video may be
+  inappropriate for some users" with a "Sign in" button inside the player area, so it stays
+  visible with the player-only CSS; nothing plays (0 / 0 s). Plan for the player core: read
+  `playabilityStatus` and show the app's own message instead (age restriction: needs a
+  signed-in account, not supported; bot check: message plus one retry in a fresh session;
+  unavailable: YouTube's reason text). The full page is shown only for states the adapter
+  does not recognise.
+
 ## Open items
 
 - **APK size.** See "APK size breakdown" below. Open choices: when to switch on R8, and
