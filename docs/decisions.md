@@ -242,3 +242,45 @@ Location seen by YouTube: Germany (EU consent rules apply).
   waits for real playback, matches on the language ID only, verifies after 2 s and retries up
   to 3 times.
 
+### Run 6 — 2026-11-24, build 0.1.0-dev.11
+
+- **Audio language works:** `original` and `de` switch `QxMuH1bjMwo` from the English dub
+  (`en.3`) to the German original (`de.4`) with one `setAudioTrack` call once playback runs;
+  `en` keeps `en.3`. The first 1–2 s still play in the dubbed language; choosing the track
+  before playback is tracked in issue #4.
+
+## Phase 1 summary (2026-11-24)
+
+| Spike | Result |
+|---|---|
+| 1. GeckoView + bundled uBO | Works (after keeping `_locales`). uBO 1.77.0 installs as a built-in extension, also in private sessions. Lists update on uBO's own schedule; its code only with app updates. No video ads were seen in any test, **also with uBO off**, so its effect on YouTube ads is not yet shown. |
+| 2. Private session per play, consent preset | Works. Consent never shown with the preset (shown without it). 0 cookies after closing; no cookie on the first request of any play; a new visitor ID every play. Private sessions preferred over context IDs (nothing on disk). |
+| 3. Desktop page, isolation, control, page data | Works. Desktop Firefox 160 UA; player-only CSS; play/pause/seek/speed/quality from JS; title, channel, description, chapters, 20 related videos and audio tracks from the page data. Touch shield needed (done). |
+| 4. Background audio | Works: screen off, notification and lock-screen controls via Media3. **Audio stays at itag 251 (Opus, best web track) when video drops to 144p/240p**, with AV1, VP9 and H.264. |
+| 5. Start-up and bot checks | Median 4.5 s from opening a session to playing (min 3.8, max 6.8; 20 plays, uBO on); 5.7 s without uBO. **0 bot checks in 60+ fresh-session plays.** |
+| 6. Picture-in-picture | Works, including auto-enter when leaving the app while playing. |
+
+Problems found and fixed in the spike: uBO's `_locales` dropped by AGP; GeckoView crashes the
+app on `NaN`/`Infinity` in extension messages (adapter sends JSON-clean messages); YouTube's
+autoplay (switched off); YouTube's miniplayer on drag (touch shield); audio dub (track switch).
+
+Open: rotation (#3), audio track before playback (#4), GeckoView `NaN` bug (report to Mozilla
+is the owner's call), consent/bot-check fallback UI, uBO list-update timing not observed,
+APK size (R8 not yet on), GeckoView 161 not yet on Maven.
+
+### Recommended changes to the plan
+
+1. **Private sessions, never two at once.** Gecko shares one cookie jar between all open
+   private sessions and purges it only when the last one closes. So the next play starts
+   only after the previous session is fully closed, and preloading the next video (brainstorm
+   Q6) would share a visitor between two plays; keep preload off unless that is acceptable.
+   Also clear all site data at app start.
+2. **Fallback when the player does not start** within a few seconds (consent dialog, bot
+   check, layout change): show the full page in the player area instead of a black box.
+3. **Own player controls over a touch shield** are required, not optional: any touch on the
+   page can trigger YouTube's own features.
+4. **Audio-language setting in 1.0:** "prefer original audio" (default on) and an optional
+   preferred language (owner's requirement).
+5. **Adapter rules:** every message JSON-clean; all selectors, page-data paths and player-API
+   calls stay in the adapter bundle (they already broke twice during the spike).
+
