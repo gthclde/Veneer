@@ -113,4 +113,11 @@ class HistoryRepositoryTest {
         repo.removeFromHistory("a")
         assertEquals(listOf("b"), repo.observeHistory().first().map { it.video.id })
     }
+
+    @Test
+    fun finishedVideoStartsFromTheBeginning() = runTest {
+        repo.savePosition("a", 120_000)
+        repo.forgetPosition("a")
+        assertNull(repo.resumePositionMs("a", null))
+    }
 }

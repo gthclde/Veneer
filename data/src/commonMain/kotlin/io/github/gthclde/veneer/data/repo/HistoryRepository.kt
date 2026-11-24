@@ -43,6 +43,9 @@ class HistoryRepository(
         return position
     }
 
+    /** The video was watched to the end: next time it starts from the beginning. */
+    suspend fun forgetPosition(videoId: String) = db.positions().delete(videoId)
+
     suspend fun removeFromHistory(videoId: String) = db.history().delete(videoId)
 
     suspend fun clearWatchHistory() = db.history().clear()
