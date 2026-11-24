@@ -18,4 +18,5 @@
     <string name="spike_ublock" translatable="false">uBO lists</string>
     <string name="spike_share_log" translatable="false">Share log</string>
     <string name="spike_clear_log" translatable="false">Clear log</string>
+    <string name="spike_log_header" translatable="false">Log (newest first)</string>
 </resources>

@@ -10,10 +10,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -22,7 +23,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -39,6 +39,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -80,13 +81,21 @@ fun SpikeScreen(
         Column(if (playerOnly) Modifier.fillMaxSize() else Modifier.fillMaxSize().padding(padding)) {
             Player(
                 engine,
-                Modifier.fillMaxWidth().aspectRatio(16f / 9f).onGloballyPositioned {
+                Modifier.fillMaxWidth().heightIn(max = if (playerOnly) Dp.Infinity else 260.dp)
+                    .wrapContentWidth().aspectRatio(16f / 9f).onGloballyPositioned {
                     val b = it.boundsInWindow()
                     onPlayerBounds(Rect(b.left.toInt(), b.top.toInt(), b.right.toInt(), b.bottom.toInt()))
                 },
             )
             if (playerOnly) return@Column
 
+            // Log buttons stay visible; everything below scrolls, the log newest first.
+            FlowRow(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(onClick = onShareLog) { Text(stringResource(R.string.spike_share_log)) }
+                OutlinedButton(onClick = { SpikeLog.clear() }) { Text(stringResource(R.string.spike_clear_log)) }
+            }
+            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+            item {
             Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.debug_notice), style = MaterialTheme.typography.labelSmall)
                 Text(statusLine(state, versionName), style = MaterialTheme.typography.labelMedium)
@@ -155,11 +164,20 @@ fun SpikeScreen(
                     }
                     OutlinedButton(onClick = { engine.countCookies() }) { Text(stringResource(R.string.spike_cookies)) }
                     OutlinedButton(onClick = { engine.openUblockDashboard() }) { Text(stringResource(R.string.spike_ublock)) }
-                    OutlinedButton(onClick = onShareLog) { Text(stringResource(R.string.spike_share_log)) }
-                    OutlinedButton(onClick = { SpikeLog.clear() }) { Text(stringResource(R.string.spike_clear_log)) }
                 }
+                Text(stringResource(R.string.spike_log_header), style = MaterialTheme.typography.labelMedium)
             }
-            LogView(log, Modifier.fillMaxWidth().weight(1f))
+            }
+            items(log.asReversed()) { line ->
+                Text(
+                    line,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.sp,
+                    lineHeight = 13.sp,
+                )
+            }
+            }
         }
     }
 }
@@ -189,19 +207,6 @@ private fun Player(engine: PlaybackEngine, modifier: Modifier) {
                     }
                 },
         )
-    }
-}
-
-@Composable
-private fun LogView(lines: List<String>, modifier: Modifier) {
-    val listState = rememberLazyListState()
-    LaunchedEffect(lines.size) {
-        if (lines.isNotEmpty()) listState.scrollToItem(lines.size - 1)
-    }
-    LazyColumn(modifier.padding(horizontal = 8.dp), state = listState) {
-        items(lines) { line ->
-            Text(line, fontFamily = FontFamily.Monospace, fontSize = 10.sp, lineHeight = 13.sp)
-        }
     }
 }
 
