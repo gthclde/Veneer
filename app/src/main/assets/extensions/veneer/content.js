@@ -187,7 +187,11 @@ function setQuality(q) {
   const p = player();
   if (!p) return send("quality", { ok: false, error: "no player" });
   try {
-    if (typeof p.setPlaybackQualityRange === "function") p.setPlaybackQualityRange(q, q);
+    // "auto" hands the choice back to YouTube's own adaptive logic.
+    if (q === "auto") {
+      if (typeof p.setPlaybackQualityRange === "function") p.setPlaybackQualityRange("auto");
+      if (typeof p.setPlaybackQuality === "function") p.setPlaybackQuality("auto");
+    } else if (typeof p.setPlaybackQualityRange === "function") p.setPlaybackQualityRange(q, q);
     else p.setPlaybackQuality(q);
     send("quality", { ok: true, requested: q });
   } catch (e) {

@@ -33,6 +33,19 @@ class AppSettings(context: Context) : PrivacySettings {
         get() = prefs.getString(KEY_AUDIO, AUDIO_ORIGINAL)
         set(value) = prefs.edit { putString(KEY_AUDIO, value) }
 
+    /** Video quality the user picked in the player, or null for automatic. */
+    var videoQuality: VideoQuality?
+        get() = VideoQuality.fromName(prefs.getString(KEY_QUALITY, null))
+        set(value) = prefs.edit { putString(KEY_QUALITY, value?.name) }
+
+    /**
+     * Data saver (brainstorm Q16): highest video quality on mobile data, null = no limit.
+     * Off by default; the switch arrives with the settings screen.
+     */
+    var mobileDataMaxQuality: VideoQuality?
+        get() = VideoQuality.fromName(prefs.getString(KEY_MOBILE_MAX, null))
+        set(value) = prefs.edit { putString(KEY_MOBILE_MAX, value?.name) }
+
     companion object {
         const val AUDIO_ORIGINAL = "original"
         private const val KEY_WATCH_HISTORY = "watch_history"
@@ -40,5 +53,7 @@ class AppSettings(context: Context) : PrivacySettings {
         private const val KEY_SEARCH_HISTORY = "search_history"
         private const val KEY_INCOGNITO = "incognito"
         private const val KEY_AUDIO = "audio_language"
+        private const val KEY_QUALITY = "video_quality"
+        private const val KEY_MOBILE_MAX = "mobile_data_max_quality"
     }
 }

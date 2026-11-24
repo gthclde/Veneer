@@ -49,6 +49,8 @@ data class PlayerState(
     val rate: Float = 1f,
     val adShowing: Boolean = false,
     val blockedBy: Playability? = null,
+    /** The quality the user picked, null = automatic. */
+    val quality: VideoQuality? = null,
 ) {
     val isPlaying get() = phase == Phase.Playing
 }
@@ -62,6 +64,8 @@ class PlayerController(
     private val host: GeckoHost,
     private val history: HistoryRepository,
     private val settings: AppSettings,
+    /** True while the device uses a metered connection (mobile data), for the data saver. */
+    private val isMetered: () -> Boolean,
 ) : PlayerCommands {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val _state = MutableStateFlow(PlayerState())
@@ -83,9 +87,12 @@ class PlayerController(
     private var historyRecorded = false
     private var botRetryDone = false
     private var lastPositionSaveAt = 0L
+    private var appliedQuality: VideoQuality? = null
+    private var inBackground = false
 
     init {
         host.onBackgroundEvent = { DebugLog.add("background: $it") }
+        _state.update { it.copy(quality = settings.videoQuality) }
     }
 
     fun newItem(videoId: String, title: String = "", channelName: String? = null, durationSeconds: Long? = null, startSeconds: Long? = null) =
@@ -138,6 +145,12 @@ class PlayerController(
         loadCurrent()
     }
 
+    /** Stops playback and empties the queue; the player disappears. */
+    fun clearQueue() {
+        _state.update { it.copy(queue = PlayQueue(), title = null, channelName = null) }
+        stop()
+    }
+
     /** Stops playback and closes the session; the queue stays. */
     fun stop() {
         loadJob?.cancel()
@@ -187,7 +200,27 @@ class PlayerController(
 
     override fun stopPlayback() = stop()
 
-    fun setQuality(quality: String) = session?.setQuality(quality)
+    /** The user's pick in the quality menu; null = automatic. Kept for the next videos. */
+    fun setQuality(quality: VideoQuality?) {
+        settings.videoQuality = quality
+        _state.update { it.copy(quality = quality) }
+        applyQuality()
+    }
+
+    /** The app's screen went out of sight (or came back): video drops to the lowest quality. */
+    fun onAppVisibilityChanged(visible: Boolean) {
+        inBackground = !visible
+        applyQuality()
+    }
+
+    private fun applyQuality(force: Boolean = false) {
+        val target = VideoQuality.effective(settings.videoQuality, inBackground, settings.mobileDataMaxQuality.takeIf { isMetered() })
+        if (!force && target == appliedQuality) return
+        val active = session ?: return
+        active.setQuality(target?.youtubeName ?: "auto")
+        appliedQuality = target
+        DebugLog.add("quality ${target?.label ?: "auto"} (background=$inBackground)")
+    }
     fun requestStats() = session?.requestStats()
 
     // ---- view ----
@@ -233,6 +266,7 @@ class PlayerController(
             val adapter = host.awaitAdapter()
             metadata = null
             historyRecorded = false
+            appliedQuality = null
             val start = item.startSeconds
                 ?: history.resumePositionMs(item.videoId, item.durationSeconds?.times(1000))?.div(1000)
             val newSession = PlaySession(host, adapter, item.videoId, ::onPageEvent)
@@ -329,6 +363,10 @@ class PlayerController(
         publish()
         if (historyRecorded) return
         historyRecorded = true
+        // First start of this video: apply the quality only if it is not YouTube's automatic one.
+        if (VideoQuality.effective(settings.videoQuality, inBackground, settings.mobileDataMaxQuality.takeIf { isMetered() }) != null) {
+            applyQuality(force = true)
+        }
         val meta = metadata
         val item = _state.value.queue.current
         val video = VideoEntity(
