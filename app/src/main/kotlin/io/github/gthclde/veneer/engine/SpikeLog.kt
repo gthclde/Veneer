@@ -12,6 +12,7 @@ import java.time.Instant
 object SpikeLog {
     private const val TAG = "VeneerSpike"
     private const val MAX_LINES = 600
+    private const val MAX_UI_CHARS = 400
     private val _lines = MutableStateFlow<List<String>>(emptyList())
     val lines: StateFlow<List<String>> = _lines
     private var file: File? = null
@@ -25,12 +26,19 @@ object SpikeLog {
     fun add(message: String) {
         val line = "%8.2f  %s".format(SystemClock.elapsedRealtime() % 100_000_000 / 1000.0, message)
         Log.i(TAG, message)
-        _lines.value = (_lines.value + line).takeLast(MAX_LINES)
+        // The screen gets a shortened copy; the file keeps every line in full.
+        val shown = if (line.length > MAX_UI_CHARS) line.take(MAX_UI_CHARS) + " …" else line
+        _lines.value = (_lines.value + shown).takeLast(MAX_LINES)
         runCatching { file?.appendText(line + "\n") }
     }
 
-    /** The persisted log across app starts, capped so it fits in a share intent. */
-    fun exportText(): String = runCatching { file?.readText() }.getOrNull().orEmpty().takeLast(180_000)
+    /** Copies the persisted log (all app starts since the last clear) to a file for sharing. */
+    fun exportFile(context: Context): File {
+        val target = File(context.cacheDir, "shared/veneer-spike-log.txt")
+        target.parentFile?.mkdirs()
+        file?.takeIf { it.exists() }?.copyTo(target, overwrite = true) ?: target.writeText("")
+        return target
+    }
 
     fun clear() {
         _lines.value = emptyList()

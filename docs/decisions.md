@@ -155,3 +155,18 @@ Location seen by YouTube: Germany (EU consent rules apply).
   quality steps to narrow it down.
 - **YouTube autoplay** was still on. dev.5 switches it off on every page and, as a safety net,
   stops playback and closes the session if YouTube moves to another video anyway.
+
+### Run 2 — 2026-11-24, build 0.1.0-dev.5
+
+- **uBO installs and runs** (status line shows 1.77.0; its dashboard opens).
+- **YouTube autoplay is off:** the video stops at the end and nothing else happens; no crash.
+- **Consent preset proven:** with the preset switched off, YouTube shows its consent form
+  and playback stops. The form is hidden while the player-only CSS is on, so the real app
+  must fall back to showing the full page when the player does not start (brainstorm Q12,
+  graceful degradation).
+- **Quality changes still crash the app:** `tiny`, `small` and `medium` all crash it, also
+  with AV1 or with everything but H.264 hidden from YouTube. So it is not codec-specific.
+  The crash record could not be read yet: sharing the log failed because the whole log was
+  sent as intent text, which is too large. dev.6 shares it as a file.
+- **Ads:** none seen so far, but no video was watched for long.
+

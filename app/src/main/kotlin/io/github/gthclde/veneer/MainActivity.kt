@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.FileProvider
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
@@ -90,11 +91,16 @@ class MainActivity : ComponentActivity() {
             .setSeamlessResizeEnabled(true)
             .build()
 
+    /** Shares the log as a file: as plain text it is far too large for an intent. */
     private fun shareLog() {
+        val file = SpikeLog.exportFile(this)
+        val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+        SpikeLog.add("sharing log: ${file.length() / 1024} KB")
         val send = Intent(Intent.ACTION_SEND)
             .setType("text/plain")
             .putExtra(Intent.EXTRA_SUBJECT, "Veneer spike log")
-            .putExtra(Intent.EXTRA_TEXT, SpikeLog.exportText())
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         startActivity(Intent.createChooser(send, null))
     }
 }
