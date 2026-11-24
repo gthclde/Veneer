@@ -1,0 +1,97 @@
+# Decisions log
+
+Running log of decisions, spike results and deviations from the brainstorm notes
+(the brainstorm is the source of truth and is not edited; deviations are recorded here).
+Newest entries at the bottom of each section.
+
+## Verified stack
+
+Checked 2026-11-23. Re-check before every release, on the vendor's site, not from memory.
+
+| Component | Used | Checked at | Note |
+|---|---|---|---|
+| Gradle | 9.9.2 | services.gradle.org/versions/current, docs.gradle.org/current/release-notes.html | Wrapper pinned with distribution SHA-256; CI checks the wrapper jar hash. |
+| Android Gradle Plugin | 9.5.2 | Google Maven metadata (`com.android.tools.build:gradle`); developer.android.com/build/releases/gradle-plugin | **Deviation:** brainstorm says 9.4.x. 9.5.0 came out October 2026. The release-notes page lists up to 9.5.1; 9.5.2 is the newest stable on Google Maven. Needs Gradle >= 9.6.0, JDK >= 17, max API 37. Built-in Kotlin, no kotlin-android plugin. |
+| Kotlin | 2.4.21 | kotlinlang.org/docs/releases.html | 2.5.0 is RC (planned December 2026); not used. The Kotlin version is set by the Compose compiler plugin version, which AGP's built-in Kotlin follows. |
+| KSP | 2.3.14 | Maven Central metadata (`com.google.devtools.ksp:symbol-processing-api`) | **Deviation:** KSP is no longer versioned per Kotlin release, so there is no "matching" build. Compatibility with Kotlin 2.4.21 is proven by the build only as far as the plugin applies; Room code generation is first exercised when the data layer lands. |
+| Compose BOM | 2026.11.01 | developer.android.com/develop/ui/compose/bom/bom-mapping, Google Maven | |
+| Room | 3.0.3 (`androidx.room3`) | developer.android.com/jetpack/androidx/releases/room3 | 3.1.0 is alpha. With `androidx.sqlite:sqlite-bundled` 2.7.1 and the Room Gradle plugin (schemas in `app/schemas`). |
+| Media3 | 1.11.1 | developer.android.com/jetpack/androidx/releases/media3 | 1.12.0 is beta. |
+| GeckoView | 160.0.20261116130455 | maven.mozilla.org (`org.mozilla.geckoview:geckoview`) | **Deviation:** brainstorm says 161.x, which is not published yet (beta channel is already 162). Bump when 161 appears. |
+| uBlock Origin | 1.77.0 | git tags of github.com/gorhill/uBlock | Not bundled yet; that is spike 1. |
+| compileSdk | 37.2 | SDK repository (dl.google.com/android/repository) | **Deviation:** brainstorm says 37 unless a 37.1-only API is needed. GeckoView 160 requires compiling against 37.2 and Compose UI 1.13 against 37.1, so the build fails on 37.0. |
+| targetSdk | 37 | | Unchanged. |
+| minSdk | 33 | | Confirmed by the owner on 2026-11-23. |
+| Build tools | 37.0.0 | SDK repository | AGP 9.5 minimum is 36.0.0. |
+| JDK | 21 (toolchain), Java 17 bytecode | developer.android.com AGP 9.5 compatibility table (minimum 17) | Temurin 21 in CI. |
+| activity-compose / core-ktx | 1.13.0 / 1.19.1 | Google Maven | Latest stable. |
+| GitHub Actions | checkout v7.0.1, setup-java v6.3.0, upload-artifact v7.0.2 | git tags of each action repo | Pinned by commit SHA. |
+
+## Decisions
+
+- **2026-11-23 — Zero warnings.** Kotlin `allWarningsAsErrors`, Lint `warningsAsErrors`, and
+  `org.gradle.warning.mode=fail` in `gradle.properties`, so it applies locally as well as in CI.
+- **2026-11-23 — Three lint checks are disabled:** `GradleDependency`, `NewerVersionAvailable`,
+  `AndroidGradlePluginVersion`. They fail the build whenever any dependency publishes a new
+  version, which would break CI on days nobody changed anything. Versions are bumped on
+  purpose, after the check documented in the table above. No other check is suppressed.
+- **2026-11-23 — Android backup is off.** `allowBackup=false` plus data-extraction rules that
+  exclude everything from cloud backup and device transfer. History, subscriptions and
+  playlists leave the device only through the app's own export (brainstorm Q8).
+- **2026-11-23 — Version.** `version.properties` is the only source. versionCode =
+  major*10000 + minor*100 + patch; the build rejects minor or patch >= 100. Starting at 0.1.0.
+  All three ABI APKs share one versionCode (F-Droid may later want one per ABI).
+- **2026-11-23 — Signing.** The key is read from environment variables (`VENEER_KEYSTORE_FILE`,
+  `VENEER_KEYSTORE_PASSWORD`, `VENEER_KEY_ALIAS`, `VENEER_KEY_PASSWORD`). When present, debug
+  and release builds are both signed with it; otherwise the default debug key is used.
+- **2026-11-23 — CI.** One workflow for pull requests and pushes to `master`: unit tests, lint,
+  debug APKs uploaded per ABI as `Veneer-<version>-dev.<run>-<abi>.apk`. On `master`, if no
+  release exists for the version in `version.properties`, it builds release APKs and creates
+  tag `v<version>` with a GitHub release; without signing secrets that step is skipped with a
+  warning. The Gradle caching action (`gradle/actions`) is not used; `setup-java` caches
+  Gradle files.
+- **2026-11-23 — Release builds are not minified yet.** R8 is switched on once there is real
+  code to shrink and GeckoView's keep rules can be tested on a device.
+
+## Open items
+
+- **APK size.** See "APK size breakdown" below. Open choices: when to switch on R8, and
+  whether to compress native libraries.
+- Going public: either this repo is flipped to public or a fresh repo is created; the owner
+  decides later. Until then, assume everything here (history, tags, releases) may become public.
+- Licence: undecided. No NewPipe code is copied.
+
+## APK size breakdown
+
+Measured 2026-11-24 on the arm64-v8a APK (GeckoView 160.0.20261116130455).
+
+| Part | Debug (239 MB) | Release (229 MB) | What it is |
+|---|---|---|---|
+| `libxul.so` | 154.6 MB | 154.6 MB | The Gecko engine. Already stripped: 105 MB machine code, 28 MB read-only data, 15 MB unwind tables, no debug symbols. |
+| `assets/omni.ja` | 14.7 MB | 14.6 MB | Gecko's own JavaScript, UI resources and built-in extensions. |
+| Other Gecko libraries | 12.9 MB | 12.9 MB | Media codecs (7.9 MB), NSS crypto (4.1 MB), loader and helpers. |
+| Crash reporter libraries | 9.5 MB | 9.5 MB | `libcrashtools.so`, `libcrashhelper.so`. Shipped inside GeckoView; crash reporting is off. |
+| Dex (Kotlin/Java code) | 44.6 MB | 34.4 MB | Compose 8.5 MB, Media3 2.6 MB, Guava 1.3 MB, Kotlin 1.7 MB, GeckoView's Java side 0.7 MB, and more; nothing is shrunk yet. |
+| Room's bundled SQLite | 1.3 MB | 1.3 MB | `libsqliteJni.so`. |
+| Resources and the rest | 1.0 MB | 1.0 MB | |
+
+Gecko is 192 MB of the 229 MB, and it comes prebuilt from Mozilla, so it cannot be trimmed
+without building GeckoView ourselves.
+
+What can be saved:
+
+- **R8 shrinking (measured):** release dex drops from 34.4 MB to 3.5 MB; the arm64 release APK
+  from 229 MB to 198 MB. Not switched on yet because nothing has been tested on a device with
+  it. Debug builds (the pull-request APKs) stay unshrunk either way.
+- **Compressing native libraries (estimated, not built):** the libraries compress from 176 MB
+  to about 76 MB, so a shrunk release APK would be roughly 100 MB to download. Android then
+  extracts them at install, so storage used on the phone goes up to roughly 275 MB instead
+  of about 200 MB.
+- **Crash reporter libraries, 9.5 MB:** unused, but whether Gecko starts without them is
+  untested. Candidate for a later spike.
+- A custom GeckoView build could drop unused engine features. It is a heavy build and is the
+  same work F-Droid inclusion needs, so it belongs to that step.
+
+## Spike results
+
+None yet.
