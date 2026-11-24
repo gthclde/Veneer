@@ -78,7 +78,7 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
 
       - name: Unit tests and lint
-        run: ./gradlew testDebugUnitTest lintDebug --warning-mode=fail --console=plain
+        run: ./gradlew testDebugUnitTest :data:jvmTest lintDebug --warning-mode=fail --console=plain
 
       - name: Build dev APKs
         env:

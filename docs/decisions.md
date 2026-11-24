@@ -20,6 +20,8 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
 | GeckoView | 160.0.20261116130455 | maven.mozilla.org (`org.mozilla.geckoview:geckoview`) | **Deviation:** brainstorm says 161.x, which is not published yet (beta channel is already 162). Bump when 161 appears. |
 | uBlock Origin | 1.77.0 | git tags of github.com/gorhill/uBlock | Official Firefox build from the GitHub release, fetched at build time and pinned by SHA-256. |
 | kotlinx-coroutines / lifecycle-runtime-ktx | 1.11.0 / 2.11.1 | Maven Central, Google Maven | Latest stable. |
+| androidx.sqlite (bundled driver) | 2.7.1 | Google Maven | Latest stable; JVM variant used by the tests. |
+| Kotlin Multiplatform plugin / Android KMP library plugin | 2.4.21 / 9.5.2 | Same versions as Kotlin and AGP | developer.android.com/kotlin/multiplatform/plugin |
 | compileSdk | 37.2 | SDK repository (dl.google.com/android/repository) | **Deviation:** brainstorm says 37 unless a 37.1-only API is needed. GeckoView 160 requires compiling against 37.2 and Compose UI 1.13 against 37.1, so the build fails on 37.0. |
 | targetSdk | 37 | | Unchanged. |
 | minSdk | 33 | | Confirmed by the owner on 2026-11-23. |
@@ -71,6 +73,47 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
 - **2026-11-24 — Media3's `SimpleBasePlayer` is used behind `@OptIn(UnstableApi)`.** It is the
   intended base class for a player that mirrors an external one, but Media3 still marks it
   unstable, so its API may change between Media3 releases.
+
+- **2026-11-24 — Phase 2 go-ahead (owner).** All five recommendations from the Phase 1
+  summary accepted, the proposed Phase 2 order accepted, spike PR #2 merged as the record.
+  Owner's note on the fallback: age restriction and bot checks cannot be resolved without
+  signing in, so the app must first recognise them (YouTube's `playabilityStatus`) and show
+  its own message; the full page is only for unknown states such as a consent dialog.
+- **2026-11-24 — Data layer as a Kotlin Multiplatform module (`:data`).** Room 3's testing
+  guide recommends local JVM tests with Room KMP and the bundled SQLite driver instead of
+  Robolectric. `:data` therefore has an Android target (used by the app) and a JVM target
+  (used only by the tests), built with AGP's `com.android.kotlin.multiplatform.library`
+  plugin. Room's generated database constructor is an `expect object`, which needs the
+  documented compiler flag `-Xexpect-actual-classes` (expect/actual classes are Beta).
+  Both targets use `BundledSQLiteDriver`, so tests and phone run the same SQLite.
+- **2026-11-24 — Own schema, version 1** (`data/schemas`): `videos` (shared by feed,
+  history and playlists; unknown durations stay null until filled in), `subscriptions`,
+  `feed_entries` (newest 100 per channel), `watch_history` (playback started = watched),
+  `playback_positions` (separate, own setting and clear button), `playlists` and
+  `playlist_items` (positions 0..n-1, duplicates allowed), `saved_playlists` (YouTube
+  playlists as bookmarks), `search_history`. Video rows are always updated in place, never
+  replaced, so history and playlists are not lost through cascades.
+- **2026-11-24 — Privacy rules live in the repositories.** History, positions and searches
+  are only written when their setting is on and incognito is off; incognito does not even
+  store the video. Resume skips the first 5 s and the last 10 s.
+
+- **2026-11-24 — What an age-restricted video looks like** (owner's test, `HtVdAasjOgU`,
+  build dev.14): YouTube shows "Sign in to confirm your age — This video may be
+  inappropriate for some users" with a "Sign in" button inside the player area, so it stays
+  visible with the player-only CSS; nothing plays (0 / 0 s). Plan for the player core: read
+  `playabilityStatus` and show the app's own message instead (age restriction: needs a
+  signed-in account, not supported; bot check: message plus one retry in a fresh session;
+  unavailable: YouTube's reason text). The full page is shown only for states the adapter
+  does not recognise.
+
+- **2026-11-24 — Age restriction as reported by YouTube** (same test, log): `playabilityStatus`
+  is `LOGIN_REQUIRED` with reason "Sign in to confirm your age", and the response has no
+  formats at all. The adapter kept retrying to switch off autoplay every 3 s on that page;
+  the player core stops all page work once a video is reported unplayable.
+- **2026-11-24 — Workflow (owner).** One branch per pull request is fine. The owner tests each
+  pull request's APK; after the OK it is merged and the merge produces a new version. The
+  version is raised as the last commit of each pull request: minor for each Phase 2 step,
+  patch for fixes.
 
 ## Open items
 

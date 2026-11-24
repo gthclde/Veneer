@@ -26,4 +26,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Veneer"
-include(":app")
+include(":app", ":data")

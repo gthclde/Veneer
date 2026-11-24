@@ -1,0 +1,218 @@
+package io.github.gthclde.veneer.data.db
+
+import androidx.room3.Dao
+import androidx.room3.Insert
+import androidx.room3.Query
+import androidx.room3.Upsert
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface VideoDao {
+    @Query("SELECT * FROM videos WHERE id = :id")
+    suspend fun get(id: String): VideoEntity?
+
+    @Query("SELECT * FROM videos WHERE id IN (:ids)")
+    suspend fun getAll(ids: List<String>): List<VideoEntity>
+
+    /** Insert or update in place; never delete-and-reinsert, which would cascade to history. */
+    @Upsert
+    suspend fun upsert(videos: List<VideoEntity>)
+}
+
+@Dao
+interface SubscriptionDao {
+    @Query("SELECT * FROM subscriptions ORDER BY name COLLATE NOCASE")
+    fun observeAll(): Flow<List<SubscriptionEntity>>
+
+    @Query("SELECT * FROM subscriptions ORDER BY name COLLATE NOCASE")
+    suspend fun getAll(): List<SubscriptionEntity>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM subscriptions WHERE channel_id = :channelId)")
+    fun observeIsSubscribed(channelId: String): Flow<Boolean>
+
+    @Upsert
+    suspend fun upsert(subscriptions: List<SubscriptionEntity>)
+
+    @Query("DELETE FROM subscriptions WHERE channel_id = :channelId")
+    suspend fun delete(channelId: String)
+
+    @Query("UPDATE subscriptions SET last_refreshed_at = :at, refresh_failures = 0 WHERE channel_id = :channelId")
+    suspend fun markRefreshed(channelId: String, at: Long)
+
+    @Query("UPDATE subscriptions SET refresh_failures = refresh_failures + 1 WHERE channel_id = :channelId")
+    suspend fun markRefreshFailed(channelId: String)
+
+    /** Channels never refreshed, or last refreshed before [before]; oldest first. */
+    @Query(
+        "SELECT * FROM subscriptions WHERE last_refreshed_at IS NULL OR last_refreshed_at < :before " +
+            "ORDER BY last_refreshed_at IS NOT NULL, last_refreshed_at",
+    )
+    suspend fun dueForRefresh(before: Long): List<SubscriptionEntity>
+}
+
+@Dao
+interface FeedDao {
+    @Upsert
+    suspend fun upsert(entries: List<FeedEntryEntity>)
+
+    /** Newest first; only videos of channels that are still subscribed. */
+    @Query(
+        """
+        SELECT v.*, p.position_ms FROM feed_entries f
+        JOIN videos v ON v.id = f.video_id
+        JOIN subscriptions s ON s.channel_id = f.channel_id
+        LEFT JOIN playback_positions p ON p.video_id = v.id
+        ORDER BY v.published_at DESC, v.id
+        LIMIT :limit
+        """,
+    )
+    fun observeFeed(limit: Int): Flow<List<VideoWithPosition>>
+
+    @Query("DELETE FROM feed_entries WHERE channel_id = :channelId")
+    suspend fun deleteForChannel(channelId: String)
+
+    /** Keeps the newest [keep] entries of a channel. */
+    @Query(
+        """
+        DELETE FROM feed_entries WHERE channel_id = :channelId AND video_id NOT IN (
+            SELECT f.video_id FROM feed_entries f JOIN videos v ON v.id = f.video_id
+            WHERE f.channel_id = :channelId ORDER BY v.published_at DESC LIMIT :keep
+        )
+        """,
+    )
+    suspend fun prune(channelId: String, keep: Int)
+}
+
+@Dao
+interface HistoryDao {
+    /** Records that playback of a video started. */
+    @Query(
+        "INSERT INTO watch_history (video_id, last_watched_at, watch_count) VALUES (:videoId, :at, 1) " +
+            "ON CONFLICT(video_id) DO UPDATE SET last_watched_at = :at, watch_count = watch_count + 1",
+    )
+    suspend fun recordWatch(videoId: String, at: Long)
+
+    @Upsert
+    suspend fun upsert(entries: List<HistoryEntity>)
+
+    @Query(
+        """
+        SELECT v.*, h.last_watched_at, h.watch_count, p.position_ms FROM watch_history h
+        JOIN videos v ON v.id = h.video_id
+        LEFT JOIN playback_positions p ON p.video_id = v.id
+        ORDER BY h.last_watched_at DESC
+        """,
+    )
+    fun observeAll(): Flow<List<HistoryItem>>
+
+    @Query("SELECT * FROM watch_history WHERE video_id = :videoId")
+    suspend fun get(videoId: String): HistoryEntity?
+
+    @Query("DELETE FROM watch_history WHERE video_id = :videoId")
+    suspend fun delete(videoId: String)
+
+    @Query("DELETE FROM watch_history")
+    suspend fun clear()
+}
+
+@Dao
+interface PositionDao {
+    @Query("SELECT * FROM playback_positions WHERE video_id = :videoId")
+    suspend fun get(videoId: String): PlaybackPositionEntity?
+
+    @Upsert
+    suspend fun upsert(positions: List<PlaybackPositionEntity>)
+
+    @Query("DELETE FROM playback_positions WHERE video_id = :videoId")
+    suspend fun delete(videoId: String)
+
+    @Query("DELETE FROM playback_positions")
+    suspend fun clear()
+}
+
+@Dao
+interface PlaylistDao {
+    @Insert
+    suspend fun insert(playlist: PlaylistEntity): Long
+
+    @Query("UPDATE playlists SET name = :name, updated_at = :at WHERE id = :playlistId")
+    suspend fun rename(playlistId: Long, name: String, at: Long)
+
+    @Query("UPDATE playlists SET updated_at = :at WHERE id = :playlistId")
+    suspend fun touch(playlistId: Long, at: Long)
+
+    @Query("DELETE FROM playlists WHERE id = :playlistId")
+    suspend fun delete(playlistId: Long)
+
+    @Query(
+        """
+        SELECT pl.id, pl.name, pl.updated_at,
+            (SELECT COUNT(*) FROM playlist_items i WHERE i.playlist_id = pl.id) AS item_count,
+            (SELECT i.video_id FROM playlist_items i WHERE i.playlist_id = pl.id ORDER BY i.position LIMIT 1) AS first_video_id
+        FROM playlists pl ORDER BY pl.name COLLATE NOCASE
+        """,
+    )
+    fun observeSummaries(): Flow<List<PlaylistSummary>>
+
+    @Query(
+        """
+        SELECT i.id AS item_id, i.position, v.*, p.position_ms FROM playlist_items i
+        JOIN videos v ON v.id = i.video_id
+        LEFT JOIN playback_positions p ON p.video_id = v.id
+        WHERE i.playlist_id = :playlistId ORDER BY i.position
+        """,
+    )
+    fun observeEntries(playlistId: Long): Flow<List<PlaylistEntry>>
+
+    @Query("SELECT * FROM playlist_items WHERE playlist_id = :playlistId ORDER BY position")
+    suspend fun items(playlistId: Long): List<PlaylistItemEntity>
+
+    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM playlist_items WHERE playlist_id = :playlistId")
+    suspend fun nextPosition(playlistId: Long): Int
+
+    @Insert
+    suspend fun insertItems(items: List<PlaylistItemEntity>)
+
+    @Query("DELETE FROM playlist_items WHERE id = :itemId")
+    suspend fun deleteItem(itemId: Long)
+
+    @Query("UPDATE playlist_items SET position = :position WHERE id = :itemId")
+    suspend fun setPosition(itemId: Long, position: Int)
+}
+
+@Dao
+interface SavedPlaylistDao {
+    @Query("SELECT * FROM saved_playlists ORDER BY name COLLATE NOCASE")
+    fun observeAll(): Flow<List<SavedPlaylistEntity>>
+
+    @Upsert
+    suspend fun upsert(playlists: List<SavedPlaylistEntity>)
+
+    @Query("DELETE FROM saved_playlists WHERE id = :playlistId")
+    suspend fun delete(playlistId: String)
+}
+
+@Dao
+interface SearchDao {
+    @Query(
+        "INSERT INTO search_history (query, last_searched_at, search_count) VALUES (:query, :at, 1) " +
+            "ON CONFLICT(query) DO UPDATE SET last_searched_at = :at, search_count = search_count + 1",
+    )
+    suspend fun record(query: String, at: Long)
+
+    @Upsert
+    suspend fun upsert(entries: List<SearchEntity>)
+
+    /** Earlier searches starting with [prefix] (already LIKE-escaped with '\'), newest first. */
+    @Query(
+        "SELECT query FROM search_history WHERE query LIKE :prefix || '%' ESCAPE '\\' " +
+            "ORDER BY last_searched_at DESC LIMIT :limit",
+    )
+    fun observeMatching(prefix: String, limit: Int): Flow<List<String>>
+
+    @Query("DELETE FROM search_history WHERE query = :query")
+    suspend fun delete(query: String)
+
+    @Query("DELETE FROM search_history")
+    suspend fun clear()
+}
