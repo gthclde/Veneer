@@ -115,6 +115,34 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   version is raised as the last commit of each pull request: minor for each Phase 2 step,
   patch for fixes.
 
+- **2026-11-24 — Phase 2 step 2 split in two pull requests.** 2a "playback core" (engine,
+  queue, playability, resume and history, links, first player screen) and 2b "player screen"
+  (mini player with drag-down, landscape/fullscreen #3, quality and data saver, queue
+  screen, PiP polish).
+- **2026-11-24 — Spike engine replaced.** `GeckoHost` (one runtime, uBO and adapter, the
+  background-script channel), `PlaySession` (one private session per video, typed page
+  events), `PlayerController` (queue, playability, fallback, resume, history, Media3). The
+  spike's measurement tools (start-time test, codec/consent/uBO switches) are gone; the
+  diagnostics screen keeps the log, player stats and uBO's filter-list page.
+- **2026-11-24 — Isolation rules in code:** every video gets a fresh private session; the next
+  one opens only after the previous is closed and Gecko's private cookie store is empty (polled
+  through the adapter, at most 1.5 s). At app start, site data of youtube.com, google.com,
+  googlevideo.com, ytimg.com and doubleclick.net is cleared; extension storage (uBO's lists)
+  is kept. uBO is switched back on at start if an earlier build switched it off.
+- **2026-11-24 — Playability handling:** age restriction, other sign-in reasons and
+  unavailable videos close the session and show the app's message; a bot check is retried
+  once in a fresh session; an unknown status, a consent page or nothing playing after 15 s
+  shows the full page with a "Back to player" button.
+- **2026-11-24 — Resume** uses YouTube's own `t=` URL parameter, so playback starts at the
+  saved position without a visible seek. A shared link's own time wins over the resume point.
+- **2026-11-24 — Links:** Veneer accepts "Share" (text) and "Open with" for youtube.com,
+  m./music.youtube.com and youtu.be. The VIEW filter is deliberately not an App Link
+  (`autoVerify="false"`, as lint recommends): Veneer cannot verify youtube.com; the user can
+  allow the links in Android's "Open by default" settings.
+- **2026-11-24 — Material 3 1.5 deprecations:** the value/callback overloads of `Slider` and
+  `OutlinedTextField` are deprecated; the player uses `SliderState` and the link field
+  `TextFieldState`.
+
 ## Open items
 
 - **APK size.** See "APK size breakdown" below. Open choices: when to switch on R8, and
