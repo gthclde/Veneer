@@ -88,6 +88,7 @@ class PlayerController(
     private var botRetryDone = false
     private var lastPositionSaveAt = 0L
     private var appliedQuality: VideoQuality? = null
+    private var requestedStartSeconds: Long? = null
     private var inBackground = false
 
     init {
@@ -100,10 +101,11 @@ class PlayerController(
 
     // ---- queue ----
 
-    /** Replaces the queue and plays from [startIndex]. */
+    /** Replaces the queue and plays from [startIndex]; that video resumes where it was left. */
     fun playNow(items: List<QueueItem>, startIndex: Int = 0) {
         if (items.isEmpty()) return
-        _state.update { it.copy(queue = it.queue.replaced(items, startIndex)) }
+        val marked = items.mapIndexed { i, item -> if (i == startIndex) item.copy(resume = true) else item }
+        _state.update { it.copy(queue = it.queue.replaced(marked, startIndex)) }
         loadCurrent()
     }
 
@@ -268,7 +270,8 @@ class PlayerController(
             historyRecorded = false
             appliedQuality = null
             val start = item.startSeconds
-                ?: history.resumePositionMs(item.videoId, item.durationSeconds?.times(1000))?.div(1000)
+                ?: if (item.resume) history.resumePositionMs(item.videoId, item.durationSeconds?.times(1000))?.div(1000) else null
+            requestedStartSeconds = start
             val newSession = PlaySession(host, adapter, item.videoId, ::onPageEvent)
             session = newSession
             // Open first: GeckoView.setSession would open an unopened session with a second,
@@ -324,7 +327,9 @@ class PlayerController(
                     title = meta.title ?: item.title,
                     channelName = meta.channelName ?: item.channelName,
                     durationSeconds = meta.lengthSeconds ?: item.durationSeconds,
+                    // Used up: going back to this entry later starts it from the beginning.
                     startSeconds = null,
+                    resume = false,
                 )
             }
             it.copy(
@@ -333,6 +338,14 @@ class PlayerController(
                 channelName = meta.channelName ?: it.channelName,
                 durationSec = meta.lengthSeconds?.toDouble() ?: it.durationSec,
             )
+        }
+        // The length is known only now: a resume point in the last seconds means "finished".
+        val start = requestedStartSeconds
+        val length = meta.lengthSeconds
+        if (start != null && length != null && length - start <= HistoryRepository.END_MARGIN_MS / 1000) {
+            DebugLog.add("resume point ${start}s is at the end of ${length}s: starting from 0")
+            requestedStartSeconds = null
+            source.seekTo(0.0)
         }
         when (val playability = meta.playability) {
             Playability.Playable -> Unit
@@ -385,7 +398,8 @@ class PlayerController(
         _state.update {
             val phase = when {
                 it.phase == Phase.Loading && progress.paused -> Phase.Loading
-                it.phase == Phase.ShowingPage || it.phase == Phase.Blocked -> it.phase
+                // Ended stays until playback starts again (YouTube keeps sending time updates).
+                it.phase == Phase.ShowingPage || it.phase == Phase.Blocked || it.phase == Phase.Ended -> it.phase
                 progress.paused -> Phase.Paused
                 else -> Phase.Playing
             }
@@ -402,7 +416,8 @@ class PlayerController(
 
     private fun onEnded(source: PlaySession) {
         val s = _state.value
-        scope.launch { history.savePosition(source.videoId, (s.durationSec * 1000).toLong()) }
+        // Watched to the end: next time this video starts from the beginning.
+        scope.launch { history.forgetPosition(source.videoId) }
         if (s.queue.hasNext) {
             next()
         } else {
@@ -415,7 +430,7 @@ class PlayerController(
         val now = System.currentTimeMillis()
         if (!force && now - lastPositionSaveAt < POSITION_SAVE_INTERVAL_MS) return
         val s = _state.value
-        if (s.positionSec <= 0.0 || s.queue.current?.videoId != videoId) return
+        if (s.phase == Phase.Ended || s.positionSec <= 0.0 || s.queue.current?.videoId != videoId) return
         lastPositionSaveAt = now
         history.savePosition(videoId, (s.positionSec * 1000).toLong())
     }

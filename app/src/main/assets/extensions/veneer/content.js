@@ -65,6 +65,14 @@ tp-yt-iron-overlay-backdrop, ytd-consent-bump-v2-lightbox, #guide, ytd-mini-guid
   width: 100vw !important; height: 100vh !important;
   z-index: 2147483647 !important; background: #000 !important;
 }
+/* The app has its own controls; YouTube's controls, end screen and overlays stay hidden. */
+#movie_player .ytp-chrome-bottom, #movie_player .ytp-chrome-top, #movie_player .ytp-gradient-bottom,
+#movie_player .ytp-gradient-top, #movie_player .ytp-large-play-button, #movie_player .html5-endscreen,
+#movie_player .ytp-endscreen-content, #movie_player .ytp-ce-element, #movie_player .ytp-pause-overlay,
+#movie_player .ytp-autonav-endscreen-countdown-overlay, #movie_player .ytp-upnext,
+#movie_player .ytp-paid-content-overlay {
+  display: none !important;
+}
 #movie_player .html5-video-container, #movie_player video.html5-main-video {
   width: 100% !important; height: 100% !important;
   left: 0 !important; top: 0 !important; object-fit: contain !important;
@@ -199,13 +207,37 @@ function setQuality(q) {
   }
 }
 
+// YouTube's player API where it exists: after the end of a video it ignores play() on the
+// <video> element and only restarts through playVideo()/seekTo().
+const ENDED = 0;
+function api(name, ...args) {
+  const p = player();
+  if (!p || typeof p[name] !== "function") return undefined;
+  try { return p[name](...args); } catch (e) { send("error", { where: name, error: String(e) }); return undefined; }
+}
+const isEnded = () => api("getPlayerState") === ENDED || !!video()?.ended;
+
+function play() {
+  if (isEnded()) api("seekTo", 0, true);
+  if (api("playVideo") === undefined && !player()) {
+    video()?.play().catch((e) => send("error", { where: "play", error: String(e) }));
+  }
+}
+
+function seek(to) {
+  const ended = isEnded();
+  if (player()) api("seekTo", Math.max(0, to), true);
+  else if (video()) video().currentTime = Math.max(0, to);
+  if (ended) play();
+}
+
 port.onMessage.addListener((msg) => {
   const v = video();
   switch (msg.cmd) {
-    case "play": v?.play().catch((e) => send("error", { where: "play", error: String(e) })); break;
-    case "pause": v?.pause(); break;
-    case "seek": if (v) v.currentTime = msg.to; break;
-    case "seekBy": if (v) v.currentTime = Math.max(0, v.currentTime + msg.by); break;
+    case "play": play(); break;
+    case "pause": if (player()) api("pauseVideo"); else v?.pause(); break;
+    case "seek": seek(msg.to); break;
+    case "seekBy": if (v) seek(v.currentTime + msg.by); break;
     case "speed": if (v) v.playbackRate = msg.rate; break;
     case "quality": setQuality(msg.q); break;
     case "isolate": setIsolation(msg.on); break;
