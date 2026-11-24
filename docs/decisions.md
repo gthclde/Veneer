@@ -156,6 +156,23 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   networks (setting, off by default, switch in step 6), and 144p while the app is in the
   background without picture-in-picture (brainstorm Q9; the audio track is unaffected, spike 4).
 
+- **2026-11-24 — Player sheet, second version** (owner's test of dev.20: stopped half-way,
+  jumpy, no fling). Now Compose's `AnchoredDraggable`: it always settles at one end, a fling or
+  passing 30 % of the way decides which. The video keeps its expanded size while moving and
+  is only scaled; it is resized once on landing. For that GeckoView uses its TextureView
+  backend (a SurfaceView cannot be scaled; costs some GPU work during playback).
+- **2026-11-24 — Resume rules (owner):** only a video opened directly (Play, a shared link)
+  continues from the saved position; queue entries and the automatic next video start from 0.
+  A video watched to the end forgets its position. If the resume point turns out to be in the
+  last 10 s once the length is known, playback starts from 0. (Before, a finished video kept
+  its full length as position, and a queued copy jumped straight to its end.)
+- **2026-11-24 — After the end of a video** YouTube ignores `play()` on the video element; play
+  and seek now use the player API (`playVideo`, `seekTo`), which restarts it. The "ended"
+  state stays until playback starts again, and YouTube's own controls, end screen and pause
+  overlays are hidden by the adapter's CSS (the app has its own controls).
+- **2026-11-24 — Subtitles** are 1.1 scope in the brainstorm; tracked in #8 until the owner
+  decides whether they move into 1.0.
+
 ## Open items
 
 - **APK size.** See "APK size breakdown" below. Open choices: when to switch on R8, and

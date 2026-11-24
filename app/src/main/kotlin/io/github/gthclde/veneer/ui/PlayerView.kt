@@ -71,7 +71,11 @@ fun PlayerView(
 ) {
     Box(modifier.background(Color.Black)) {
         AndroidView(
-            factory = { context -> GeckoView(context).also(player::attachView) },
+            // TextureView backend: the video can then be scaled smoothly while the player
+            // sheet is dragged (a SurfaceView would have to be resized on every frame).
+            factory = { context ->
+                GeckoView(context).apply { setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW) }.also(player::attachView)
+            },
             onRelease = player::detachView,
             modifier = Modifier.fillMaxSize(),
         )
@@ -79,9 +83,6 @@ fun PlayerView(
             // Fallback: the page is shown and may need a touch (for example a consent form).
             Phase.ShowingPage -> PageNotice(player, Modifier.align(Alignment.BottomCenter))
             Phase.Blocked -> BlockedNotice(player, state)
-            Phase.Ended -> CenterMessage(R.string.player_ended) {
-                FilledTonalButton(onClick = { player.seekTo(0); player.play() }) { Text(stringResource(R.string.player_replay)) }
-            }
             else -> if (!compact) Controls(player, state, fullscreen, onToggleFullscreen) else Shield(onCompactTap)
         }
     }
@@ -133,6 +134,13 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
                 color = Color.White,
             )
         }
+        if (state.phase == Phase.Ended) {
+            Text(
+                stringResource(R.string.player_ended),
+                color = Color.White,
+                modifier = Modifier.align(Alignment.TopCenter).padding(8.dp).background(Color(0x99000000)).padding(4.dp),
+            )
+        }
         if (state.adShowing) {
             Text(
                 stringResource(R.string.player_ad),
@@ -151,7 +159,11 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
             if (state.phase != Phase.Loading) {
                 ControlButton(
                     if (state.isPlaying) R.drawable.ic_pause else R.drawable.ic_play,
-                    if (state.isPlaying) R.string.player_pause else R.string.player_play,
+                    when {
+                        state.isPlaying -> R.string.player_pause
+                        state.phase == Phase.Ended -> R.string.player_replay
+                        else -> R.string.player_play
+                    },
                     size = 56,
                 ) { player.togglePlay(); lastTouch = System.nanoTime() }
             }

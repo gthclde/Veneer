@@ -2,12 +2,14 @@ package io.github.gthclde.veneer.ui
 
 import android.graphics.Rect
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.AnchoredDraggableDefaults
+import androidx.compose.foundation.gestures.AnchoredDraggableState
+import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.anchoredDraggable
+import androidx.compose.foundation.gestures.animateTo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -53,6 +55,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -72,9 +76,11 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 private val MINI_HEIGHT = 64.dp
-private const val EXPANDED = 0f
-private const val COLLAPSED = 1f
-private const val FLING_VELOCITY = 1_000f
+
+/** Past this share of the way the sheet continues to the other end when released. */
+private const val SNAP_THRESHOLD = 0.3f
+
+private enum class Sheet { Expanded, Collapsed }
 
 /**
  * The app's frame: home content underneath, and the player on top as a sheet that moves
@@ -95,17 +101,18 @@ fun AppScreen(
     val state by player.state.collectAsState()
     val playerVisible = !state.queue.isEmpty
     val scope = rememberCoroutineScope()
-    val sheet = remember { Animatable(EXPANDED) }
+    // Snaps to either end; a fast swipe (fling) or passing the threshold decides which.
+    val sheet = remember { AnchoredDraggableState(Sheet.Expanded) }
 
     // A new queue (play now, shared link) opens the player.
     LaunchedEffect(player) {
         snapshotFlow { player.state.value.queue.items.firstOrNull()?.uid to player.state.value.queue.isEmpty }
-            .collect { (_, empty) -> if (!empty) sheet.animateTo(EXPANDED) }
+            .collect { (_, empty) -> if (!empty && sheet.anchors.size > 0) sheet.animateTo(Sheet.Expanded) }
     }
-    val fullscreen = playerVisible && landscape && sheet.value == EXPANDED
+    val fullscreen = playerVisible && landscape && sheet.settledValue == Sheet.Expanded
     LaunchedEffect(fullscreen) { onFullscreenChange(fullscreen) }
-    BackHandler(enabled = playerVisible && sheet.value < 0.5f && !pictureInPicture) {
-        scope.launch { sheet.animateTo(COLLAPSED) }
+    BackHandler(enabled = playerVisible && sheet.targetValue == Sheet.Expanded && !pictureInPicture) {
+        scope.launch { sheet.animateTo(Sheet.Collapsed) }
     }
 
     if (pictureInPicture) {
@@ -127,16 +134,23 @@ fun AppScreen(
         )
         if (!playerVisible) return@BoxWithConstraints
 
-        val f = sheet.value
-        val expandedVideoHeight = if (landscape) height else minOf(width * 9f / 16f, height)
-        val videoHeight = lerp(expandedVideoHeight, MINI_HEIGHT, f)
-        val videoWidth = lerp(width, MINI_HEIGHT * 16f / 9f, f)
         val collapsedTop = height - MINI_HEIGHT
-        val videoTop = lerp(0.dp, collapsedTop, f)
         val travelPx = with(LocalDensity.current) { collapsedTop.toPx() }.coerceAtLeast(1f)
+        LaunchedEffect(travelPx) {
+            sheet.updateAnchors(DraggableAnchors { Sheet.Expanded at 0f; Sheet.Collapsed at travelPx })
+        }
+        val offsetPx = sheet.offset.takeUnless { it.isNaN() } ?: 0f
+        val f = (offsetPx / travelPx).coerceIn(0f, 1f)
+        val expandedVideoWidth = width
+        val expandedVideoHeight = if (landscape) height else minOf(width * 9f / 16f, height)
+        val miniVideoWidth = MINI_HEIGHT * 16f / 9f
+        val videoTop = lerp(0.dp, collapsedTop, f)
+        // The video keeps its expanded size while moving and is only scaled (cheap); it is
+        // resized once, when it lands in the mini bar.
+        val landed = f >= 1f
 
         // Expanded page behind the video: title and queue.
-        if (f < COLLAPSED && !landscape) {
+        if (f < 1f && !landscape) {
             ExpandedPage(
                 player = player,
                 state = state,
@@ -145,12 +159,12 @@ fun AppScreen(
             )
         }
         // Mini bar: shown while collapsing.
-        if (f > EXPANDED) {
+        if (f > 0f) {
             MiniBar(
                 player = player,
                 state = state,
-                videoWidth = MINI_HEIGHT * 16f / 9f,
-                onExpand = { scope.launch { sheet.animateTo(EXPANDED) } },
+                videoWidth = miniVideoWidth,
+                onExpand = { scope.launch { sheet.animateTo(Sheet.Expanded) } },
                 modifier = Modifier.offset { IntOffset(0, collapsedTop.roundToPx()) }.alpha(f),
             )
         }
@@ -158,21 +172,24 @@ fun AppScreen(
         Box(
             Modifier
                 .offset { IntOffset(0, videoTop.roundToPx()) }
-                .size(videoWidth, videoHeight)
-                .draggable(
+                .size(
+                    if (landed) miniVideoWidth else expandedVideoWidth,
+                    if (landed) MINI_HEIGHT else expandedVideoHeight,
+                )
+                .graphicsLayer {
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    if (!landed) {
+                        scaleX = 1f + (miniVideoWidth / expandedVideoWidth - 1f) * f
+                        scaleY = 1f + (MINI_HEIGHT / expandedVideoHeight - 1f) * f
+                    }
+                }
+                .anchoredDraggable(
+                    state = sheet,
                     orientation = Orientation.Vertical,
-                    state = rememberDraggableState { delta ->
-                        scope.launch { sheet.snapTo((sheet.value + delta / travelPx).coerceIn(EXPANDED, COLLAPSED)) }
-                    },
-                    onDragStopped = { velocity ->
-                        val target = when {
-                            velocity > FLING_VELOCITY -> COLLAPSED
-                            velocity < -FLING_VELOCITY -> EXPANDED
-                            sheet.value > 0.5f -> COLLAPSED
-                            else -> EXPANDED
-                        }
-                        sheet.animateTo(target)
-                    },
+                    flingBehavior = AnchoredDraggableDefaults.flingBehavior(
+                        state = sheet,
+                        positionalThreshold = { distance -> distance * SNAP_THRESHOLD },
+                    ),
                 )
                 .onGloballyPositioned {
                     val b = it.boundsInWindow()
@@ -186,7 +203,7 @@ fun AppScreen(
                 modifier = Modifier.fillMaxSize(),
                 fullscreen = fullscreen,
                 onToggleFullscreen = onToggleFullscreen,
-                onCompactTap = { scope.launch { sheet.animateTo(EXPANDED) } },
+                onCompactTap = { scope.launch { sheet.animateTo(Sheet.Expanded) } },
             )
         }
     }
