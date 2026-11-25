@@ -25,7 +25,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
@@ -67,6 +69,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
@@ -93,6 +96,7 @@ private enum class Sheet { Expanded, Collapsed }
  * collapse, tap the mini bar to expand, Back collapses. In landscape the expanded player is
  * full-screen video.
  */
+@OptIn(ExperimentalLayoutApi::class) // WindowInsets.imeAnimationTarget
 @Composable
 fun AppScreen(
     player: PlayerController,
@@ -161,17 +165,24 @@ fun AppScreen(
         )
         if (!playerVisible) return@BoxWithConstraints
 
+        val density = LocalDensity.current
         val collapsedTop = height - MINI_HEIGHT
-        val travelPx = with(LocalDensity.current) { collapsedTop.toPx() }.coerceAtLeast(1f)
+        // Where the keyboard will end up: changes once per show/hide, not on every animation
+        // frame. The collapsed end of the sheet sits on top of it, so the player follows the
+        // finger 1:1 also while the keyboard is open (before, the travel assumed no keyboard).
+        val keyboardTargetPx = WindowInsets.imeAnimationTarget.exclude(WindowInsets.systemBars).getBottom(density).toFloat()
+        val travelPx = (with(density) { collapsedTop.toPx() } - keyboardTargetPx).coerceAtLeast(1f)
         LaunchedEffect(travelPx) {
             sheet.updateAnchors(DraggableAnchors { Sheet.Expanded at 0f; Sheet.Collapsed at travelPx })
         }
         val offsetPx = sheet.offset.takeUnless { it.isNaN() } ?: 0f
         val f = (offsetPx / travelPx).coerceIn(0f, 1f)
+        // Vertical position of the video: the sheet offset, corrected while the keyboard is still
+        // moving towards its target (placement only, so the animation stays cheap).
+        fun Density.videoY(): Int = (offsetPx + (keyboardTargetPx - keyboard.getBottom(this)) * f).roundToInt()
         val expandedVideoWidth = width
         val expandedVideoHeight = if (landscape) height else minOf(width * 9f / 16f, height)
         val miniVideoWidth = MINI_HEIGHT * 16f / 9f
-        val videoTop = lerp(0.dp, collapsedTop, f)
 
         // Expanded page behind the video: title and queue.
         if (f < 1f && !landscape) {
@@ -179,7 +190,7 @@ fun AppScreen(
                 player = player,
                 state = state,
                 topSpace = expandedVideoHeight,
-                modifier = Modifier.fillMaxSize().offset { IntOffset(0, videoTop.roundToPx()) }.alpha(1f - f),
+                modifier = Modifier.fillMaxSize().offset { IntOffset(0, videoY()) }.alpha(1f - f),
             )
         }
         // Mini bar: shown while collapsing.
@@ -195,7 +206,7 @@ fun AppScreen(
         // The video itself, on top. Dragging it moves the sheet.
         Box(
             Modifier
-                .offset { IntOffset(0, videoTop.roundToPx() - (keyboard.getBottom(this) * f).roundToInt()) }
+                .offset { IntOffset(0, videoY()) }
                 .size(lerp(expandedVideoWidth, miniVideoWidth, f), lerp(expandedVideoHeight, MINI_HEIGHT, f))
                 .anchoredDraggable(
                     state = sheet,
