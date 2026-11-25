@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.PictureInPictureParams
 import android.content.ComponentName
 import android.content.Intent
-import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Bundle
@@ -30,6 +29,7 @@ import io.github.gthclde.veneer.diagnostics.DebugLog
 import io.github.gthclde.veneer.playback.PlaybackService
 import io.github.gthclde.veneer.player.YouTubeLinks
 import io.github.gthclde.veneer.ui.DiagnosticsScreen
+import io.github.gthclde.veneer.ui.OrientationLock
 import io.github.gthclde.veneer.ui.AppScreen
 import io.github.gthclde.veneer.ui.VeneerTheme
 import kotlinx.coroutines.flow.collectLatest
@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
     private var playerBounds: Rect? = null
     private var autoEnterPip = false
     private var controller: ListenableFuture<MediaController>? = null
+    private val orientationLock by lazy { OrientationLock(this) }
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -100,10 +101,10 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
-    /** The full-screen button: turns the screen to landscape, or hands rotation back to the sensor. */
+    /** The full-screen button: forces the other orientation until the phone is held that way. */
     private fun toggleFullscreen() {
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        requestedOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        orientationLock.force(landscape = !landscape)
     }
 
     private fun showSystemBars(show: Boolean) {
@@ -139,6 +140,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        orientationLock.release()
         controller?.let { MediaController.releaseFuture(it) }
         controller = null
         super.onDestroy()

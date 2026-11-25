@@ -192,6 +192,10 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   longer shrinks for the keyboard; the mini bar and the small video are lifted by the keyboard
   height in the placement step only, so the keyboard animation does not recompose or re-measure.
 
+- **2026-11-25 — Full-screen button and rotation:** the button forces landscape (or, to exit,
+  portrait) and hands rotation back to the sensor once the phone is held that way (like
+  NewPipe). Before, "exit" only released the lock, which did nothing after rotating by hand.
+
 ## Open items
 
 - **APK size.** See "APK size breakdown" below. Open choices: when to switch on R8, and
