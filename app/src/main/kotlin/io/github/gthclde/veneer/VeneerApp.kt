@@ -8,6 +8,7 @@ import io.github.gthclde.veneer.data.repo.HistoryRepository
 import io.github.gthclde.veneer.data.repo.WallClock
 import io.github.gthclde.veneer.diagnostics.CrashForensics
 import io.github.gthclde.veneer.diagnostics.DebugLog
+import io.github.gthclde.veneer.playback.AudioFocusKeeper
 import io.github.gthclde.veneer.player.AppSettings
 import io.github.gthclde.veneer.player.GeckoHost
 import io.github.gthclde.veneer.player.PlayerController
@@ -25,7 +26,11 @@ class VeneerApp : Application() {
     val player: PlayerController by lazy {
         val connectivity = getSystemService(ConnectivityManager::class.java)
         PlayerController(gecko, history, settings, isMetered = { connectivity.isActiveNetworkMetered })
+            .also { audioFocus = AudioFocusKeeper(this, it) }
     }
+
+    /** Pauses for voice typing, calls and unplugged headphones; lives as long as the player. */
+    private var audioFocus: AudioFocusKeeper? = null
 
     override fun onCreate() {
         super.onCreate()
