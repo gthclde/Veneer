@@ -34,7 +34,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -53,6 +58,7 @@ import kotlinx.coroutines.delay
 import org.mozilla.geckoview.GeckoView
 import java.text.NumberFormat
 import java.util.Locale
+import kotlin.math.min
 
 private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 private const val CONTROLS_HIDE_MS = 3_000L
@@ -65,19 +71,20 @@ fun PlayerView(
     state: PlayerState,
     compact: Boolean,
     modifier: Modifier = Modifier,
+    /** Fixed size for the browser view, scaled to fit this view; null = fill this view. */
+    videoSize: DpSize? = null,
     fullscreen: Boolean = false,
     onToggleFullscreen: () -> Unit = {},
     onCompactTap: () -> Unit = player::togglePlay,
 ) {
-    Box(modifier.background(Color.Black)) {
+    Box(modifier.background(Color.Black).clipToBounds()) {
         AndroidView(
-            // TextureView backend: the video can then be scaled smoothly while the player
-            // sheet is dragged (a SurfaceView would have to be resized on every frame).
+            // TextureView backend: the view can be scaled (a SurfaceView cannot).
             factory = { context ->
                 GeckoView(context).apply { setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW) }.also(player::attachView)
             },
             onRelease = player::detachView,
-            modifier = Modifier.fillMaxSize(),
+            modifier = if (videoSize == null) Modifier.fillMaxSize() else Modifier.scaledToFit(videoSize),
         )
         when (state.phase) {
             // Fallback: the page is shown and may need a touch (for example a consent form).
@@ -304,6 +311,26 @@ private fun CenterMessage(@StringRes message: Int, reason: String? = null, actio
             Text(stringResource(R.string.blocked_reason, reason), color = Color(0xCCFFFFFF), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
+    }
+}
+
+/**
+ * Measures the content at [size] and scales it (centred) into the available space. Measuring
+ * and scaling happen in layout, so a changing box size neither recomposes nor resizes the view.
+ */
+private fun Modifier.scaledToFit(size: DpSize): Modifier = layout { measurable, constraints ->
+    val width = size.width.roundToPx().coerceAtLeast(1)
+    val height = size.height.roundToPx().coerceAtLeast(1)
+    val placeable = measurable.measure(Constraints.fixed(width, height))
+    layout(constraints.maxWidth, constraints.maxHeight) {
+        val scale = min(constraints.maxWidth / width.toFloat(), constraints.maxHeight / height.toFloat())
+        val x = ((constraints.maxWidth - width * scale) / 2).toInt()
+        val y = ((constraints.maxHeight - height * scale) / 2).toInt()
+        placeable.placeWithLayer(x, y) {
+            transformOrigin = TransformOrigin(0f, 0f)
+            scaleX = scale
+            scaleY = scale
+        }
     }
 }
 

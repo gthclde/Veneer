@@ -24,7 +24,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -55,8 +59,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -64,6 +66,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
@@ -123,15 +126,21 @@ fun AppScreen(
     BoxWithConstraints(
         Modifier.fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
-            // safeDrawing = system bars, cutout and keyboard: the mini bar sits on the keyboard.
-            .then(if (fullscreen) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing)),
+            // The frame does not shrink for the keyboard (that re-laid out everything on every
+            // frame of the keyboard animation); the mini bar is lifted instead, see below.
+            .then(if (fullscreen) Modifier else Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))),
     ) {
         val width = maxWidth
         val height = maxHeight
+        // Keyboard height above the navigation bar. Read only while placing (offset lambdas),
+        // so the keyboard animation moves the mini bar without recomposing or re-measuring.
+        val keyboard = WindowInsets.ime.exclude(WindowInsets.systemBars)
         HomeContent(
             player = player,
             onOpenDiagnostics = onOpenDiagnostics,
-            modifier = Modifier.fillMaxSize().padding(bottom = if (playerVisible) MINI_HEIGHT else 0.dp),
+            modifier = Modifier.fillMaxSize()
+                .windowInsetsPadding(keyboard)
+                .padding(bottom = if (playerVisible) MINI_HEIGHT else 0.dp),
         )
         if (!playerVisible) return@BoxWithConstraints
 
@@ -146,9 +155,6 @@ fun AppScreen(
         val expandedVideoHeight = if (landscape) height else minOf(width * 9f / 16f, height)
         val miniVideoWidth = MINI_HEIGHT * 16f / 9f
         val videoTop = lerp(0.dp, collapsedTop, f)
-        // The video keeps its expanded size while moving and is only scaled (cheap); it is
-        // resized once, when it lands in the mini bar.
-        val landed = f >= 1f
 
         // Expanded page behind the video: title and queue.
         if (f < 1f && !landscape) {
@@ -166,24 +172,14 @@ fun AppScreen(
                 state = state,
                 videoWidth = miniVideoWidth,
                 onExpand = { scope.launch { sheet.animateTo(Sheet.Expanded) } },
-                modifier = Modifier.offset { IntOffset(0, collapsedTop.roundToPx()) }.alpha(f),
+                modifier = Modifier.offset { IntOffset(0, collapsedTop.roundToPx() - keyboard.getBottom(this)) }.alpha(f),
             )
         }
         // The video itself, on top. Dragging it moves the sheet.
         Box(
             Modifier
-                .offset { IntOffset(0, videoTop.roundToPx()) }
-                .size(
-                    if (landed) miniVideoWidth else expandedVideoWidth,
-                    if (landed) MINI_HEIGHT else expandedVideoHeight,
-                )
-                .graphicsLayer {
-                    transformOrigin = TransformOrigin(0f, 0f)
-                    if (!landed) {
-                        scaleX = 1f + (miniVideoWidth / expandedVideoWidth - 1f) * f
-                        scaleY = 1f + (MINI_HEIGHT / expandedVideoHeight - 1f) * f
-                    }
-                }
+                .offset { IntOffset(0, videoTop.roundToPx() - (keyboard.getBottom(this) * f).roundToInt()) }
+                .size(lerp(expandedVideoWidth, miniVideoWidth, f), lerp(expandedVideoHeight, MINI_HEIGHT, f))
                 .anchoredDraggable(
                     state = sheet,
                     orientation = Orientation.Vertical,
@@ -202,6 +198,9 @@ fun AppScreen(
                 state = state,
                 compact = f > 0.05f,
                 modifier = Modifier.fillMaxSize(),
+                // The browser keeps the expanded size and is only scaled into the box, so Gecko
+                // never sees a resize while the player collapses or expands.
+                videoSize = DpSize(expandedVideoWidth, expandedVideoHeight),
                 fullscreen = fullscreen,
                 onToggleFullscreen = onToggleFullscreen,
                 onCompactTap = { scope.launch { sheet.animateTo(Sheet.Expanded) } },

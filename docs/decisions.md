@@ -184,6 +184,14 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
 - **2026-11-24 — Keyboard:** the app frame pads for `safeDrawing` (system bars, cutout and
   keyboard, `adjustResize`), so the mini player sits on top of the keyboard while typing.
 
+- **2026-11-25 — Player sheet, third version** (owner's test of dev.23: laggy when the keyboard
+  opens, once the page sat off-centre after expanding again). The browser view now keeps the
+  expanded size at all times and is only scaled into the player box (measured and scaled in
+  layout), so Gecko never sees a resize while collapsing or expanding; the off-centre page was
+  most likely Gecko keeping a zoom or scroll position from the small size. The app frame no
+  longer shrinks for the keyboard; the mini bar and the small video are lifted by the keyboard
+  height in the placement step only, so the keyboard animation does not recompose or re-measure.
+
 ## Open items
 
 - **APK size.** See "APK size breakdown" below. Open choices: when to switch on R8, and
