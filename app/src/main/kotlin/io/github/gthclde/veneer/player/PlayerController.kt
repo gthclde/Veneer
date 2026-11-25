@@ -44,6 +44,7 @@ data class PlayerState(
     val phase: Phase = Phase.Idle,
     val title: String? = null,
     val channelName: String? = null,
+    val channelId: String? = null,
     val positionSec: Double = 0.0,
     val durationSec: Double = 0.0,
     val rate: Float = 1f,
@@ -251,6 +252,7 @@ class PlayerController(
                 phase = if (item == null) Phase.Idle else Phase.Loading,
                 title = item?.title?.ifEmpty { null },
                 channelName = item?.channelName,
+                channelId = null,
                 positionSec = 0.0,
                 durationSec = item?.durationSeconds?.toDouble() ?: 0.0,
                 adShowing = false,
@@ -336,6 +338,7 @@ class PlayerController(
                 queue = queue,
                 title = meta.title ?: it.title,
                 channelName = meta.channelName ?: it.channelName,
+                channelId = meta.channelId ?: it.channelId,
                 durationSec = meta.lengthSeconds?.toDouble() ?: it.durationSec,
             )
         }

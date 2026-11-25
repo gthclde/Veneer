@@ -71,6 +71,9 @@ class MainActivity : ComponentActivity() {
                 } else {
                     AppScreen(
                         player = player,
+                        subscriptions = app.subscriptions,
+                        refresher = app.feedRefresher,
+                        http = app.youTubeHttp,
                         pictureInPicture = inPictureInPicture,
                         landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE,
                         fullscreen = fullscreenController.mode.fullscreen,
