@@ -212,6 +212,20 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
 - **2026-11-25 — Keyboard** is hidden only once the player has settled at the top after the
   finger is lifted (not while dragging past the threshold).
 
+- **2026-11-25 — Sheet travel with the keyboard open:** the collapsed end of the sheet now sits
+  on top of the keyboard's target height (`imeAnimationTarget`, which changes once per show or
+  hide), so the player follows the finger 1:1 also with the keyboard open. Before, the travel
+  assumed no keyboard and the player lagged behind the finger.
+- **2026-11-25 — Audio focus:** Gecko plays the sound but does not take part in Android's audio
+  focus, so the app requests it while playing: a short loss (voice typing, calls, navigation)
+  pauses and resumes afterwards, a permanent loss (another media app) pauses, unplugged
+  headphones pause.
+- **2026-11-25 — CI storage:** pull-request runs upload only the arm64 APK, kept 7 days
+  (three APKs of ~240 MB per run, kept 90 days, exhausted the private repository's free
+  artifact storage). Documentation-only changes skip CI. Releases still carry all three ABIs.
+  While Actions is unavailable, test builds are built in the session and signed with the same
+  release key, so they install over CI builds.
+
 ## Open items
 
 - **APK size.** See "APK size breakdown" below. Open choices: when to switch on R8, and
