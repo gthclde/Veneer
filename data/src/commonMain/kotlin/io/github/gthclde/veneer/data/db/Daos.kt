@@ -36,6 +36,9 @@ interface SubscriptionDao {
     @Query("DELETE FROM subscriptions WHERE channel_id = :channelId")
     suspend fun delete(channelId: String)
 
+    @Query("UPDATE subscriptions SET name = :name WHERE channel_id = :channelId")
+    suspend fun rename(channelId: String, name: String)
+
     @Query("UPDATE subscriptions SET last_refreshed_at = :at, refresh_failures = 0 WHERE channel_id = :channelId")
     suspend fun markRefreshed(channelId: String, at: Long)
 

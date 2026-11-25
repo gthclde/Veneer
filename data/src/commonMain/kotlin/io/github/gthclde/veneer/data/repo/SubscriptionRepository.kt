@@ -54,6 +54,11 @@ class SubscriptionRepository(
 
     suspend fun markRefreshFailed(channelId: String) = db.subscriptions().markRefreshFailed(channelId)
 
+    /** Keeps the stored channel name current (channels rename themselves); no-op if not subscribed. */
+    suspend fun rename(channelId: String, name: String) {
+        if (name.isNotBlank()) db.subscriptions().rename(channelId, name)
+    }
+
     companion object {
         const val FEED_PAGE = 500
         const val KEEP_PER_CHANNEL = 100

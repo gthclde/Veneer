@@ -93,4 +93,13 @@ class SubscriptionRepositoryTest {
         assertEquals(first, sub.subscribedAt)
         assertEquals("Alpha (renamed)", sub.name)
     }
+
+    @Test
+    fun renameKeepsNameCurrentOnlyForSubscriptions() = runTest {
+        repo.subscribe("A", "Old")
+        repo.rename("A", "New")
+        repo.rename("B", "Not subscribed")
+        repo.rename("A", " ")
+        assertEquals(listOf("New"), repo.observeSubscriptions().first().map { it.name })
+    }
 }
