@@ -18,9 +18,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.content.FileProvider
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -29,7 +26,8 @@ import io.github.gthclde.veneer.diagnostics.DebugLog
 import io.github.gthclde.veneer.playback.PlaybackService
 import io.github.gthclde.veneer.player.YouTubeLinks
 import io.github.gthclde.veneer.ui.DiagnosticsScreen
-import io.github.gthclde.veneer.ui.OrientationLock
+import io.github.gthclde.veneer.ui.FullscreenController
+import io.github.gthclde.veneer.ui.ScreenMode
 import io.github.gthclde.veneer.ui.AppScreen
 import io.github.gthclde.veneer.ui.VeneerTheme
 import kotlinx.coroutines.flow.collectLatest
@@ -44,7 +42,7 @@ class MainActivity : ComponentActivity() {
     private var playerBounds: Rect? = null
     private var autoEnterPip = false
     private var controller: ListenableFuture<MediaController>? = null
-    private val orientationLock by lazy { OrientationLock(this) }
+    private val fullscreenController by lazy { FullscreenController(this) }
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -75,8 +73,9 @@ class MainActivity : ComponentActivity() {
                         player = player,
                         pictureInPicture = inPictureInPicture,
                         landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE,
-                        onToggleFullscreen = ::toggleFullscreen,
-                        onFullscreenChange = { fullscreen -> showSystemBars(!fullscreen) },
+                        fullscreen = fullscreenController.mode.fullscreen,
+                        onToggleFullscreen = { fullscreenController.dispatch(ScreenMode.Event.ButtonPressed) },
+                        onPlayerExpandedChange = { fullscreenController.dispatch(ScreenMode.Event.PlayerExpanded(it)) },
                         onPlayerBounds = { bounds ->
                             if (bounds != playerBounds && !inPictureInPicture) {
                                 playerBounds = bounds
@@ -93,28 +92,14 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         app.player.onAppVisibilityChanged(true)
+        fullscreenController.onStart()
     }
 
     override fun onStop() {
         // Not called in picture-in-picture, where the video is still visible.
         app.player.onAppVisibilityChanged(false)
+        fullscreenController.onStop()
         super.onStop()
-    }
-
-    /** The full-screen button: forces the other orientation until the phone is held that way. */
-    private fun toggleFullscreen() {
-        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        orientationLock.force(landscape = !landscape)
-    }
-
-    private fun showSystemBars(show: Boolean) {
-        val controller = WindowCompat.getInsetsController(window, window.decorView)
-        if (show) {
-            controller.show(WindowInsetsCompat.Type.systemBars())
-        } else {
-            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller.hide(WindowInsetsCompat.Type.systemBars())
-        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -140,7 +125,6 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        orientationLock.release()
         controller?.let { MediaController.releaseFuture(it) }
         controller = null
         super.onDestroy()

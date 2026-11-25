@@ -201,6 +201,17 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
 - **2026-11-25 — Keyboard:** expanding the player (or a new video opening it) clears focus and
   hides the keyboard; it belonged to the link field, which the expanded player covers.
 
+- **2026-11-25 — Full screen as a state machine** (owner's suggestion after several rotation
+  edge cases). `ScreenMode` is pure and unit-tested; it decides full screen from how the phone is
+  held (sensor, steady for 0.3 s), the button, whether the player is expanded and whether
+  auto-rotate is on. While the player is expanded the app requests the orientation itself
+  (portrait or landscape) instead of handing it to Android's auto-rotation, which removes the
+  races between the two. The button's choice wins until the phone is held to match it; then
+  holding decides again. Back in full screen leaves full screen first. Replaces the earlier
+  orientation lock and its timer.
+- **2026-11-25 — Keyboard** is hidden only once the player has settled at the top after the
+  finger is lifted (not while dragging past the threshold).
+
 ## Open items
 
 - **APK size.** See "APK size breakdown" below. Open choices: when to switch on R8, and

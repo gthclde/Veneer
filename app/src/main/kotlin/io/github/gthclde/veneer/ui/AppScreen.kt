@@ -98,8 +98,10 @@ fun AppScreen(
     player: PlayerController,
     pictureInPicture: Boolean,
     landscape: Boolean,
+    /** Decided by the full-screen state machine ([ScreenMode]). */
+    fullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
-    onFullscreenChange: (Boolean) -> Unit,
+    onPlayerExpandedChange: (Boolean) -> Unit,
     onPlayerBounds: (Rect) -> Unit,
     onOpenDiagnostics: () -> Unit,
 ) {
@@ -117,17 +119,21 @@ fun AppScreen(
     // The keyboard belongs to the link field, which the expanded player covers.
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
-    LaunchedEffect(sheet.targetValue, playerVisible) {
-        if (playerVisible && sheet.targetValue == Sheet.Expanded) {
+    // Only once the player has settled at the top after the finger is lifted: a drag that
+    // turns back before the end keeps the keyboard.
+    val expanded = playerVisible && sheet.settledValue == Sheet.Expanded
+    LaunchedEffect(expanded) {
+        if (expanded) {
             focusManager.clearFocus()
             keyboardController?.hide()
         }
+        onPlayerExpandedChange(expanded)
     }
-    val fullscreen = playerVisible && landscape && sheet.settledValue == Sheet.Expanded
-    LaunchedEffect(fullscreen) { onFullscreenChange(fullscreen) }
     BackHandler(enabled = playerVisible && sheet.targetValue == Sheet.Expanded && !pictureInPicture) {
         scope.launch { sheet.animateTo(Sheet.Collapsed) }
     }
+    // Declared later, so it wins: Back in full screen leaves full screen first.
+    BackHandler(enabled = fullscreen && !pictureInPicture, onBack = onToggleFullscreen)
 
     if (pictureInPicture) {
         PlayerView(player, state, compact = true, modifier = Modifier.fillMaxSize())
