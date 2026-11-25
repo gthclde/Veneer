@@ -62,6 +62,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -111,6 +113,15 @@ fun AppScreen(
     LaunchedEffect(player) {
         snapshotFlow { player.state.value.queue.items.firstOrNull()?.uid to player.state.value.queue.isEmpty }
             .collect { (_, empty) -> if (!empty && sheet.anchors.size > 0) sheet.animateTo(Sheet.Expanded) }
+    }
+    // The keyboard belongs to the link field, which the expanded player covers.
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(sheet.targetValue, playerVisible) {
+        if (playerVisible && sheet.targetValue == Sheet.Expanded) {
+            focusManager.clearFocus()
+            keyboardController?.hide()
+        }
     }
     val fullscreen = playerVisible && landscape && sheet.settledValue == Sheet.Expanded
     LaunchedEffect(fullscreen) { onFullscreenChange(fullscreen) }

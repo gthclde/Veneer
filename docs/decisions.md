@@ -195,6 +195,11 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
 - **2026-11-25 — Full-screen button and rotation:** the button forces landscape (or, to exit,
   portrait) and hands rotation back to the sensor once the phone is held that way (like
   NewPipe). Before, "exit" only released the lock, which did nothing after rotating by hand.
+  The release waits until the phone has been held that way for 1 s (releasing at once made
+  the screen flip back for an instant while Android's rotation detection caught up), and with
+  auto-rotate switched off the forced orientation is kept until the button is used again.
+- **2026-11-25 — Keyboard:** expanding the player (or a new video opening it) clears focus and
+  hides the keyboard; it belonged to the link field, which the expanded player covers.
 
 ## Open items
 
