@@ -228,6 +228,11 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   artifact storage). Documentation-only changes skip CI. Releases still carry all three ABIs.
   While Actions is unavailable, test builds are built in the session and signed with the same
   release key, so they install over CI builds.
+- **2026-11-26 — CI storage, second step** (the quota was still hit after deleting old runs;
+  GitHub recalculates with a delay, and one 240 MB APK per push would fill 500 MB again
+  quickly): test builds compress Gecko's native libraries (arm64 test APK 240 → 150 MB;
+  releases unchanged), the workflow deletes a branch's older test builds before uploading the
+  new one, and a failed upload is a warning instead of a red run.
 
 - **2026-11-25 — Subscriptions and feed (step 3).** The feed comes from each channel's RSS feed
   (`/feeds/videos.xml?channel_id=`), fetched with OkHttp outside Gecko, without a cookie jar;

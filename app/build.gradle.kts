@@ -134,6 +134,10 @@ val fetchUblock = tasks.register<FetchUblock>("fetchUblock") {
 androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(fetchUblock, FetchUblock::outputDir)
+        // Test builds compress Gecko's native libraries: about half the download (CI artifact
+        // storage is small), at the cost of extracting them at install. Releases keep them
+        // uncompressed, loaded straight from the APK.
+        if (variant.buildType == "debug") variant.packaging.jniLibs.useLegacyPackaging.set(true)
     }
 }
 
