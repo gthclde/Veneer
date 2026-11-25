@@ -6,6 +6,8 @@ on:
     paths-ignore: ['docs/**', '**/*.md']
   push:
     branches: [master]
+  # Manual start from the Actions tab (for example after Actions was unavailable).
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
