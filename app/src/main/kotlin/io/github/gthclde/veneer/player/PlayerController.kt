@@ -1,0 +1,407 @@
+package io.github.gthclde.veneer.player
+
+import android.os.Looper
+import androidx.media3.common.Player
+import io.github.gthclde.veneer.data.db.VideoEntity
+import io.github.gthclde.veneer.data.repo.HistoryRepository
+import io.github.gthclde.veneer.diagnostics.DebugLog
+import io.github.gthclde.veneer.playback.GeckoBridgePlayer
+import io.github.gthclde.veneer.playback.PlayerCommands
+import io.github.gthclde.veneer.playback.PlayerSnapshot
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import org.mozilla.geckoview.GeckoView
+import java.util.concurrent.atomic.AtomicLong
+
+enum class Phase {
+    /** Nothing loaded. */
+    Idle,
+
+    /** Waiting for the page to start playing. */
+    Loading,
+    Playing,
+    Paused,
+
+    /** The last item finished and the queue has no next item. */
+    Ended,
+
+    /** YouTube will not play this video for us; [PlayerState.blockedBy] says why. */
+    Blocked,
+
+    /** The adapter did not recognise the page, so it is shown as it is (fallback). */
+    ShowingPage,
+}
+
+data class PlayerState(
+    val queue: PlayQueue = PlayQueue(),
+    val phase: Phase = Phase.Idle,
+    val title: String? = null,
+    val channelName: String? = null,
+    val positionSec: Double = 0.0,
+    val durationSec: Double = 0.0,
+    val rate: Float = 1f,
+    val adShowing: Boolean = false,
+    val blockedBy: Playability? = null,
+) {
+    val isPlaying get() = phase == Phase.Playing
+}
+
+/**
+ * Plays the app-owned queue through YouTube's own player in a hidden Gecko session, one fresh
+ * private session per video (brainstorm Q5, Q6), and mirrors it into Media3 for the system's
+ * media controls. Lives as long as the process.
+ */
+class PlayerController(
+    private val host: GeckoHost,
+    private val history: HistoryRepository,
+    private val settings: AppSettings,
+) : PlayerCommands {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val _state = MutableStateFlow(PlayerState())
+    val state: StateFlow<PlayerState> = _state
+
+    private val bridge = GeckoBridgePlayer(Looper.getMainLooper(), this)
+
+    /** The Media3 view of the player, for the MediaSession. */
+    val player: Player get() = bridge
+
+    private val uids = AtomicLong()
+    private var session: PlaySession? = null
+    private var view: GeckoView? = null
+    private var loadJob: Job? = null
+    private var fallbackJob: Job? = null
+
+    // Per load of the current item.
+    private var metadata: PageEvent.Metadata? = null
+    private var historyRecorded = false
+    private var botRetryDone = false
+    private var lastPositionSaveAt = 0L
+
+    init {
+        host.onBackgroundEvent = { DebugLog.add("background: $it") }
+    }
+
+    fun newItem(videoId: String, title: String = "", channelName: String? = null, durationSeconds: Long? = null, startSeconds: Long? = null) =
+        QueueItem(uids.incrementAndGet(), videoId, title, channelName, durationSeconds, startSeconds)
+
+    // ---- queue ----
+
+    /** Replaces the queue and plays from [startIndex]. */
+    fun playNow(items: List<QueueItem>, startIndex: Int = 0) {
+        if (items.isEmpty()) return
+        _state.update { it.copy(queue = it.queue.replaced(items, startIndex)) }
+        loadCurrent()
+    }
+
+    fun playNext(items: List<QueueItem>) {
+        val wasEmpty = _state.value.queue.isEmpty
+        _state.update { it.copy(queue = it.queue.withNext(items)) }
+        if (wasEmpty) loadCurrent() else publish()
+    }
+
+    fun enqueue(items: List<QueueItem>) {
+        val wasEmpty = _state.value.queue.isEmpty
+        _state.update { it.copy(queue = it.queue.withAppended(items)) }
+        if (wasEmpty) loadCurrent() else publish()
+    }
+
+    fun next() = moveTo(_state.value.queue.next())
+    fun previous() = moveTo(_state.value.queue.previous())
+    fun skipTo(uid: Long) = moveTo(_state.value.queue.skippedTo(uid))
+
+    fun remove(uid: Long) {
+        val before = _state.value.queue
+        val after = before.removed(uid)
+        _state.update { it.copy(queue = after) }
+        when {
+            after.isEmpty -> stop()
+            before.current?.uid != after.current?.uid -> loadCurrent()
+            else -> publish()
+        }
+    }
+
+    fun move(from: Int, to: Int) {
+        _state.update { it.copy(queue = it.queue.moved(from, to)) }
+        publish()
+    }
+
+    private fun moveTo(target: PlayQueue) {
+        if (target.current?.uid == _state.value.queue.current?.uid) return
+        _state.update { it.copy(queue = target) }
+        loadCurrent()
+    }
+
+    /** Stops playback and closes the session; the queue stays. */
+    fun stop() {
+        loadJob?.cancel()
+        fallbackJob?.cancel()
+        scope.launch { closeSession() }
+        _state.update { it.copy(phase = Phase.Idle, positionSec = 0.0, adShowing = false, blockedBy = null) }
+        publish()
+    }
+
+    /** Loads the current item again in a fresh session. */
+    fun retry() {
+        botRetryDone = false
+        loadCurrent()
+    }
+
+    // ---- playback ----
+
+    override fun play() {
+        when (_state.value.phase) {
+            Phase.Idle, Phase.Ended -> if (session == null) loadCurrent() else session?.play()
+            else -> session?.play()
+        }
+    }
+
+    override fun pause() {
+        session?.pause()
+    }
+
+    fun togglePlay() = if (_state.value.isPlaying) pause() else play()
+
+    override fun seekTo(positionMs: Long) {
+        session?.seekTo(positionMs / 1000.0)
+    }
+
+    fun seekBy(seconds: Double) {
+        session?.seekBy(seconds)
+    }
+
+    override fun setRate(rate: Float) {
+        session?.setRate(rate)
+    }
+
+    override fun skipToIndex(index: Int) {
+        val item = _state.value.queue.items.getOrNull(index) ?: return
+        skipTo(item.uid)
+    }
+
+    override fun stopPlayback() = stop()
+
+    fun setQuality(quality: String) = session?.setQuality(quality)
+    fun requestStats() = session?.requestStats()
+
+    // ---- view ----
+
+    fun attachView(geckoView: GeckoView) {
+        view = geckoView
+        session?.let { geckoView.setSession(it.gecko) }
+    }
+
+    fun detachView(geckoView: GeckoView) {
+        if (view !== geckoView) return
+        geckoView.releaseSession()
+        view = null
+        // The page keeps running without a view: that is background playback.
+        session?.gecko?.setActive(true)
+    }
+
+    // ---- loading ----
+
+    private fun loadCurrent() {
+        loadJob?.cancel()
+        fallbackJob?.cancel()
+        val item = _state.value.queue.current
+        _state.update {
+            it.copy(
+                phase = if (item == null) Phase.Idle else Phase.Loading,
+                title = item?.title?.ifEmpty { null },
+                channelName = item?.channelName,
+                positionSec = 0.0,
+                durationSec = item?.durationSeconds?.toDouble() ?: 0.0,
+                adShowing = false,
+                blockedBy = null,
+            )
+        }
+        publish()
+        if (item == null) {
+            scope.launch { closeSession() }
+            return
+        }
+        loadJob = scope.launch {
+            closeSession()
+            host.awaitPrivateDataGone()
+            val adapter = host.awaitAdapter()
+            metadata = null
+            historyRecorded = false
+            val start = item.startSeconds
+                ?: history.resumePositionMs(item.videoId, item.durationSeconds?.times(1000))?.div(1000)
+            val newSession = PlaySession(host, adapter, item.videoId, ::onPageEvent)
+            session = newSession
+            // Open first: GeckoView.setSession would open an unopened session with a second,
+            // default runtime.
+            newSession.open(start, settings.audioLanguage)
+            view?.setSession(newSession.gecko)
+            DebugLog.add("load ${item.videoId} start=${start ?: 0}s")
+            fallbackJob = scope.launch {
+                delay(FALLBACK_AFTER_MS)
+                if (session === newSession && _state.value.phase == Phase.Loading) showPage("nothing played after ${FALLBACK_AFTER_MS / 1000} s")
+            }
+        }
+    }
+
+    private suspend fun closeSession() {
+        val old = session ?: return
+        session = null
+        savePosition(old.videoId, force = true)
+        if (view?.session === old.gecko) view?.releaseSession()
+        old.close()
+    }
+
+    private fun showPage(why: String) {
+        DebugLog.add("showing the page: $why")
+        session?.setIsolated(false)
+        _state.update { it.copy(phase = Phase.ShowingPage) }
+        publish()
+    }
+
+    private fun onPageEvent(source: PlaySession, event: PageEvent) {
+        if (source !== session) return
+        when (event) {
+            is PageEvent.Metadata -> onMetadata(source, event)
+            is PageEvent.Started -> onStarted(source)
+            is PageEvent.Progress -> onProgress(source, event)
+            PageEvent.Ended -> onEnded(source)
+            is PageEvent.LeftVideo -> {
+                DebugLog.add("left video: ${event.reason}")
+                onEnded(source)
+            }
+            is PageEvent.AdShowing -> _state.update { it.copy(adShowing = event.showing) }
+            is PageEvent.ConsentShown -> if (_state.value.phase == Phase.Loading) showPage("consent ${event.kind}")
+        }
+    }
+
+    private fun onMetadata(source: PlaySession, meta: PageEvent.Metadata) {
+        if (meta.videoId != null && meta.videoId != source.videoId) return
+        metadata = meta
+        _state.update {
+            val current = it.queue.current
+            val queue = if (current == null) it.queue else it.queue.updated(current.uid) { item ->
+                item.copy(
+                    title = meta.title ?: item.title,
+                    channelName = meta.channelName ?: item.channelName,
+                    durationSeconds = meta.lengthSeconds ?: item.durationSeconds,
+                    startSeconds = null,
+                )
+            }
+            it.copy(
+                queue = queue,
+                title = meta.title ?: it.title,
+                channelName = meta.channelName ?: it.channelName,
+                durationSec = meta.lengthSeconds?.toDouble() ?: it.durationSec,
+            )
+        }
+        when (val playability = meta.playability) {
+            Playability.Playable -> Unit
+            Playability.BotCheck -> if (!botRetryDone) {
+                botRetryDone = true
+                DebugLog.add("bot check: retrying once in a fresh session")
+                loadCurrent()
+            } else {
+                block(playability)
+            }
+            is Playability.Unknown -> showPage("unknown playability ${playability.status}")
+            else -> block(playability)
+        }
+        publish()
+    }
+
+    private fun block(playability: Playability) {
+        DebugLog.add("blocked: $playability")
+        fallbackJob?.cancel()
+        scope.launch { closeSession() }
+        _state.update { it.copy(phase = Phase.Blocked, blockedBy = playability) }
+        publish()
+    }
+
+    private fun onStarted(source: PlaySession) {
+        fallbackJob?.cancel()
+        _state.update { it.copy(phase = Phase.Playing) }
+        publish()
+        if (historyRecorded) return
+        historyRecorded = true
+        val meta = metadata
+        val item = _state.value.queue.current
+        val video = VideoEntity(
+            id = source.videoId,
+            title = meta?.title ?: item?.title?.ifEmpty { null } ?: source.videoId,
+            channelId = meta?.channelId,
+            channelName = meta?.channelName ?: item?.channelName,
+            durationSeconds = meta?.lengthSeconds ?: item?.durationSeconds,
+            isLive = meta?.isLive ?: false,
+            updatedAt = System.currentTimeMillis(),
+        )
+        scope.launch { history.onPlaybackStarted(video) }
+    }
+
+    private fun onProgress(source: PlaySession, progress: PageEvent.Progress) {
+        _state.update {
+            val phase = when {
+                it.phase == Phase.Loading && progress.paused -> Phase.Loading
+                it.phase == Phase.ShowingPage || it.phase == Phase.Blocked -> it.phase
+                progress.paused -> Phase.Paused
+                else -> Phase.Playing
+            }
+            it.copy(
+                phase = phase,
+                positionSec = progress.positionSec ?: it.positionSec,
+                durationSec = progress.durationSec ?: it.durationSec,
+                rate = progress.rate,
+            )
+        }
+        publish()
+        scope.launch { savePosition(source.videoId, force = progress.paused) }
+    }
+
+    private fun onEnded(source: PlaySession) {
+        val s = _state.value
+        scope.launch { history.savePosition(source.videoId, (s.durationSec * 1000).toLong()) }
+        if (s.queue.hasNext) {
+            next()
+        } else {
+            _state.update { it.copy(phase = Phase.Ended) }
+            publish()
+        }
+    }
+
+    private suspend fun savePosition(videoId: String, force: Boolean) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastPositionSaveAt < POSITION_SAVE_INTERVAL_MS) return
+        val s = _state.value
+        if (s.positionSec <= 0.0 || s.queue.current?.videoId != videoId) return
+        lastPositionSaveAt = now
+        history.savePosition(videoId, (s.positionSec * 1000).toLong())
+    }
+
+    /** Pushes the current state into the Media3 bridge (notification, lock screen). */
+    private fun publish() {
+        val s = _state.value
+        bridge.update(
+            PlayerSnapshot(
+                items = s.queue.items,
+                currentIndex = s.queue.currentIndex,
+                title = s.title,
+                artist = s.channelName,
+                playing = s.isPlaying,
+                active = s.phase == Phase.Playing || s.phase == Phase.Paused || s.phase == Phase.Loading,
+                positionMs = (s.positionSec * 1000).toLong(),
+                durationMs = (s.durationSec * 1000).toLong().takeIf { it > 0 },
+                rate = s.rate,
+            ),
+        )
+    }
+
+    companion object {
+        private const val FALLBACK_AFTER_MS = 15_000L
+        private const val POSITION_SAVE_INTERVAL_MS = 5_000L
+    }
+}

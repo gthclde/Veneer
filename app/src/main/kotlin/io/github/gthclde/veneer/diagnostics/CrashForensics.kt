@@ -1,4 +1,4 @@
-package io.github.gthclde.veneer.engine
+package io.github.gthclde.veneer.diagnostics
 
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
@@ -8,7 +8,7 @@ import java.io.PrintWriter
 import java.io.StringWriter
 
 /**
- * Debug aid for the spikes: records why the app died, entirely on the device.
+ * Records why the app died, entirely on the device.
  * Java crashes are written to the spike log before the process dies; on the next start,
  * Android's own exit records (which also cover native crashes) are added to the log.
  */
@@ -21,7 +21,7 @@ object CrashForensics {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             val trace = StringWriter().also { error.printStackTrace(PrintWriter(it)) }.toString()
-            SpikeLog.add("FATAL in thread ${thread.name}:\n" + trace.lines().take(40).joinToString("\n"))
+            DebugLog.add("FATAL in thread ${thread.name}:\n" + trace.lines().take(40).joinToString("\n"))
             previous?.uncaughtException(thread, error)
         }
         logPreviousExits(context)
@@ -40,7 +40,7 @@ object CrashForensics {
 
     private fun logExit(info: ApplicationExitInfo) {
         val reason = reasonName(info.reason)
-        SpikeLog.add(
+        DebugLog.add(
             "EXIT ${java.time.Instant.ofEpochMilli(info.timestamp)} process=${info.processName} reason=$reason " +
                 "status=${info.status} importance=${info.importance} pssKb=${info.pss} rssKb=${info.rss} " +
                 "description=${info.description}",
@@ -48,7 +48,7 @@ object CrashForensics {
         if (info.reason == ApplicationExitInfo.REASON_CRASH_NATIVE || info.reason == ApplicationExitInfo.REASON_ANR) {
             val bytes = runCatching { info.traceInputStream?.use { it.readBytes() } }.getOrNull() ?: return
             val lines = printableRuns(bytes).filter { interesting.containsMatchIn(it) }.distinct().take(60)
-            SpikeLog.add("EXIT trace (${bytes.size} bytes), relevant strings:\n" + lines.joinToString("\n"))
+            DebugLog.add("EXIT trace (${bytes.size} bytes), relevant strings:\n" + lines.joinToString("\n"))
         }
     }
 

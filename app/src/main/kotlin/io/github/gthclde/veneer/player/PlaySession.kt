@@ -1,0 +1,174 @@
+package io.github.gthclde.veneer.player
+
+import io.github.gthclde.veneer.diagnostics.DebugLog
+import org.json.JSONObject
+import org.mozilla.geckoview.GeckoResult
+import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.GeckoSession.PermissionDelegate
+import org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission
+import org.mozilla.geckoview.GeckoSessionSettings
+import org.mozilla.geckoview.WebExtension
+
+/** What the adapter reports from the page, already typed. */
+sealed interface PageEvent {
+    /** The page's own data: what is known about the video and whether it may play. */
+    data class Metadata(
+        val videoId: String?,
+        val title: String?,
+        val channelName: String?,
+        val channelId: String?,
+        val lengthSeconds: Long?,
+        val isLive: Boolean,
+        val playability: Playability,
+    ) : PageEvent
+
+    data class Progress(val positionSec: Double?, val durationSec: Double?, val rate: Float, val paused: Boolean) : PageEvent
+    data class Started(val positionSec: Double?) : PageEvent
+    data object Ended : PageEvent
+
+    /** YouTube moved to another video or page on its own; the app's queue takes over. */
+    data class LeftVideo(val reason: String) : PageEvent
+    data class AdShowing(val showing: Boolean) : PageEvent
+    data class ConsentShown(val kind: String) : PageEvent
+}
+
+/**
+ * One video in one private Gecko session (brainstorm Q5). Never reused: the next video gets a
+ * new session, opened only after this one is closed and its data is gone.
+ */
+class PlaySession(
+    private val host: GeckoHost,
+    private val adapter: WebExtension,
+    val videoId: String,
+    private val onEvent: (PlaySession, PageEvent) -> Unit,
+) {
+    val gecko: GeckoSession = GeckoSession(
+        GeckoSessionSettings.Builder()
+            .usePrivateMode(true)
+            .userAgentMode(GeckoSessionSettings.USER_AGENT_MODE_DESKTOP)
+            .viewportMode(GeckoSessionSettings.VIEWPORT_MODE_DESKTOP)
+            .suspendMediaWhenInactive(false)
+            .useTrackingProtection(false)
+            .build(),
+    )
+    private var port: WebExtension.Port? = null
+    private var isolated = true
+    var closed = false
+        private set
+
+    init {
+        gecko.permissionDelegate = object : PermissionDelegate {
+            override fun onContentPermissionRequest(session: GeckoSession, perm: ContentPermission): GeckoResult<Int> {
+                val autoplay = perm.permission == PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE ||
+                    perm.permission == PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE
+                return GeckoResult.fromValue(if (autoplay) ContentPermission.VALUE_ALLOW else ContentPermission.VALUE_DENY)
+            }
+        }
+        gecko.contentDelegate = object : GeckoSession.ContentDelegate {
+            override fun onCrash(session: GeckoSession) = DebugLog.add("content process crashed ($videoId)")
+            override fun onKill(session: GeckoSession) = DebugLog.add("content process killed ($videoId)")
+        }
+        gecko.webExtensionController.setMessageDelegate(
+            adapter,
+            object : WebExtension.MessageDelegate {
+                override fun onConnect(port: WebExtension.Port) {
+                    this@PlaySession.port = port
+                    port.setDelegate(object : WebExtension.PortDelegate {
+                        override fun onPortMessage(message: Any, port: WebExtension.Port) {
+                            if (message is JSONObject && !closed) handle(message)
+                        }
+
+                        override fun onDisconnect(port: WebExtension.Port) {
+                            if (this@PlaySession.port === port) this@PlaySession.port = null
+                        }
+                    })
+                }
+            },
+            "veneer",
+        )
+    }
+
+    /** Opens the watch page. [audio] is "original", a language code, or null for YouTube's choice. */
+    fun open(startSeconds: Long?, audio: String?) {
+        gecko.open(host.runtime)
+        gecko.setActive(true)
+        val start = startSeconds?.takeIf { it > 0 }?.let { "&t=${it}s" }.orEmpty()
+        val options = listOfNotNull(audio?.let { "audio:$it" })
+        val fragment = if (options.isEmpty()) "" else "#veneer=" + options.joinToString(",")
+        gecko.loadUri("https://www.youtube.com/watch?v=$videoId$start$fragment")
+    }
+
+    fun close() {
+        if (closed) return
+        closed = true
+        port = null
+        gecko.close()
+    }
+
+    private fun command(cmd: String, fill: JSONObject.() -> Unit = {}) {
+        port?.postMessage(JSONObject().put("cmd", cmd).apply(fill))
+    }
+
+    fun play() = command("play")
+    fun pause() = command("pause")
+    fun seekTo(seconds: Double) = command("seek") { put("to", seconds) }
+    fun seekBy(seconds: Double) = command("seekBy") { put("by", seconds) }
+    fun setRate(rate: Float) = command("speed") { put("rate", rate.toDouble()) }
+    fun setQuality(quality: String) = command("quality") { put("q", quality) }
+    fun requestStats() = command("stats")
+
+    /** Player only (normal) or the whole page (fallback for states the adapter does not know). */
+    fun setIsolated(on: Boolean) {
+        isolated = on
+        command("isolate") { put("on", on) }
+    }
+
+    private fun handle(msg: JSONObject) {
+        val event: PageEvent? = when (msg.optString("type")) {
+            "hello" -> {
+                command("isolate") { put("on", isolated) }
+                null
+            }
+            "meta" -> msg.optJSONObject("meta")?.let(::metadata)
+            "video" -> when (msg.optString("ev")) {
+                "playing" -> PageEvent.Started(msg.finite("pos"))
+                "ended" -> PageEvent.Ended
+                else -> progress(msg)
+            }
+            "time" -> progress(msg)
+            "ad" -> PageEvent.AdShowing(msg.optBoolean("showing"))
+            "consent" -> PageEvent.ConsentShown(msg.optString("kind"))
+            "autonav" -> when (msg.optString("action")) {
+                "blocked" -> PageEvent.LeftVideo("YouTube moved to ${msg.optString("to")}")
+                "left-watch-page" -> PageEvent.LeftVideo("YouTube left the watch page")
+                else -> null
+            }
+            "stats", "audio", "error" -> {
+                DebugLog.add("${msg.optString("type")}: $msg")
+                null
+            }
+            else -> null
+        }
+        if (event != null) onEvent(this, event)
+    }
+
+    private fun metadata(meta: JSONObject) = PageEvent.Metadata(
+        videoId = meta.stringOrNull("videoId"),
+        title = meta.stringOrNull("title"),
+        channelName = meta.stringOrNull("channel"),
+        channelId = meta.stringOrNull("channelId"),
+        lengthSeconds = meta.optLong("lengthSeconds").takeIf { it > 0 },
+        isLive = meta.optBoolean("isLive"),
+        playability = Playability.classify(meta.stringOrNull("playability"), meta.stringOrNull("playabilityReason")),
+    )
+
+    private fun progress(msg: JSONObject) = PageEvent.Progress(
+        positionSec = msg.finite("pos"),
+        durationSec = msg.finite("dur"),
+        rate = msg.optDouble("rate", 1.0).toFloat(),
+        paused = msg.optBoolean("paused"),
+    )
+
+    private fun JSONObject.finite(key: String): Double? = optDouble(key).takeIf { it.isFinite() }
+    private fun JSONObject.stringOrNull(key: String): String? = optString(key).takeIf { has(key) && !isNull(key) && it.isNotEmpty() }
+}

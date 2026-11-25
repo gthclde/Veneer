@@ -1,4 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="debug_notice">Testversion: Dieser Bildschirm dient nur zum Ausprobieren der Wiedergabe.</string>
+    <!-- Startseite -->
+    <string name="link_hint">YouTube-Link oder Video-ID</string>
+    <string name="link_play">Abspielen</string>
+    <string name="link_play_next">Als Nächstes</string>
+    <string name="link_enqueue">Zur Warteschlange</string>
+    <string name="link_invalid">In diesem Text wurde kein YouTube-Video gefunden.</string>
+    <string name="queue_title">Warteschlange</string>
+    <string name="queue_empty">Die Warteschlange ist leer. Füge oben einen YouTube-Link ein oder teile einen aus einer anderen App mit Veneer.</string>
+    <string name="queue_remove">Aus der Warteschlange entfernen</string>
+    <string name="queue_now_playing">Läuft gerade</string>
+    <string name="open_diagnostics">Diagnose</string>
+
+    <!-- Player -->
+    <string name="player_play">Abspielen</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_next">Weiter</string>
+    <string name="player_previous">Zurück</string>
+    <string name="player_replay">Nochmal abspielen</string>
+    <string name="player_speed_value">%1$s×</string>
+    <string name="player_time">%1$s / %2$s</string>
+    <string name="player_ad">Werbung</string>
+    <string name="player_loading">Wird geladen …</string>
+    <string name="player_ended">Ende der Warteschlange</string>
+    <string name="player_retry">Erneut versuchen</string>
+    <string name="player_skip">Zum nächsten</string>
+    <string name="player_showing_page">Die YouTube-Seite wird angezeigt, weil das Video nicht gestartet ist.</string>
+    <string name="player_back_to_player">Zurück zum Player</string>
+    <string name="blocked_age">Dieses Video hat eine Altersbeschränkung. YouTube spielt es nur für ein angemeldetes, altersbestätigtes Konto ab, und Veneer hat keine Anmeldung.</string>
+    <string name="blocked_bot">YouTube möchte bestätigt haben, dass du kein Bot bist. Dafür ist eine Anmeldung nötig; später nochmal versuchen hilft oft.</string>
+    <string name="blocked_sign_in">YouTube spielt dieses Video nur für ein angemeldetes Konto ab.</string>
+    <string name="blocked_unavailable">Dieses Video kann nicht abgespielt werden.</string>
+    <string name="blocked_reason">YouTube meldet: %1$s</string>
+
+    <!-- Diagnose -->
+    <string name="diagnostics_title">Diagnose</string>
+    <string name="diagnostics_back">Zurück</string>
+    <string name="diagnostics_versions">Veneer %1$s · uBlock Origin %2$s</string>
+    <string name="diagnostics_share_log">Protokoll teilen</string>
+    <string name="diagnostics_clear_log">Protokoll löschen</string>
+    <string name="diagnostics_stats">Player-Statistik protokollieren</string>
+    <string name="diagnostics_ublock">Filterlisten von uBlock Origin</string>
+    <string name="diagnostics_log_header">Protokoll (neueste zuerst)</string>
+    <string name="diagnostics_log_subject">Veneer-Diagnoseprotokoll</string>
 </resources>

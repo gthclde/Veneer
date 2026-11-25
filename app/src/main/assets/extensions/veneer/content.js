@@ -314,7 +314,12 @@ function guardAutonav(v) {
   }
 }
 
+// Set once the page data says the video cannot play (age restriction, bot check, removed):
+// then the page is left alone, the app shows its own message.
+let playable = true;
+
 function poll() {
+  if (!playable) return;
   const v = video();
   if (v) hookVideo(v);
   guardAutonav(v);
@@ -337,7 +342,9 @@ function poll() {
 setInterval(poll, 250);
 
 document.addEventListener("DOMContentLoaded", () => {
-  send("meta", { meta: readMeta() });
+  const meta = readMeta();
+  if (meta.hasPlayerResponse && meta.playability && meta.playability !== "OK") playable = false;
+  send("meta", { meta });
 });
 // YouTube is a single-page app; this fires after every in-page navigation.
 document.addEventListener("yt-navigate-finish", () => send("navigate", { url: location.href }));

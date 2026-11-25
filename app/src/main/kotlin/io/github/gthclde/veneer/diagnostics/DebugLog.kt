@@ -1,4 +1,4 @@
-package io.github.gthclde.veneer.engine
+package io.github.gthclde.veneer.diagnostics
 
 import android.content.Context
 import android.os.SystemClock
@@ -8,9 +8,12 @@ import kotlinx.coroutines.flow.StateFlow
 import java.io.File
 import java.time.Instant
 
-/** Log of everything the spike screen measures; shown in the app and shareable as text. */
-object SpikeLog {
-    private const val TAG = "VeneerSpike"
+/**
+ * Local diagnostics log: shown on the diagnostics screen and shareable as a file. Nothing
+ * leaves the device unless the user shares it.
+ */
+object DebugLog {
+    private const val TAG = "Veneer"
     private const val MAX_LINES = 600
     private const val MAX_UI_CHARS = 400
     private val _lines = MutableStateFlow<List<String>>(emptyList())
@@ -19,7 +22,7 @@ object SpikeLog {
 
     fun init(context: Context) {
         if (file != null) return
-        file = File(context.filesDir, "spike-log.txt")
+        file = File(context.filesDir, "debug-log.txt")
         add("--- app start ${Instant.now()} (${android.os.Build.FINGERPRINT}) ---")
     }
 
@@ -34,7 +37,7 @@ object SpikeLog {
 
     /** Copies the persisted log (all app starts since the last clear) to a file for sharing. */
     fun exportFile(context: Context): File {
-        val target = File(context.cacheDir, "shared/veneer-spike-log.txt")
+        val target = File(context.cacheDir, "shared/veneer-debug-log.txt")
         target.parentFile?.mkdirs()
         file?.takeIf { it.exists() }?.copyTo(target, overwrite = true) ?: target.writeText("")
         return target

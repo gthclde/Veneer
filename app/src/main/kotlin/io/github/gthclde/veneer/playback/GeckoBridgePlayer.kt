@@ -11,31 +11,36 @@ import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import io.github.gthclde.veneer.player.QueueItem
 
 /** What the Gecko player is doing right now, as far as the app knows. */
 data class PlayerSnapshot(
-    val mediaId: String? = null,
-    val title: String = "",
-    val artist: String = "",
+    val items: List<QueueItem> = emptyList(),
+    val currentIndex: Int = -1,
+    val title: String? = null,
+    val artist: String? = null,
     val playing: Boolean = false,
+    /** Something is loaded and controllable (shows the notification). */
+    val active: Boolean = false,
     val positionMs: Long = 0,
-    val durationMs: Long = C.TIME_UNSET,
+    val durationMs: Long? = null,
     val rate: Float = 1f,
 )
 
-/** Commands the system (notification, lock screen, headset) sends back to the Gecko player. */
+/** Commands the system (notification, lock screen, headset) sends back to the app. */
 interface PlayerCommands {
     fun play()
     fun pause()
     fun seekTo(positionMs: Long)
     fun setRate(rate: Float)
-    fun stop()
+    fun skipToIndex(index: Int)
+    fun stopPlayback()
 }
 
 /**
- * A Media3 [Player] that plays nothing itself: it mirrors the state of YouTube's player
- * inside GeckoView and forwards commands to it. A MediaSession built on it gives the
- * notification, lock-screen and headset controls.
+ * A Media3 [Player] that plays nothing itself: it mirrors the app's queue and YouTube's player
+ * in GeckoView and forwards commands to them. A MediaSession built on it gives the
+ * notification, lock-screen and headset controls, including next and previous.
  */
 @OptIn(UnstableApi::class)
 class GeckoBridgePlayer(looper: Looper, private val commands: PlayerCommands) : SimpleBasePlayer(looper) {
@@ -55,16 +60,26 @@ class GeckoBridgePlayer(looper: Looper, private val commands: PlayerCommands) : 
             .setPlaybackParameters(PlaybackParameters(s.rate))
             .setSeekBackIncrementMs(SEEK_STEP_MS)
             .setSeekForwardIncrementMs(SEEK_STEP_MS)
-        val mediaId = s.mediaId ?: return builder.setPlaybackState(Player.STATE_IDLE).build()
-        val metadata = MediaMetadata.Builder().setTitle(s.title).setArtist(s.artist).build()
-        val item = MediaItemData.Builder(mediaId)
-            .setMediaItem(MediaItem.Builder().setMediaId(mediaId).setMediaMetadata(metadata).build())
-            .setMediaMetadata(metadata)
-            .setIsSeekable(true)
-            .setDurationUs(if (s.durationMs == C.TIME_UNSET) C.TIME_UNSET else s.durationMs * 1000)
-            .build()
+        if (!s.active || s.currentIndex !in s.items.indices) {
+            return builder.setPlaybackState(Player.STATE_IDLE).build()
+        }
+        val playlist = s.items.mapIndexed { index, item ->
+            val current = index == s.currentIndex
+            val metadata = MediaMetadata.Builder()
+                .setTitle(if (current) s.title ?: item.title else item.title)
+                .setArtist(if (current) s.artist ?: item.channelName else item.channelName)
+                .build()
+            val durationMs = if (current) s.durationMs else item.durationSeconds?.times(1000)
+            MediaItemData.Builder(item.uid)
+                .setMediaItem(MediaItem.Builder().setMediaId(item.videoId).setMediaMetadata(metadata).build())
+                .setMediaMetadata(metadata)
+                .setIsSeekable(true)
+                .setDurationUs(durationMs?.times(1000) ?: C.TIME_UNSET)
+                .build()
+        }
         return builder
-            .setPlaylist(listOf(item))
+            .setPlaylist(playlist)
+            .setCurrentMediaItemIndex(s.currentIndex)
             .setPlaybackState(Player.STATE_READY)
             .setContentPositionMs(
                 if (s.playing) PositionSupplier.getExtrapolating(s.positionMs, s.rate)
@@ -80,7 +95,9 @@ class GeckoBridgePlayer(looper: Looper, private val commands: PlayerCommands) : 
     }
 
     override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
-        if (positionMs != C.TIME_UNSET) {
+        if (mediaItemIndex != C.INDEX_UNSET && mediaItemIndex != snapshot.currentIndex) {
+            commands.skipToIndex(mediaItemIndex)
+        } else if (positionMs != C.TIME_UNSET) {
             commands.seekTo(positionMs)
             snapshot = snapshot.copy(positionMs = positionMs)
         }
@@ -94,8 +111,7 @@ class GeckoBridgePlayer(looper: Looper, private val commands: PlayerCommands) : 
     }
 
     override fun handleStop(): ListenableFuture<*> {
-        commands.stop()
-        snapshot = PlayerSnapshot()
+        commands.stopPlayback()
         return Futures.immediateVoidFuture()
     }
 
@@ -107,8 +123,14 @@ class GeckoBridgePlayer(looper: Looper, private val commands: PlayerCommands) : 
             Player.COMMAND_PLAY_PAUSE,
             Player.COMMAND_STOP,
             Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+            Player.COMMAND_SEEK_TO_DEFAULT_POSITION,
             Player.COMMAND_SEEK_BACK,
             Player.COMMAND_SEEK_FORWARD,
+            Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+            Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+            Player.COMMAND_SEEK_TO_NEXT,
+            Player.COMMAND_SEEK_TO_PREVIOUS,
+            Player.COMMAND_SEEK_TO_MEDIA_ITEM,
             Player.COMMAND_SET_SPEED_AND_PITCH,
             Player.COMMAND_GET_CURRENT_MEDIA_ITEM,
             Player.COMMAND_GET_METADATA,
