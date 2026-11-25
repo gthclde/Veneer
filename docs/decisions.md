@@ -143,6 +143,94 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   `OutlinedTextField` are deprecated; the player uses `SliderState` and the link field
   `TextFieldState`.
 
+- **2026-11-24 — Player sheet (step 2b).** One GeckoView that is resized between the expanded
+  position (top, 16:9; full screen in landscape) and the mini bar (bottom left, 64 dp high)
+  while dragging, so the page never has to move to another view. Drag the video down to
+  collapse, tap the mini bar to expand, Back collapses, the mini bar's close button empties the
+  queue. Vertical drags go to the sheet, horizontal drags are still kept from the page.
+- **2026-11-24 — Full screen:** landscape with the player expanded is full screen (system bars
+  hidden, swipe shows them). The full-screen button turns the screen to landscape, or hands
+  rotation back to the sensor.
+- **2026-11-24 — Video quality:** the effective quality is the lowest of the user's choice
+  (remembered across videos; "Auto" leaves it to YouTube), the data-saver cap on metered
+  networks (setting, off by default, switch in step 6), and 144p while the app is in the
+  background without picture-in-picture (brainstorm Q9; the audio track is unaffected, spike 4).
+
+- **2026-11-24 — Player sheet, second version** (owner's test of dev.20: stopped half-way,
+  jumpy, no fling). Now Compose's `AnchoredDraggable`: it always settles at one end, a fling or
+  passing 30 % of the way decides which. The video keeps its expanded size while moving and
+  is only scaled; it is resized once on landing. For that GeckoView uses its TextureView
+  backend (a SurfaceView cannot be scaled; costs some GPU work during playback).
+- **2026-11-24 — Resume rules (owner):** only a video opened directly (Play, a shared link)
+  continues from the saved position; queue entries and the automatic next video start from 0.
+  A video watched to the end forgets its position. If the resume point turns out to be in the
+  last 10 s once the length is known, playback starts from 0. (Before, a finished video kept
+  its full length as position, and a queued copy jumped straight to its end.)
+- **2026-11-24 — After the end of a video** YouTube ignores `play()` on the video element; play
+  and seek now use the player API (`playVideo`, `seekTo`), which restarts it. The "ended"
+  state stays until playback starts again, and YouTube's own controls, end screen and pause
+  overlays are hidden by the adapter's CSS (the app has its own controls).
+- **2026-11-24 — Subtitles stay in 1.1** (owner), tracked in #8. Seek-bar preview frames are
+  in the backlog as #9 (from YouTube's storyboard sprites; version not decided).
+
+- **2026-11-24 — Adapter CSS is now an allow-list:** inside `#movie_player` only the video
+  container, YouTube's buffering spinner and the caption area (for subtitles, 1.1) are shown.
+  The owner's test showed a new end-screen grid that the old block-list missed; an allow-list
+  also covers whatever YouTube adds or renames later.
+- **2026-11-24 — End of a video from two signals:** the `ended` event of the video element and
+  YouTube's player state (`getPlayerState() == 0`); on a long video only the latter came, so the
+  queue did not move on. The adapter reports the end once per play, the controller ignores
+  repeats.
+- **2026-11-24 — Keyboard:** the app frame pads for `safeDrawing` (system bars, cutout and
+  keyboard, `adjustResize`), so the mini player sits on top of the keyboard while typing.
+
+- **2026-11-25 — Player sheet, third version** (owner's test of dev.23: laggy when the keyboard
+  opens, once the page sat off-centre after expanding again). The browser view now keeps the
+  expanded size at all times and is only scaled into the player box (measured and scaled in
+  layout), so Gecko never sees a resize while collapsing or expanding; the off-centre page was
+  most likely Gecko keeping a zoom or scroll position from the small size. The app frame no
+  longer shrinks for the keyboard; the mini bar and the small video are lifted by the keyboard
+  height in the placement step only, so the keyboard animation does not recompose or re-measure.
+
+- **2026-11-25 — Full-screen button and rotation:** the button forces landscape (or, to exit,
+  portrait) and hands rotation back to the sensor once the phone is held that way (like
+  NewPipe). Before, "exit" only released the lock, which did nothing after rotating by hand.
+  The release waits until the phone has been held that way for 1 s (releasing at once made
+  the screen flip back for an instant while Android's rotation detection caught up), and with
+  auto-rotate switched off the forced orientation is kept until the button is used again.
+- **2026-11-25 — Keyboard:** expanding the player (or a new video opening it) clears focus and
+  hides the keyboard; it belonged to the link field, which the expanded player covers.
+
+- **2026-11-25 — Full screen as a state machine** (owner's suggestion after several rotation
+  edge cases). `ScreenMode` is pure and unit-tested; it decides full screen from how the phone is
+  held (sensor, steady for 0.3 s), the button, whether the player is expanded and whether
+  auto-rotate is on. While the player is expanded the app requests the orientation itself
+  (portrait or landscape) instead of handing it to Android's auto-rotation, which removes the
+  races between the two. The button's choice wins until the phone is held to match it; then
+  holding decides again. Back in full screen leaves full screen first. Replaces the earlier
+  orientation lock and its timer.
+- **2026-11-25 — Keyboard** is hidden only once the player has settled at the top after the
+  finger is lifted (not while dragging past the threshold).
+
+- **2026-11-25 — Sheet travel with the keyboard open:** the collapsed end of the sheet now sits
+  on top of the keyboard's target height (`imeAnimationTarget`, which changes once per show or
+  hide), so the player follows the finger 1:1 also with the keyboard open. Before, the travel
+  assumed no keyboard and the player lagged behind the finger.
+- **2026-11-25 — Audio focus:** Gecko plays the sound but does not take part in Android's audio
+  focus, so the app requests it while playing: a short loss (voice typing, calls, navigation)
+  pauses and resumes afterwards, a permanent loss (another media app) pauses, unplugged
+  headphones pause.
+- **2026-11-25 — CI storage:** pull-request runs upload only the arm64 APK, kept 7 days
+  (three APKs of ~240 MB per run, kept 90 days, exhausted the private repository's free
+  artifact storage). Documentation-only changes skip CI. Releases still carry all three ABIs.
+  While Actions is unavailable, test builds are built in the session and signed with the same
+  release key, so they install over CI builds.
+- **2026-11-26 — CI storage, second step** (the quota was still hit after deleting old runs;
+  GitHub recalculates with a delay, and one 240 MB APK per push would fill 500 MB again
+  quickly): test builds compress Gecko's native libraries (arm64 test APK 240 → 150 MB;
+  releases unchanged), the workflow deletes a branch's older test builds before uploading the
+  new one, and a failed upload is a warning instead of a red run.
+
 ## Open items
 
 - **APK size.** See "APK size breakdown" below. Open choices: when to switch on R8, and

@@ -7,7 +7,6 @@
     <string name="link_enqueue">Zur Warteschlange</string>
     <string name="link_invalid">In diesem Text wurde kein YouTube-Video gefunden.</string>
     <string name="queue_title">Warteschlange</string>
-    <string name="queue_empty">Die Warteschlange ist leer. Füge oben einen YouTube-Link ein oder teile einen aus einer anderen App mit Veneer.</string>
     <string name="queue_remove">Aus der Warteschlange entfernen</string>
     <string name="queue_now_playing">Läuft gerade</string>
     <string name="open_diagnostics">Diagnose</string>
@@ -32,6 +31,14 @@
     <string name="blocked_sign_in">YouTube spielt dieses Video nur für ein angemeldetes Konto ab.</string>
     <string name="blocked_unavailable">Dieses Video kann nicht abgespielt werden.</string>
     <string name="blocked_reason">YouTube meldet: %1$s</string>
+
+    <string name="player_quality_auto">Auto</string>
+    <string name="player_fullscreen">Vollbild</string>
+    <string name="player_exit_fullscreen">Vollbild beenden</string>
+    <string name="player_expand">Player öffnen</string>
+    <string name="player_close">Player schließen</string>
+    <string name="queue_clear">Warteschlange leeren</string>
+    <string name="home_hint">Abos, Suche und deine Bibliothek kommen mit den nächsten Updates. Bis dahin hier einen YouTube-Link einfügen oder einen aus einer anderen App mit Veneer teilen.</string>
 
     <!-- Diagnose -->
     <string name="diagnostics_title">Diagnose</string>

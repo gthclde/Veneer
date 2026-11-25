@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.PictureInPictureParams
 import android.content.ComponentName
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Bundle
 import android.util.Rational
@@ -15,6 +16,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.session.MediaController
@@ -24,7 +26,9 @@ import io.github.gthclde.veneer.diagnostics.DebugLog
 import io.github.gthclde.veneer.playback.PlaybackService
 import io.github.gthclde.veneer.player.YouTubeLinks
 import io.github.gthclde.veneer.ui.DiagnosticsScreen
-import io.github.gthclde.veneer.ui.HomeScreen
+import io.github.gthclde.veneer.ui.FullscreenController
+import io.github.gthclde.veneer.ui.ScreenMode
+import io.github.gthclde.veneer.ui.AppScreen
 import io.github.gthclde.veneer.ui.VeneerTheme
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -38,6 +42,7 @@ class MainActivity : ComponentActivity() {
     private var playerBounds: Rect? = null
     private var autoEnterPip = false
     private var controller: ListenableFuture<MediaController>? = null
+    private val fullscreenController by lazy { FullscreenController(this) }
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,9 +69,13 @@ class MainActivity : ComponentActivity() {
                 if (showDiagnostics && !inPictureInPicture) {
                     DiagnosticsScreen(app.gecko, player, versionName, onShareLog = ::shareLog, onBack = { showDiagnostics = false })
                 } else {
-                    HomeScreen(
+                    AppScreen(
                         player = player,
                         pictureInPicture = inPictureInPicture,
+                        landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE,
+                        fullscreen = fullscreenController.mode.fullscreen,
+                        onToggleFullscreen = { fullscreenController.dispatch(ScreenMode.Event.ButtonPressed) },
+                        onPlayerExpandedChange = { fullscreenController.dispatch(ScreenMode.Event.PlayerExpanded(it)) },
                         onPlayerBounds = { bounds ->
                             if (bounds != playerBounds && !inPictureInPicture) {
                                 playerBounds = bounds
@@ -78,6 +87,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        app.player.onAppVisibilityChanged(true)
+        fullscreenController.onStart()
+    }
+
+    override fun onStop() {
+        // Not called in picture-in-picture, where the video is still visible.
+        app.player.onAppVisibilityChanged(false)
+        fullscreenController.onStop()
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {

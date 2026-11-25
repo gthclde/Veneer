@@ -1,0 +1,84 @@
+package io.github.gthclde.veneer.ui
+
+/** How the phone is physically held, from the orientation sensor. */
+enum class Hold {
+    Portrait,
+    Landscape,
+    ;
+
+    companion object {
+        private const val TOLERANCE = 30
+
+        /** Sensor degrees → hold; null in between (diagonal) or when unknown. */
+        fun fromDegrees(degrees: Int): Hold? {
+            if (degrees < 0) return null
+            fun near(target: Int) = kotlin.math.abs(degrees - target) <= TOLERANCE
+            return when {
+                near(0) || near(180) || near(360) -> Portrait
+                near(90) || near(270) -> Landscape
+                else -> null
+            }
+        }
+    }
+}
+
+/** Requested screen orientation, independent of Android's constants. */
+enum class ScreenOrientation { FollowSystem, Portrait, Landscape }
+
+/**
+ * Full screen as a small state machine (owner's suggestion after several rotation edge cases).
+ *
+ * While the player is expanded, the app decides the orientation itself instead of handing it to
+ * Android's auto-rotation, so the two never disagree. Rules:
+ * - Holding the phone sideways means full screen, upright means normal (only with auto-rotate).
+ * - The button toggles full screen. If that contradicts how the phone is held, the button wins
+ *   until the phone is held to match; from then on holding the phone decides again.
+ * - Collapsing the player always leaves full screen; expanding it follows how the phone is held.
+ */
+data class ScreenMode(
+    val playerExpanded: Boolean = false,
+    val fullscreen: Boolean = false,
+    /** The button's choice contradicts how the phone is held; holding is ignored until they match. */
+    val buttonOverride: Boolean = false,
+    val hold: Hold = Hold.Portrait,
+    val autoRotate: Boolean = true,
+) {
+    sealed interface Event {
+        data class PhoneHeld(val hold: Hold) : Event
+        data object ButtonPressed : Event
+        data class PlayerExpanded(val expanded: Boolean) : Event
+        data class AutoRotateChanged(val enabled: Boolean) : Event
+    }
+
+    val orientation: ScreenOrientation
+        get() = when {
+            !playerExpanded -> ScreenOrientation.FollowSystem
+            fullscreen -> ScreenOrientation.Landscape
+            else -> ScreenOrientation.Portrait
+        }
+
+    private fun matchesHold(full: Boolean) = full == (hold == Hold.Landscape)
+
+    fun reduce(event: Event): ScreenMode = when (event) {
+        is Event.PhoneHeld -> {
+            val held = copy(hold = event.hold)
+            when {
+                !playerExpanded || !autoRotate -> held
+                buttonOverride -> if (held.matchesHold(fullscreen)) held.copy(buttonOverride = false) else held
+                else -> held.copy(fullscreen = event.hold == Hold.Landscape)
+            }
+        }
+        Event.ButtonPressed -> if (!playerExpanded) {
+            this
+        } else {
+            val full = !fullscreen
+            copy(fullscreen = full, buttonOverride = !matchesHold(full))
+        }
+        is Event.PlayerExpanded -> if (event.expanded) {
+            if (playerExpanded) this else copy(playerExpanded = true, fullscreen = autoRotate && hold == Hold.Landscape, buttonOverride = false)
+        } else {
+            copy(playerExpanded = false, fullscreen = false, buttonOverride = false)
+        }
+        is Event.AutoRotateChanged -> copy(autoRotate = event.enabled)
+    }
+}

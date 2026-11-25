@@ -3,7 +3,7 @@ package io.github.gthclde.veneer.ui
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,7 +34,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -48,10 +53,12 @@ import io.github.gthclde.veneer.player.Phase
 import io.github.gthclde.veneer.player.Playability
 import io.github.gthclde.veneer.player.PlayerController
 import io.github.gthclde.veneer.player.PlayerState
+import io.github.gthclde.veneer.player.VideoQuality
 import kotlinx.coroutines.delay
 import org.mozilla.geckoview.GeckoView
 import java.text.NumberFormat
 import java.util.Locale
+import kotlin.math.min
 
 private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 private const val CONTROLS_HIDE_MS = 3_000L
@@ -59,39 +66,54 @@ private const val DOUBLE_TAP_SEEK_S = 10.0
 
 /** The video, with the app's own controls on a layer that keeps every touch away from the page. */
 @Composable
-fun PlayerView(player: PlayerController, state: PlayerState, compact: Boolean, modifier: Modifier = Modifier) {
-    Box(modifier.background(Color.Black)) {
+fun PlayerView(
+    player: PlayerController,
+    state: PlayerState,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
+    /** Fixed size for the browser view, scaled to fit this view; null = fill this view. */
+    videoSize: DpSize? = null,
+    fullscreen: Boolean = false,
+    onToggleFullscreen: () -> Unit = {},
+    onCompactTap: () -> Unit = player::togglePlay,
+) {
+    Box(modifier.background(Color.Black).clipToBounds()) {
         AndroidView(
-            factory = { context -> GeckoView(context).also(player::attachView) },
+            // TextureView backend: the view can be scaled (a SurfaceView cannot).
+            factory = { context ->
+                GeckoView(context).apply { setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW) }.also(player::attachView)
+            },
             onRelease = player::detachView,
-            modifier = Modifier.fillMaxSize(),
+            modifier = if (videoSize == null) Modifier.fillMaxSize() else Modifier.scaledToFit(videoSize),
         )
         when (state.phase) {
             // Fallback: the page is shown and may need a touch (for example a consent form).
             Phase.ShowingPage -> PageNotice(player, Modifier.align(Alignment.BottomCenter))
             Phase.Blocked -> BlockedNotice(player, state)
-            Phase.Ended -> CenterMessage(R.string.player_ended) {
-                FilledTonalButton(onClick = { player.seekTo(0); player.play() }) { Text(stringResource(R.string.player_replay)) }
-            }
-            else -> if (!compact) Controls(player, state) else Shield(player)
+            else -> if (!compact) Controls(player, state, fullscreen, onToggleFullscreen) else Shield(onCompactTap)
         }
     }
 }
 
-/** In picture-in-picture: no controls, but still no touch on the page. */
+/** Mini player and picture-in-picture: no controls, but still no touch on the page. */
 @Composable
-private fun Shield(player: PlayerController) {
-    Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onTap = { player.togglePlay() }) })
+private fun Shield(onTap: () -> Unit) {
+    Box(
+        Modifier.fillMaxSize()
+            .pointerInput(onTap) { detectTapGestures(onTap = { onTap() }) }
+            .pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> change.consume() } },
+    )
 }
 
 @Composable
-private fun Controls(player: PlayerController, state: PlayerState) {
+private fun Controls(player: PlayerController, state: PlayerState, fullscreen: Boolean, onToggleFullscreen: () -> Unit) {
     var visible by remember { mutableStateOf(true) }
     var lastTouch by remember { mutableStateOf(0L) }
     var menuOpen by remember { mutableStateOf(false) }
+    var qualityMenuOpen by remember { mutableStateOf(false) }
     // Hide after a while of no touch, but never while a menu is open.
-    LaunchedEffect(visible, state.isPlaying, lastTouch, menuOpen) {
-        if (visible && state.isPlaying && !menuOpen) {
+    LaunchedEffect(visible, state.isPlaying, lastTouch, menuOpen, qualityMenuOpen) {
+        if (visible && state.isPlaying && !menuOpen && !qualityMenuOpen) {
             delay(CONTROLS_HIDE_MS)
             visible = false
         }
@@ -108,15 +130,22 @@ private fun Controls(player: PlayerController, state: PlayerState) {
                     },
                 )
             }
-            // Drags are taken here so they never reach the page (YouTube's own miniplayer);
-            // drag-down to minimise comes with the mini player.
-            .pointerInput(Unit) { detectDragGestures { change, _ -> change.consume() } },
+            // Horizontal drags are taken here so they never reach the page (YouTube's own
+            // miniplayer); vertical drags go on to the player sheet (drag down to minimise).
+            .pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> change.consume() } },
     ) {
         if (state.phase == Phase.Loading) {
             val loading = stringResource(R.string.player_loading)
             CircularProgressIndicator(
                 Modifier.align(Alignment.Center).semantics { contentDescription = loading },
                 color = Color.White,
+            )
+        }
+        if (state.phase == Phase.Ended) {
+            Text(
+                stringResource(R.string.player_ended),
+                color = Color.White,
+                modifier = Modifier.align(Alignment.TopCenter).padding(8.dp).background(Color(0x99000000)).padding(4.dp),
             )
         }
         if (state.adShowing) {
@@ -137,7 +166,11 @@ private fun Controls(player: PlayerController, state: PlayerState) {
             if (state.phase != Phase.Loading) {
                 ControlButton(
                     if (state.isPlaying) R.drawable.ic_pause else R.drawable.ic_play,
-                    if (state.isPlaying) R.string.player_pause else R.string.player_play,
+                    when {
+                        state.isPlaying -> R.string.player_pause
+                        state.phase == Phase.Ended -> R.string.player_replay
+                        else -> R.string.player_play
+                    },
                     size = 56,
                 ) { player.togglePlay(); lastTouch = System.nanoTime() }
             }
@@ -152,11 +185,23 @@ private fun Controls(player: PlayerController, state: PlayerState) {
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.weight(1f),
                 )
+                QualityButton(
+                    player = player,
+                    quality = state.quality,
+                    open = qualityMenuOpen,
+                    onOpenChange = { qualityMenuOpen = it; lastTouch = System.nanoTime() },
+                )
                 SpeedButton(
                     player = player,
                     rate = state.rate,
                     open = menuOpen,
                     onOpenChange = { menuOpen = it; lastTouch = System.nanoTime() },
+                )
+                ControlButton(
+                    if (fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
+                    if (fullscreen) R.string.player_exit_fullscreen else R.string.player_fullscreen,
+                    size = 28,
+                    onClick = onToggleFullscreen,
                 )
             }
         }
@@ -192,6 +237,24 @@ private fun SpeedButton(player: PlayerController, rate: Float, open: Boolean, on
                     text = { Text(stringResource(R.string.player_speed_value, formatRate(speed))) },
                     onClick = { player.setRate(speed); onOpenChange(false) },
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QualityButton(player: PlayerController, quality: VideoQuality?, open: Boolean, onOpenChange: (Boolean) -> Unit) {
+    Box {
+        TextButton(onClick = { onOpenChange(true) }) {
+            Text(quality?.label ?: stringResource(R.string.player_quality_auto), color = Color.White)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { onOpenChange(false) }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.player_quality_auto)) },
+                onClick = { player.setQuality(null); onOpenChange(false) },
+            )
+            VideoQuality.menu.forEach { option ->
+                DropdownMenuItem(text = { Text(option.label) }, onClick = { player.setQuality(option); onOpenChange(false) })
             }
         }
     }
@@ -248,6 +311,26 @@ private fun CenterMessage(@StringRes message: Int, reason: String? = null, actio
             Text(stringResource(R.string.blocked_reason, reason), color = Color(0xCCFFFFFF), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
+    }
+}
+
+/**
+ * Measures the content at [size] and scales it (centred) into the available space. Measuring
+ * and scaling happen in layout, so a changing box size neither recomposes nor resizes the view.
+ */
+private fun Modifier.scaledToFit(size: DpSize): Modifier = layout { measurable, constraints ->
+    val width = size.width.roundToPx().coerceAtLeast(1)
+    val height = size.height.roundToPx().coerceAtLeast(1)
+    val placeable = measurable.measure(Constraints.fixed(width, height))
+    layout(constraints.maxWidth, constraints.maxHeight) {
+        val scale = min(constraints.maxWidth / width.toFloat(), constraints.maxHeight / height.toFloat())
+        val x = ((constraints.maxWidth - width * scale) / 2).toInt()
+        val y = ((constraints.maxHeight - height * scale) / 2).toInt()
+        placeable.placeWithLayer(x, y) {
+            transformOrigin = TransformOrigin(0f, 0f)
+            scaleX = scale
+            scaleY = scale
+        }
     }
 }
 

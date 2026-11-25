@@ -9,7 +9,6 @@
     <string name="link_enqueue">Add to queue</string>
     <string name="link_invalid">No YouTube video found in that text.</string>
     <string name="queue_title">Queue</string>
-    <string name="queue_empty">The queue is empty. Paste a YouTube link above or share one to Veneer from another app.</string>
     <string name="queue_remove">Remove from queue</string>
     <string name="queue_now_playing">Now playing</string>
     <string name="open_diagnostics">Diagnostics</string>
@@ -34,6 +33,15 @@
     <string name="blocked_sign_in">YouTube only plays this video for a signed-in account.</string>
     <string name="blocked_unavailable">This video cannot be played.</string>
     <string name="blocked_reason">YouTube says: %1$s</string>
+
+    <string name="player_quality_auto">Auto</string>
+    <string name="player_fullscreen">Full screen</string>
+    <string name="player_exit_fullscreen">Exit full screen</string>
+    <string name="player_expand">Open player</string>
+    <string name="player_close">Close player</string>
+    <string name="queue_clear">Clear queue</string>
+    <string name="home_title" translatable="false">Veneer</string>
+    <string name="home_hint">Subscriptions, search and your library arrive with the next updates. Until then, paste a YouTube link here or share one to Veneer from another app.</string>
 
     <!-- Diagnostics -->
     <string name="diagnostics_title">Diagnostics</string>

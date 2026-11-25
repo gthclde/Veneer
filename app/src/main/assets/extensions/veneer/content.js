@@ -65,6 +65,12 @@ tp-yt-iron-overlay-backdrop, ytd-consent-bump-v2-lightbox, #guide, ytd-mini-guid
   width: 100vw !important; height: 100vh !important;
   z-index: 2147483647 !important; background: #000 !important;
 }
+/* The app has its own controls. Inside YouTube's player only the video, the buffering spinner
+   and the caption area stay visible; everything else (controls, end screens, overlays, whatever
+   YouTube adds or renames later) is hidden by this allow-list. */
+#movie_player > :not(.html5-video-container):not(.ytp-spinner):not(.ytp-caption-window-container) {
+  display: none !important;
+}
 #movie_player .html5-video-container, #movie_player video.html5-main-video {
   width: 100% !important; height: 100% !important;
   left: 0 !important; top: 0 !important; object-fit: contain !important;
@@ -187,7 +193,11 @@ function setQuality(q) {
   const p = player();
   if (!p) return send("quality", { ok: false, error: "no player" });
   try {
-    if (typeof p.setPlaybackQualityRange === "function") p.setPlaybackQualityRange(q, q);
+    // "auto" hands the choice back to YouTube's own adaptive logic.
+    if (q === "auto") {
+      if (typeof p.setPlaybackQualityRange === "function") p.setPlaybackQualityRange("auto");
+      if (typeof p.setPlaybackQuality === "function") p.setPlaybackQuality("auto");
+    } else if (typeof p.setPlaybackQualityRange === "function") p.setPlaybackQualityRange(q, q);
     else p.setPlaybackQuality(q);
     send("quality", { ok: true, requested: q });
   } catch (e) {
@@ -195,13 +205,37 @@ function setQuality(q) {
   }
 }
 
+// YouTube's player API where it exists: after the end of a video it ignores play() on the
+// <video> element and only restarts through playVideo()/seekTo().
+const ENDED = 0;
+function api(name, ...args) {
+  const p = player();
+  if (!p || typeof p[name] !== "function") return undefined;
+  try { return p[name](...args); } catch (e) { send("error", { where: name, error: String(e) }); return undefined; }
+}
+const isEnded = () => api("getPlayerState") === ENDED || !!video()?.ended;
+
+function play() {
+  if (isEnded()) api("seekTo", 0, true);
+  if (api("playVideo") === undefined && !player()) {
+    video()?.play().catch((e) => send("error", { where: "play", error: String(e) }));
+  }
+}
+
+function seek(to) {
+  const ended = isEnded();
+  if (player()) api("seekTo", Math.max(0, to), true);
+  else if (video()) video().currentTime = Math.max(0, to);
+  if (ended) play();
+}
+
 port.onMessage.addListener((msg) => {
   const v = video();
   switch (msg.cmd) {
-    case "play": v?.play().catch((e) => send("error", { where: "play", error: String(e) })); break;
-    case "pause": v?.pause(); break;
-    case "seek": if (v) v.currentTime = msg.to; break;
-    case "seekBy": if (v) v.currentTime = Math.max(0, v.currentTime + msg.by); break;
+    case "play": play(); break;
+    case "pause": if (player()) api("pauseVideo"); else v?.pause(); break;
+    case "seek": seek(msg.to); break;
+    case "seekBy": if (v) seek(v.currentTime + msg.by); break;
     case "speed": if (v) v.playbackRate = msg.rate; break;
     case "quality": setQuality(msg.q); break;
     case "isolate": setIsolation(msg.on); break;
@@ -214,6 +248,13 @@ send("hello", { url: location.href, ua: navigator.userAgent, w: window.innerWidt
 if (location.hostname.startsWith("consent.")) send("consent", { kind: "redirect", url: location.href });
 
 let hookedVideo = null;
+let endReported = false;
+function reportEnded(source) {
+  if (endReported) return;
+  endReported = true;
+  const v = video();
+  send("video", { ev: "ended", source, pos: v?.currentTime, dur: v?.duration, rate: v?.playbackRate, paused: true, ad: adShowing });
+}
 let adShowing = false;
 let consentDialogSeen = false;
 let lastTimeSent = 0;
@@ -222,7 +263,9 @@ function hookVideo(v) {
   if (hookedVideo === v) return;
   hookedVideo = v;
   v.addEventListener("resize", () => send("resize", { w: v.videoWidth, h: v.videoHeight, pos: v.currentTime }));
-  for (const ev of ["playing", "pause", "ended", "waiting", "ratechange", "error", "loadedmetadata", "seeked"]) {
+  v.addEventListener("ended", () => reportEnded("element"));
+  v.addEventListener("playing", () => { endReported = false; });
+  for (const ev of ["playing", "pause", "waiting", "ratechange", "error", "loadedmetadata", "seeked"]) {
     v.addEventListener(ev, () => send("video", {
       ev, pos: v.currentTime, dur: v.duration, rate: v.playbackRate, paused: v.paused, ad: adShowing,
     }));
@@ -324,6 +367,8 @@ function poll() {
   if (v) hookVideo(v);
   guardAutonav(v);
   applyAudioPreference(v);
+  // On some videos YouTube's player ends without the element firing "ended".
+  if (api("getPlayerState") === ENDED) reportEnded("player");
   if (expectedVideoId && location.pathname !== "/watch" && !leftWatch) {
     leftWatch = true;
     send("autonav", { action: "left-watch-page", to: location.pathname });

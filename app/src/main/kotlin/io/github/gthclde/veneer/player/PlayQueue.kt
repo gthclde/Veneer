@@ -9,6 +9,11 @@ data class QueueItem(
     val durationSeconds: Long? = null,
     /** Start here instead of the resume position (a shared link with a time). */
     val startSeconds: Long? = null,
+    /**
+     * Continue from the saved position. Only for a video the user opened directly (Play, a
+     * shared link); entries reached through the queue start from the beginning.
+     */
+    val resume: Boolean = false,
 )
 
 /**
