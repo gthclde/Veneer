@@ -400,7 +400,7 @@ private fun Chapters(chapters: List<Chapter>, positionSec: Double, onSeek: (Long
                     Text(
                         formatTime(chapter.startSeconds.toDouble()),
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (selected) Neon else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (selected) NeonText else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.width(64.dp),
                     )
                     Text(chapter.title, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -425,7 +425,7 @@ private fun QueueRow(player: PlayerController, state: PlayerState, item: QueueIt
             val title = if (current) state.title ?: item.title else item.title
             Text(title.ifEmpty { item.videoId }, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (current) {
-                Text(stringResource(R.string.queue_now_playing), style = MaterialTheme.typography.labelSmall, color = Neon)
+                Text(stringResource(R.string.queue_now_playing), style = MaterialTheme.typography.labelSmall, color = NeonText)
             }
         }
         IconButton(onClick = { player.remove(item.uid) }) {

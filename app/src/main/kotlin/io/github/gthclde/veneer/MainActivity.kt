@@ -6,13 +6,11 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Rect
-import android.graphics.Color
 import android.os.Bundle
 import android.util.Rational
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
@@ -54,8 +52,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Light system-bar icons on the app's dark base, whatever the system theme.
-        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+        // System-bar icons follow the system's dark/light setting, like the app's colours.
+        enableEdgeToEdge()
         val player = app.player
         notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         // Connecting a controller starts the playback service, which owns the MediaSession.

@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Dark base from the first frame, so there is no light flash before Compose draws. -->
-    <style name="Theme.Veneer" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/veneer_base</item>
+    <!-- Light with the system's light mode (values-night has the dark twin); the app's base
+         colour from the first frame. -->
+    <style name="Theme.Veneer" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/veneer_window</item>
         <item name="android:colorAccent">@color/veneer_neon</item>
     </style>
 </resources>

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Brand: dark base and the neon green mark (see ui/VeneerTheme.kt). -->
-    <color name="veneer_base">#0B0F0D</color>
+    <!-- Brand: the neon green mark and the app's base (see ui/VeneerTheme.kt). -->
     <color name="veneer_neon">#39FF14</color>
+    <color name="veneer_window">#F7FAF8</color>
+    <!-- The launcher icon stays dark in both modes: neon on dark is the logo. -->
     <color name="ic_launcher_background">#0B0F0D</color>
 </resources>
