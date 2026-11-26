@@ -1,17 +1,22 @@
 package io.github.gthclde.veneer.feed
 
+import io.github.gthclde.veneer.web.ChannelPage
+import io.github.gthclde.veneer.web.PageParsers
+import io.github.gthclde.veneer.web.SearchPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
+import java.net.URLEncoder
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /**
- * Plain HTTPS requests to YouTube outside Gecko (brainstorm Q7): the channel RSS feed and, for
- * handle links, the channel page. No cookie jar, so nothing is stored or sent back; only the
- * "reject all" consent choice is sent, which keeps EU visitors from being redirected to the
- * consent page.
+ * Plain HTTPS requests to YouTube outside Gecko (brainstorm Q7): the channel RSS feed, the
+ * search and channel pages (read like the web client reads them, from the page's own data) and
+ * search suggestions. No cookie jar, so nothing is stored or sent back; only the "reject all"
+ * consent choice is sent, which keeps EU visitors from being redirected to the consent page.
  */
 class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
 
@@ -24,16 +29,51 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
         get("https://www.youtube.com$path") { body -> ChannelLinks.channelIdFromPage(body.string()) }
     }
 
-    private fun <T> get(url: String, read: (okhttp3.ResponseBody) -> T): T {
+    /** The first page of results for [query], in the device language. */
+    suspend fun search(query: String): SearchPage = withContext(Dispatchers.IO) {
+        get("https://www.youtube.com/results?search_query=${query.urlEncoded()}", pageLanguage()) { body ->
+            PageParsers.searchPage(PageParsers.initialData(body.string()) ?: throw IOException("No page data in search results"))
+        }
+    }
+
+    /** The channel's header and its newest videos (the "Videos" tab). */
+    suspend fun channel(channelId: String): ChannelPage = withContext(Dispatchers.IO) {
+        get("https://www.youtube.com/channel/$channelId/videos", pageLanguage()) { body ->
+            val data = PageParsers.initialData(body.string()) ?: throw IOException("No page data on channel page")
+            PageParsers.channelPage(data) ?: throw IOException("Channel page not understood")
+        }
+    }
+
+    /** What YouTube suggests for a partly typed query. Sends only the typed text and language. */
+    suspend fun suggestions(typed: String): List<String> = withContext(Dispatchers.IO) {
+        val language = Locale.getDefault().language
+        val url = "https://suggestqueries-clients6.youtube.com/complete/search?client=youtube&ds=yt" +
+            "&hl=${language.urlEncoded()}&q=${typed.urlEncoded()}"
+        val request = Request.Builder().url(url).build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("HTTP ${response.code} for suggestions")
+            PageParsers.suggestions(response.body.string())
+        }
+    }
+
+    private fun <T> get(url: String, language: String = "en", read: (okhttp3.ResponseBody) -> T): T {
         val request = Request.Builder()
             .url(url)
             .header("Cookie", CONSENT_COOKIE)
-            .header("Accept-Language", "en")
+            .header("Accept-Language", language)
             .build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code} for $url")
             return read(response.body)
         }
+    }
+
+    private fun String.urlEncoded(): String = URLEncoder.encode(this, Charsets.UTF_8)
+
+    /** The device language first, English as the fallback, like a browser would ask. */
+    private fun pageLanguage(): String {
+        val tag = Locale.getDefault().toLanguageTag()
+        return if (tag.startsWith("en")) tag else "$tag,en;q=0.5"
     }
 
     companion object {

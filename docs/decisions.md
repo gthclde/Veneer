@@ -24,6 +24,7 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
 | Kotlin Multiplatform plugin / Android KMP library plugin | 2.4.21 / 9.5.2 | Same versions as Kotlin and AGP | developer.android.com/kotlin/multiplatform/plugin |
 | OkHttp | 5.5.1 | Maven Central metadata (`com.squareup.okhttp3:okhttp`) | Apache-2.0. Feed and channel requests; no cookie jar. |
 | Coil 3 (`coil-compose`, `coil-network-okhttp`) | 3.6.3 | Maven Central metadata, git tags of github.com/coil-kt/coil | Apache-2.0. Thumbnails. |
+| kotlinx-serialization-json | 1.13.0 | Maven Central metadata (`org.jetbrains.kotlinx:kotlinx-serialization-json`, released 2026-11-11), checked 2026-11-26 | Apache-2.0. Reads YouTube's page data; only the `JsonElement` tree API, no compiler plugin. |
 | WorkManager (`work-runtime`) | 2.12.0 | developer.android.com/jetpack/androidx/releases/work, Google Maven | Background feed refresh. |
 | compileSdk | 37.2 | SDK repository (dl.google.com/android/repository) | **Deviation:** brainstorm says 37 unless a 37.1-only API is needed. GeckoView 160 requires compiling against 37.2 and Compose UI 1.13 against 37.1, so the build fails on 37.0. |
 | targetSdk | 37 | | Unchanged. |
@@ -240,7 +241,7 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   requests from being redirected to the consent page. The parser is SAX from `javax.xml`
   (works on Android and in JVM tests) and refuses document type declarations. Shorts are
   recognised by their `/shorts/` link in the feed; durations stay unknown until a video has
-  played (lazy enrichment is still open).
+  played or appears on a search or channel page (see step 4).
 - **2026-11-25 — Refresh:** opening the feed refreshes channels older than 30 minutes; pulling
   down refreshes all; WorkManager refreshes channels older than 1 hour every 4 hours when a
   network is available. Four feeds are fetched in parallel; a failure is counted per channel
@@ -253,6 +254,51 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
 - **2026-11-25 — Thumbnails** are loaded by Coil straight from `i.ytimg.com` (no cookies), as
   NewPipe does; this reveals the device's IP address to YouTube's image server, like every
   other request.
+
+- **2026-11-26 — Search, channel pages and video page (step 4); deviation from the brainstorm.**
+  The brainstorm (Q13) has a short-lived Gecko *data session* load search and channel pages.
+  Instead, search and channel pages are fetched like the RSS feed: one plain HTTPS GET of the
+  same desktop page the web client loads (`/results?search_query=…`, `/channel/UC…/videos`),
+  same consent cookie, no cookie jar, the device language as `Accept-Language`, and the
+  page's own data (`ytInitialData`, brainstorm Q10) read in Kotlin. Reasons: well under a
+  second instead of a Gecko page load (~4 s), no second Gecko session next to the playing one
+  (both would share the private cookie jar, see Phase 1 recommendation 1), and the parsers are
+  tested on the JVM against real pages (fixtures captured 2026-11-26). If YouTube starts
+  refusing plain requests, a Gecko data session can feed the same parsers.
+- **2026-11-26 — Video page** data (description, view count, publish date, chapters, related
+  videos) comes from the watch page that is playing anyway: the adapter hands over the raw
+  related items and the app reads them with the same parser as search and channel pages, so
+  one fix covers all three. No extra request.
+- **2026-11-26 — Parsers take both item shapes** YouTube serves today (`videoRenderer` and the
+  newer `lockupViewModel`), skip unknown items, and fall back to searching the whole tree when
+  the expected path is gone. Search keeps videos and channels and skips shelves ("Latest
+  from …", "People also watched", Shorts shelves), playlists and posts. Channel search results
+  show handle and subscribers told apart by the "@" (YouTube currently puts the handle in the
+  field called `subscriberCountText`).
+- **2026-11-26 — No "load more" yet.** The next page of search results and older channel
+  videos come from a POST to the web client's own API (`/youtubei/v1/search`, `/browse`) with
+  the page's continuation token (already parsed and kept). The owner decides how: the same
+  plain request the web client makes, or a Gecko data session in which the page loads more by
+  itself. Until then: ~20 results per search, the newest 30 videos per channel.
+- **2026-11-26 — Search suggestions** come from YouTube's suggestion service
+  (`suggestqueries-clients6.youtube.com`, what the web client uses), 250 ms after typing
+  stops; it receives the typed text and the language, no cookies. Earlier searches from the
+  local search history are listed first and can be removed one by one. A setting to switch
+  off remote suggestions comes with the settings step.
+- **2026-11-26 — Durations from pages:** videos listed on a search or channel page fill in the
+  missing durations of stored videos (the RSS feed has none). Nothing else is overwritten:
+  page titles may be translated into the page language, stored titles stay as published.
+- **2026-11-26 — Navigation** is a plain back stack (home, search, channel); each page keeps
+  its scroll position under another page, and search keeps its results. Channel links opened
+  with or shared to Veneer open the channel page. Tapping a subscription, the channel name
+  under the player or "Open channel" in a video's menu opens the channel page.
+- **2026-11-26 — Bot check seen from a data-centre address:** a plain watch-page request from
+  the build container was answered with Google's "sorry" page (search and channel pages were
+  not). Phones on home or mobile networks have not seen this (Phase 1: 0 in 60+). Relevant
+  for the nightly smoke test (step 8), which runs on GitHub's data-centre machines.
+- **2026-11-26 — v0.3.0 has no GitHub release:** its release run used the old workflow and
+  failed on the full artifact storage; v0.4.0 (released) contains all of 0.3.0. This session
+  may not create releases by hand.
 
 ## Open items
 

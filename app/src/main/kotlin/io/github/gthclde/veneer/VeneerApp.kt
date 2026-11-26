@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import io.github.gthclde.veneer.data.db.VeneerDatabase
 import io.github.gthclde.veneer.data.openVeneerDatabase
 import io.github.gthclde.veneer.data.repo.HistoryRepository
+import io.github.gthclde.veneer.data.repo.SearchHistoryRepository
 import io.github.gthclde.veneer.data.repo.SubscriptionRepository
 import io.github.gthclde.veneer.feed.FeedRefreshWorker
 import io.github.gthclde.veneer.feed.FeedRefresher
@@ -27,6 +28,7 @@ class VeneerApp : Application() {
     private val clock = WallClock { System.currentTimeMillis() }
     val history: HistoryRepository by lazy { HistoryRepository(database, settings, clock) }
     val subscriptions: SubscriptionRepository by lazy { SubscriptionRepository(database, clock) }
+    val searchHistory: SearchHistoryRepository by lazy { SearchHistoryRepository(database, settings, clock) }
     val youTubeHttp: YouTubeHttp by lazy { YouTubeHttp() }
     val feedRefresher: FeedRefresher by lazy { FeedRefresher(subscriptions, youTubeHttp) }
     val gecko: GeckoHost by lazy { GeckoHost(this) }

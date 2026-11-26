@@ -32,6 +32,7 @@ fun FeedScreen(
     player: PlayerController,
     subscriptions: SubscriptionRepository,
     refresher: FeedRefresher,
+    onOpenChannel: (channelId: String, name: String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val feed by subscriptions.observeFeed().collectAsState(initial = null)
@@ -77,6 +78,7 @@ fun FeedScreen(
                     onPlay = { player.playNow(listOf(player.queueItem(entry.video))) },
                     onPlayNext = { player.playNext(listOf(player.queueItem(entry.video))) },
                     onEnqueue = { player.enqueue(listOf(player.queueItem(entry.video))) },
+                    onOpenChannel = entry.video.channelId?.let { id -> { onOpenChannel(id, entry.video.channelName) } },
                 )
             }
         }

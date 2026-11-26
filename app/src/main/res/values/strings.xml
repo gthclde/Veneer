@@ -58,6 +58,23 @@
     <string name="unsubscribe_confirm">Unsubscribe from %1$s?</string>
     <string name="cancel">Cancel</string>
 
+    <!-- Search, channel and video pages -->
+    <string name="navigate_back">Back</string>
+    <string name="search_open">Search</string>
+    <string name="search_hint">Search YouTube</string>
+    <string name="search_clear">Clear</string>
+    <string name="search_use_suggestion">Put in search field</string>
+    <string name="search_remove_history">Remove from search history</string>
+    <string name="search_no_results">No results.</string>
+    <string name="load_failed">Could not load this page. Check your connection.</string>
+    <string name="retry">Try again</string>
+    <string name="video_open_channel">Open channel</string>
+    <string name="video_live" translatable="false">LIVE</string>
+    <string name="details_show_more">Show more</string>
+    <string name="details_show_less">Show less</string>
+    <string name="details_chapters">Chapters</string>
+    <string name="details_related">Related videos</string>
+
     <!-- Diagnostics -->
     <string name="diagnostics_title">Diagnostics</string>
     <string name="diagnostics_back">Back</string>
@@ -79,5 +96,9 @@
     <plurals name="subscriptions_failing">
         <item quantity="one">Feed not reachable (%1$d attempt)</item>
         <item quantity="other">Feed not reachable (%1$d attempts)</item>
+    </plurals>
+    <plurals name="video_views">
+        <item quantity="one">%1$s view</item>
+        <item quantity="other">%1$s views</item>
     </plurals>
 </resources>

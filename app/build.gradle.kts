@@ -170,6 +170,7 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
     implementation(libs.work.runtime)
+    implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)
 }

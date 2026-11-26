@@ -1,5 +1,6 @@
 package io.github.gthclde.veneer.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,6 +53,7 @@ fun SubscriptionsScreen(
     subscriptions: SubscriptionRepository,
     refresher: FeedRefresher,
     http: YouTubeHttp,
+    onOpenChannel: (channelId: String, name: String?) -> Unit,
     onOpenDiagnostics: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -119,8 +121,12 @@ fun SubscriptionsScreen(
             }
         }
         items(channels, key = { it.channelId }) { channel ->
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
+            Row(
+                Modifier.fillMaxWidth().clickable { onOpenChannel(channel.channelId, channel.name) }.padding(start = 16.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Avatar(channel.avatarUrl, size = 40)
+                Column(Modifier.weight(1f).padding(start = 12.dp, top = 10.dp, bottom = 10.dp)) {
                     Text(channel.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (channel.refreshFailures > 0) {
                         Text(

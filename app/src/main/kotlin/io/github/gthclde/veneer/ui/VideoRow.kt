@@ -33,11 +33,15 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.github.gthclde.veneer.R
 import io.github.gthclde.veneer.data.db.VideoEntity
+import io.github.gthclde.veneer.web.RemoteVideo
 
 /** Thumbnail of a video, from YouTube's image server (no cookies are sent). */
 fun thumbnailUrl(videoId: String) = "https://i.ytimg.com/vi/$videoId/mqdefault.jpg"
 
-/** A video in a list: thumbnail with progress, title, channel, age, and a menu. */
+/**
+ * A video in a list: thumbnail with progress, title, channel, age, and a menu. [details]
+ * replaces the channel and age line (pages from YouTube bring their own wording).
+ */
 @Composable
 fun VideoRow(
     video: VideoEntity,
@@ -45,6 +49,8 @@ fun VideoRow(
     onPlay: () -> Unit,
     onPlayNext: () -> Unit,
     onEnqueue: () -> Unit,
+    details: String? = null,
+    onOpenChannel: (() -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     Row(
@@ -64,6 +70,7 @@ fun VideoRow(
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(fraction).height(3.dp).background(MaterialTheme.colorScheme.primary))
             }
             val label = when {
+                video.isLive -> stringResource(R.string.video_live)
                 video.isShort == true -> stringResource(R.string.video_short)
                 duration != null -> formatTime(duration.toDouble())
                 else -> null
@@ -79,14 +86,14 @@ fun VideoRow(
         }
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(video.title, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            val details = listOfNotNull(
+            val line = details ?: listOfNotNull(
                 video.channelName,
                 video.publishedAt?.let {
                     DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
                 },
             ).joinToString(" · ")
-            if (details.isNotEmpty()) {
-                Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+            if (line.isNotEmpty()) {
+                Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
             }
         }
         Box {
@@ -96,7 +103,26 @@ fun VideoRow(
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.video_play_next)) }, onClick = { menu = false; onPlayNext() })
                 DropdownMenuItem(text = { Text(stringResource(R.string.video_enqueue)) }, onClick = { menu = false; onEnqueue() })
+                if (onOpenChannel != null) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.video_open_channel)) }, onClick = { menu = false; onOpenChannel() })
+                }
             }
         }
     }
 }
+
+/** A listed video in the shape the lists and the player use; nothing is stored by this. */
+fun RemoteVideo.toEntity(): VideoEntity = VideoEntity(
+    id = id,
+    title = title,
+    channelId = channelId,
+    channelName = channelName,
+    durationSeconds = durationSeconds,
+    isShort = isShort,
+    isLive = isLive,
+    updatedAt = System.currentTimeMillis(),
+)
+
+/** "Channel · 8.7 million views · 2 weeks ago", leaving out what is unknown or [hideChannel]. */
+fun RemoteVideo.detailsLine(hideChannel: Boolean = false): String =
+    listOfNotNull(channelName.takeUnless { hideChannel }, viewsText, publishedText).joinToString(" · ")

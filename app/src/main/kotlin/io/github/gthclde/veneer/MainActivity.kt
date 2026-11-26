@@ -24,7 +24,11 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import io.github.gthclde.veneer.diagnostics.DebugLog
 import io.github.gthclde.veneer.playback.PlaybackService
+import io.github.gthclde.veneer.feed.ChannelLinks
+import io.github.gthclde.veneer.feed.ChannelRef
 import io.github.gthclde.veneer.player.YouTubeLinks
+import io.github.gthclde.veneer.ui.Navigator
+import io.github.gthclde.veneer.ui.Route
 import io.github.gthclde.veneer.ui.DiagnosticsScreen
 import io.github.gthclde.veneer.ui.FullscreenController
 import io.github.gthclde.veneer.ui.ScreenMode
@@ -43,6 +47,7 @@ class MainActivity : ComponentActivity() {
     private var autoEnterPip = false
     private var controller: ListenableFuture<MediaController>? = null
     private val fullscreenController by lazy { FullscreenController(this) }
+    private val navigator = Navigator()
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -72,8 +77,10 @@ class MainActivity : ComponentActivity() {
                     AppScreen(
                         player = player,
                         subscriptions = app.subscriptions,
+                        searchHistory = app.searchHistory,
                         refresher = app.feedRefresher,
                         http = app.youTubeHttp,
+                        navigator = navigator,
                         pictureInPicture = inPictureInPicture,
                         landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE,
                         fullscreen = fullscreenController.mode.fullscreen,
@@ -110,7 +117,7 @@ class MainActivity : ComponentActivity() {
         handleLink(intent)
     }
 
-    /** A YouTube link opened with, or shared to, Veneer plays right away. */
+    /** A YouTube video link opened with, or shared to, Veneer plays right away; a channel link opens the channel. */
     private fun handleLink(intent: Intent) {
         val text = when (intent.action) {
             Intent.ACTION_VIEW -> intent.dataString
@@ -119,12 +126,25 @@ class MainActivity : ComponentActivity() {
         } ?: return
         val link = YouTubeLinks.parse(text)
         if (link == null) {
-            Toast.makeText(this, R.string.link_invalid, Toast.LENGTH_LONG).show()
+            when (val channel = ChannelLinks.parse(text)) {
+                is ChannelRef.Id -> openChannel(channel.channelId)
+                is ChannelRef.Path -> lifecycleScope.launch {
+                    val id = runCatching { app.youTubeHttp.resolveChannelId(channel.path) }.getOrNull()
+                    if (id != null) openChannel(id) else Toast.makeText(this@MainActivity, R.string.subscriptions_resolve_failed, Toast.LENGTH_LONG).show()
+                }
+                null -> Toast.makeText(this, R.string.link_invalid, Toast.LENGTH_LONG).show()
+            }
             return
         }
         DebugLog.add("opened link ${link.videoId}")
         showDiagnostics = false
         app.player.playNow(listOf(app.player.newItem(link.videoId, startSeconds = link.startSeconds)))
+    }
+
+    private fun openChannel(channelId: String) {
+        DebugLog.add("opened channel link $channelId")
+        showDiagnostics = false
+        navigator.open(Route.Channel(channelId, null))
     }
 
     override fun onDestroy() {
