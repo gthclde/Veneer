@@ -45,13 +45,17 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -76,6 +80,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import io.github.gthclde.veneer.R
+import io.github.gthclde.veneer.data.repo.SubscriptionRepository
+import io.github.gthclde.veneer.feed.FeedRefresher
+import io.github.gthclde.veneer.feed.YouTubeHttp
+import io.github.gthclde.veneer.player.AppSettings
 import io.github.gthclde.veneer.player.PlayerController
 import io.github.gthclde.veneer.player.PlayerState
 import io.github.gthclde.veneer.player.QueueItem
@@ -100,6 +108,10 @@ private enum class Sheet { Expanded, Collapsed }
 @Composable
 fun AppScreen(
     player: PlayerController,
+    settings: AppSettings,
+    subscriptions: SubscriptionRepository,
+    refresher: FeedRefresher,
+    http: YouTubeHttp,
     pictureInPicture: Boolean,
     landscape: Boolean,
     /** Decided by the full-screen state machine ([ScreenMode]). */
@@ -156,8 +168,12 @@ fun AppScreen(
         // Keyboard height above the navigation bar. Read only while placing (offset lambdas),
         // so the keyboard animation moves the mini bar without recomposing or re-measuring.
         val keyboard = WindowInsets.ime.exclude(WindowInsets.systemBars)
-        HomeContent(
+        MainContent(
             player = player,
+            settings = settings,
+            subscriptions = subscriptions,
+            refresher = refresher,
+            http = http,
             onOpenDiagnostics = onOpenDiagnostics,
             modifier = Modifier.fillMaxSize()
                 .windowInsetsPadding(keyboard)
@@ -189,6 +205,8 @@ fun AppScreen(
             ExpandedPage(
                 player = player,
                 state = state,
+                subscriptions = subscriptions,
+                refresher = refresher,
                 topSpace = expandedVideoHeight,
                 modifier = Modifier.fillMaxSize().offset { IntOffset(0, videoY()) }.alpha(1f - f),
             )
@@ -238,14 +256,30 @@ fun AppScreen(
 }
 
 @Composable
-private fun ExpandedPage(player: PlayerController, state: PlayerState, topSpace: Dp, modifier: Modifier) {
+private fun ExpandedPage(
+    player: PlayerController,
+    state: PlayerState,
+    subscriptions: SubscriptionRepository,
+    refresher: FeedRefresher,
+    topSpace: Dp,
+    modifier: Modifier,
+) {
     Surface(modifier) {
         LazyColumn(Modifier.fillMaxSize()) {
             item { Spacer(Modifier.height(topSpace)) }
             item {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     state.title?.let { Text(it, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis) }
-                    state.channelName?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            state.channelName.orEmpty(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        val channelId = state.channelId
+                        if (channelId != null) SubscribeButton(channelId, state.channelName, subscriptions, refresher)
+                    }
                 }
             }
             item {
@@ -275,7 +309,7 @@ private fun QueueRow(player: PlayerController, state: PlayerState, item: QueueIt
             val title = if (current) state.title ?: item.title else item.title
             Text(title.ifEmpty { item.videoId }, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (current) {
-                Text(stringResource(R.string.queue_now_playing), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                Text(stringResource(R.string.queue_now_playing), style = MaterialTheme.typography.labelSmall, color = Neon)
             }
         }
         IconButton(onClick = { player.remove(item.uid) }) {
@@ -288,67 +322,84 @@ private fun QueueRow(player: PlayerController, state: PlayerState, item: QueueIt
 @Composable
 private fun MiniBar(player: PlayerController, state: PlayerState, videoWidth: Dp, onExpand: () -> Unit, modifier: Modifier) {
     val expandLabel = stringResource(R.string.player_expand)
-    Surface(modifier.fillMaxWidth().height(MINI_HEIGHT), tonalElevation = 3.dp) {
-        Row(
-            Modifier.fillMaxSize().clickable(onClickLabel = expandLabel, onClick = onExpand),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Spacer(Modifier.width(videoWidth))
-            Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                Text(state.title ?: state.queue.current?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-                state.channelName?.let {
-                    Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Surface(modifier.fillMaxWidth().height(MINI_HEIGHT), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Box(Modifier.fillMaxSize()) {
+            Row(
+                Modifier.fillMaxSize().clickable(onClickLabel = expandLabel, onClick = onExpand),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Spacer(Modifier.width(videoWidth))
+                Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                    Text(state.title ?: state.queue.current?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                    state.channelName?.let {
+                        Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                IconButton(onClick = player::togglePlay) {
+                    Icon(
+                        painterResource(if (state.isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
+                        contentDescription = stringResource(if (state.isPlaying) R.string.player_pause else R.string.player_play),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                IconButton(onClick = player::clearQueue) {
+                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.player_close), tint = MaterialTheme.colorScheme.onSurface)
                 }
             }
-            IconButton(onClick = player::togglePlay) {
-                Icon(
-                    painterResource(if (state.isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
-                    contentDescription = stringResource(if (state.isPlaying) R.string.player_pause else R.string.player_play),
-                    tint = MaterialTheme.colorScheme.onSurface,
+            // Thin progress line along the top edge, in the brand colour.
+            if (state.durationSec > 0) {
+                Box(
+                    Modifier.align(Alignment.TopStart)
+                        .fillMaxWidth((state.positionSec / state.durationSec).toFloat().coerceIn(0f, 1f))
+                        .height(2.dp)
+                        .background(Neon),
                 )
-            }
-            IconButton(onClick = player::clearQueue) {
-                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.player_close), tint = MaterialTheme.colorScheme.onSurface)
             }
         }
     }
 }
 
-/** Until subscriptions and search arrive: a link field and the way to diagnostics. */
 @Composable
-private fun HomeContent(player: PlayerController, onOpenDiagnostics: () -> Unit, modifier: Modifier) {
-    val link = rememberTextFieldState()
-    var linkError by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(link) { snapshotFlow { link.text.toString() }.collect { linkError = false } }
-    val hasLink = link.text.isNotBlank()
-
-    fun submit(action: (List<QueueItem>) -> Unit) {
-        val parsed = YouTubeLinks.parse(link.text.toString())
-        if (parsed == null) {
-            linkError = true
-            return
-        }
-        action(listOf(player.newItem(parsed.videoId, startSeconds = parsed.startSeconds)))
-        link.clearText()
+private fun SubscribeButton(channelId: String, channelName: String?, subscriptions: SubscriptionRepository, refresher: FeedRefresher) {
+    val subscribed by remember(channelId) { subscriptions.observeIsSubscribed(channelId) }.collectAsState(initial = false)
+    val scope = rememberCoroutineScope()
+    if (subscribed) {
+        OutlinedButton(onClick = { scope.launch { subscriptions.unsubscribe(channelId) } }) { Text(stringResource(R.string.subscribed)) }
+    } else {
+        Button(onClick = {
+            scope.launch {
+                subscriptions.subscribe(channelId, channelName ?: channelId)
+                refresher.refreshChannel(channelId)
+            }
+        }) { Text(stringResource(R.string.subscribe)) }
     }
+}
 
-    Column(modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.home_title), style = MaterialTheme.typography.headlineMedium)
-        Text(stringResource(R.string.home_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedTextField(
-            state = link,
-            label = { Text(stringResource(R.string.link_hint)) },
-            isError = linkError,
-            supportingText = if (linkError) { { Text(stringResource(R.string.link_invalid)) } } else null,
-            lineLimits = TextFieldLineLimits.SingleLine,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { submit { player.playNow(it) } }, enabled = hasLink) { Text(stringResource(R.string.link_play)) }
-            OutlinedButton(onClick = { submit(player::playNext) }, enabled = hasLink) { Text(stringResource(R.string.link_play_next)) }
-            OutlinedButton(onClick = { submit(player::enqueue) }, enabled = hasLink) { Text(stringResource(R.string.link_enqueue)) }
+/** The app's pages under the player: feed and subscriptions (search and library come later). */
+@Composable
+private fun MainContent(
+    player: PlayerController,
+    settings: AppSettings,
+    subscriptions: SubscriptionRepository,
+    refresher: FeedRefresher,
+    http: YouTubeHttp,
+    onOpenDiagnostics: () -> Unit,
+    modifier: Modifier,
+) {
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    Column(modifier) {
+        PrimaryTabRow(
+            selectedTabIndex = tab,
+            indicator = {
+                TabRowDefaults.PrimaryIndicator(Modifier.tabIndicatorOffset(tab, matchContentSize = true), width = Dp.Unspecified, color = Neon)
+            },
+        ) {
+            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.tab_feed)) })
+            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.tab_subscriptions)) })
         }
-        Box(Modifier.weight(1f))
-        TextButton(onClick = onOpenDiagnostics) { Text(stringResource(R.string.open_diagnostics)) }
+        when (tab) {
+            0 -> FeedScreen(player, subscriptions, refresher, settings, Modifier.weight(1f))
+            else -> SubscriptionsScreen(player, subscriptions, refresher, http, onOpenDiagnostics, Modifier.weight(1f))
+        }
     }
 }

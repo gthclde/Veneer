@@ -65,6 +65,18 @@ class SubscriptionRepositoryTest {
     }
 
     @Test
+    fun shortsHaveTheirOwnFeedAndDoNotCrowdOutVideos() = runTest {
+        repo.subscribe("A", "Alpha")
+        val shorts = (1..(SubscriptionRepository.KEEP_PER_CHANNEL + 5)).map { video("s$it", "A", publishedAt = 1_000L + it, isShort = true) }
+        repo.storeFeed("A", listOf(video("v1", "A", publishedAt = 1, isShort = false), video("u1", "A", publishedAt = 2, isShort = null)) + shorts)
+
+        assertEquals(listOf("u1", "v1"), repo.observeFeed().first().map { it.video.id }, "unknown counts as a video")
+        val shortsFeed = repo.observeFeed(shorts = true).first()
+        assertEquals(SubscriptionRepository.KEEP_PER_CHANNEL, shortsFeed.size)
+        assertEquals("s${shorts.size}", shortsFeed.first().video.id)
+    }
+
+    @Test
     fun refreshBookkeeping() = runTest {
         repo.subscribe("A", "Alpha")
         repo.subscribe("B", "Beta")
@@ -92,5 +104,14 @@ class SubscriptionRepositoryTest {
         val sub = repo.observeSubscriptions().first().single()
         assertEquals(first, sub.subscribedAt)
         assertEquals("Alpha (renamed)", sub.name)
+    }
+
+    @Test
+    fun renameKeepsNameCurrentOnlyForSubscriptions() = runTest {
+        repo.subscribe("A", "Old")
+        repo.rename("A", "New")
+        repo.rename("B", "Not subscribed")
+        repo.rename("A", " ")
+        assertEquals(listOf("New"), repo.observeSubscriptions().first().map { it.name })
     }
 }

@@ -1,0 +1,104 @@
+package io.github.gthclde.veneer.ui
+
+import android.text.format.DateUtils
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import io.github.gthclde.veneer.R
+import io.github.gthclde.veneer.data.db.VideoEntity
+
+/** Thumbnail of a video, from YouTube's image server (no cookies are sent). */
+fun thumbnailUrl(videoId: String) = "https://i.ytimg.com/vi/$videoId/mqdefault.jpg"
+
+/** A video in a list: thumbnail with progress, title, channel, age, and a menu. */
+@Composable
+fun VideoRow(
+    video: VideoEntity,
+    positionMs: Long?,
+    onPlay: () -> Unit,
+    onPlayNext: () -> Unit,
+    onEnqueue: () -> Unit,
+) {
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onPlay).padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Box(Modifier.width(160.dp).aspectRatio(16f / 9f).background(Color.Black)) {
+            AsyncImage(
+                model = thumbnailUrl(video.id),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+            )
+            val duration = video.durationSeconds
+            if (positionMs != null && duration != null && duration > 0) {
+                val fraction = (positionMs / 1000f / duration).coerceIn(0f, 1f)
+                // A light track under the neon bar, so even a little progress stands out.
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.35f)))
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(fraction).height(3.dp).background(Neon))
+            }
+            val label = when {
+                video.isShort == true -> stringResource(R.string.video_short)
+                duration != null -> formatTime(duration.toDouble())
+                else -> null
+            }
+            if (label != null) {
+                Text(
+                    label,
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).background(Color(0xCC000000)).padding(horizontal = 4.dp),
+                )
+            }
+        }
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(video.title, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            val details = listOfNotNull(
+                video.channelName,
+                video.publishedAt?.let {
+                    DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+                },
+            ).joinToString(" · ")
+            if (details.isNotEmpty()) {
+                Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+            }
+        }
+        Box {
+            IconButton(onClick = { menu = true }) {
+                Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.video_more), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.video_play_next)) }, onClick = { menu = false; onPlayNext() })
+                DropdownMenuItem(text = { Text(stringResource(R.string.video_enqueue)) }, onClick = { menu = false; onEnqueue() })
+            }
+        }
+    }
+}

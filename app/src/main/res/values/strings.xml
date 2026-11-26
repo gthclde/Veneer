@@ -3,10 +3,6 @@
     <string name="app_name" translatable="false">Veneer</string>
 
     <!-- Home -->
-    <string name="link_hint">YouTube link or video ID</string>
-    <string name="link_play">Play</string>
-    <string name="link_play_next">Play next</string>
-    <string name="link_enqueue">Add to queue</string>
     <string name="link_invalid">No YouTube video found in that text.</string>
     <string name="queue_title">Queue</string>
     <string name="queue_remove">Remove from queue</string>
@@ -40,8 +36,31 @@
     <string name="player_expand">Open player</string>
     <string name="player_close">Close player</string>
     <string name="queue_clear">Clear queue</string>
-    <string name="home_title" translatable="false">Veneer</string>
-    <string name="home_hint">Subscriptions, search and your library arrive with the next updates. Until then, paste a YouTube link here or share one to Veneer from another app.</string>
+
+    <!-- Tabs, feed and subscriptions -->
+    <string name="tab_feed" translatable="false">Feed</string>
+    <string name="tab_subscriptions">Subscriptions</string>
+    <string name="feed_empty_no_subscriptions">Your feed shows the newest videos of the channels you subscribe to. Add a channel in the Subscriptions tab, or tap Subscribe below a video you are watching.</string>
+    <string name="feed_videos" translatable="false">Videos</string>
+    <string name="feed_shorts" translatable="false">Shorts</string>
+    <string name="feed_show_shorts">Show Shorts</string>
+    <string name="feed_shorts_empty">No Shorts yet. Pull down to refresh.</string>
+    <string name="feed_empty">No videos yet. Pull down to refresh.</string>
+    <string name="video_more">More options</string>
+    <string name="video_play_next">Play next</string>
+    <string name="video_enqueue">Add to queue</string>
+    <string name="video_short" translatable="false">Short</string>
+    <string name="subscribe">Subscribe</string>
+    <string name="subscribed">Subscribed</string>
+    <string name="subscriptions_hint">Channel or video link</string>
+    <string name="subscriptions_add">Add</string>
+    <string name="subscriptions_invalid">No YouTube channel or video found in that text.</string>
+    <string name="subscriptions_resolve_failed">Could not open that channel. Check the link and your connection.</string>
+    <string name="subscriptions_added">Subscribed to %1$s.</string>
+    <string name="subscriptions_empty">No subscriptions yet. Paste a channel link above (for example youtube.com/@name), or subscribe from the player.</string>
+    <string name="unsubscribe">Unsubscribe</string>
+    <string name="unsubscribe_confirm">Unsubscribe from %1$s?</string>
+    <string name="cancel">Cancel</string>
 
     <!-- Diagnostics -->
     <string name="diagnostics_title">Diagnostics</string>
@@ -53,4 +72,16 @@
     <string name="diagnostics_ublock">uBlock Origin filter lists</string>
     <string name="diagnostics_log_header">Log (newest first)</string>
     <string name="diagnostics_log_subject">Veneer diagnostics log</string>
+    <plurals name="feed_refresh_failed">
+        <item quantity="one">%1$d channel could not be refreshed.</item>
+        <item quantity="other">%1$d channels could not be refreshed.</item>
+    </plurals>
+    <plurals name="subscriptions_count">
+        <item quantity="one">%1$d channel</item>
+        <item quantity="other">%1$d channels</item>
+    </plurals>
+    <plurals name="subscriptions_failing">
+        <item quantity="one">Feed not reachable (%1$d attempt)</item>
+        <item quantity="other">Feed not reachable (%1$d attempts)</item>
+    </plurals>
 </resources>

@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Startseite -->
-    <string name="link_hint">YouTube-Link oder Video-ID</string>
-    <string name="link_play">Abspielen</string>
-    <string name="link_play_next">Als Nächstes</string>
-    <string name="link_enqueue">Zur Warteschlange</string>
     <string name="link_invalid">In diesem Text wurde kein YouTube-Video gefunden.</string>
     <string name="queue_title">Warteschlange</string>
     <string name="queue_remove">Aus der Warteschlange entfernen</string>
@@ -38,7 +34,27 @@
     <string name="player_expand">Player öffnen</string>
     <string name="player_close">Player schließen</string>
     <string name="queue_clear">Warteschlange leeren</string>
-    <string name="home_hint">Abos, Suche und deine Bibliothek kommen mit den nächsten Updates. Bis dahin hier einen YouTube-Link einfügen oder einen aus einer anderen App mit Veneer teilen.</string>
+
+    <!-- Tabs, Feed und Abos -->
+    <string name="tab_subscriptions">Abos</string>
+    <string name="feed_empty_no_subscriptions">Dein Feed zeigt die neuesten Videos der Kanäle, die du abonniert hast. Füge einen Kanal im Tab „Abos“ hinzu, oder tippe unter einem laufenden Video auf „Abonnieren“.</string>
+    <string name="feed_show_shorts">Shorts anzeigen</string>
+    <string name="feed_shorts_empty">Noch keine Shorts. Zum Aktualisieren nach unten ziehen.</string>
+    <string name="feed_empty">Noch keine Videos. Zum Aktualisieren nach unten ziehen.</string>
+    <string name="video_more">Weitere Optionen</string>
+    <string name="video_play_next">Als Nächstes abspielen</string>
+    <string name="video_enqueue">Zur Warteschlange</string>
+    <string name="subscribe">Abonnieren</string>
+    <string name="subscribed">Abonniert</string>
+    <string name="subscriptions_hint">Kanal- oder Video-Link</string>
+    <string name="subscriptions_add">Hinzufügen</string>
+    <string name="subscriptions_invalid">In diesem Text wurde kein YouTube-Kanal und kein Video gefunden.</string>
+    <string name="subscriptions_resolve_failed">Der Kanal konnte nicht geöffnet werden. Prüfe den Link und deine Verbindung.</string>
+    <string name="subscriptions_added">%1$s abonniert.</string>
+    <string name="subscriptions_empty">Noch keine Abos. Füge oben einen Kanal-Link ein (zum Beispiel youtube.com/@name) oder abonniere im Player.</string>
+    <string name="unsubscribe">Abo beenden</string>
+    <string name="unsubscribe_confirm">Abo von %1$s beenden?</string>
+    <string name="cancel">Abbrechen</string>
 
     <!-- Diagnose -->
     <string name="diagnostics_title">Diagnose</string>
@@ -50,4 +66,16 @@
     <string name="diagnostics_ublock">Filterlisten von uBlock Origin</string>
     <string name="diagnostics_log_header">Protokoll (neueste zuerst)</string>
     <string name="diagnostics_log_subject">Veneer-Diagnoseprotokoll</string>
+    <plurals name="feed_refresh_failed">
+        <item quantity="one">%1$d Kanal konnte nicht aktualisiert werden.</item>
+        <item quantity="other">%1$d Kanäle konnten nicht aktualisiert werden.</item>
+    </plurals>
+    <plurals name="subscriptions_count">
+        <item quantity="one">%1$d Kanal</item>
+        <item quantity="other">%1$d Kanäle</item>
+    </plurals>
+    <plurals name="subscriptions_failing">
+        <item quantity="one">Feed nicht erreichbar (%1$d Versuch)</item>
+        <item quantity="other">Feed nicht erreichbar (%1$d Versuche)</item>
+    </plurals>
 </resources>

@@ -17,7 +17,9 @@ class SubscriptionRepository(
 
     fun observeIsSubscribed(channelId: String): Flow<Boolean> = db.subscriptions().observeIsSubscribed(channelId)
 
-    fun observeFeed(limit: Int = FEED_PAGE): Flow<List<VideoWithPosition>> = db.feed().observeFeed(limit)
+    /** The videos feed, or with [shorts] the separate Shorts feed. */
+    fun observeFeed(shorts: Boolean = false, limit: Int = FEED_PAGE): Flow<List<VideoWithPosition>> =
+        db.feed().observeFeed(shorts, limit)
 
     suspend fun subscribe(channelId: String, name: String, avatarUrl: String? = null) {
         val existing = db.subscriptions().getAll().firstOrNull { it.channelId == channelId }
@@ -53,6 +55,11 @@ class SubscriptionRepository(
     }
 
     suspend fun markRefreshFailed(channelId: String) = db.subscriptions().markRefreshFailed(channelId)
+
+    /** Keeps the stored channel name current (channels rename themselves); no-op if not subscribed. */
+    suspend fun rename(channelId: String, name: String) {
+        if (name.isNotBlank()) db.subscriptions().rename(channelId, name)
+    }
 
     companion object {
         const val FEED_PAGE = 500

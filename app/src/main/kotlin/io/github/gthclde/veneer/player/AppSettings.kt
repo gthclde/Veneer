@@ -46,6 +46,14 @@ class AppSettings(context: Context) : PrivacySettings {
         get() = VideoQuality.fromName(prefs.getString(KEY_MOBILE_MAX, null))
         set(value) = prefs.edit { putString(KEY_MOBILE_MAX, value?.name) }
 
+    /**
+     * Shorts get their own feed next to the videos feed; off hides that feed and skips
+     * fetching each channel's Shorts list.
+     */
+    var showShorts: Boolean
+        get() = prefs.getBoolean(KEY_SHOW_SHORTS, true)
+        set(value) = prefs.edit { putBoolean(KEY_SHOW_SHORTS, value) }
+
     companion object {
         const val AUDIO_ORIGINAL = "original"
         private const val KEY_WATCH_HISTORY = "watch_history"
@@ -55,5 +63,6 @@ class AppSettings(context: Context) : PrivacySettings {
         private const val KEY_AUDIO = "audio_language"
         private const val KEY_QUALITY = "video_quality"
         private const val KEY_MOBILE_MAX = "mobile_data_max_quality"
+        private const val KEY_SHOW_SHORTS = "show_shorts"
     }
 }

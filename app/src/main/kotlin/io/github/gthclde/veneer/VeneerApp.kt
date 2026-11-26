@@ -5,6 +5,10 @@ import android.net.ConnectivityManager
 import io.github.gthclde.veneer.data.db.VeneerDatabase
 import io.github.gthclde.veneer.data.openVeneerDatabase
 import io.github.gthclde.veneer.data.repo.HistoryRepository
+import io.github.gthclde.veneer.data.repo.SubscriptionRepository
+import io.github.gthclde.veneer.feed.FeedRefreshWorker
+import io.github.gthclde.veneer.feed.FeedRefresher
+import io.github.gthclde.veneer.feed.YouTubeHttp
 import io.github.gthclde.veneer.data.repo.WallClock
 import io.github.gthclde.veneer.diagnostics.CrashForensics
 import io.github.gthclde.veneer.diagnostics.DebugLog
@@ -22,6 +26,9 @@ class VeneerApp : Application() {
     val database: VeneerDatabase by lazy { openVeneerDatabase(this) }
     private val clock = WallClock { System.currentTimeMillis() }
     val history: HistoryRepository by lazy { HistoryRepository(database, settings, clock) }
+    val subscriptions: SubscriptionRepository by lazy { SubscriptionRepository(database, clock) }
+    val youTubeHttp: YouTubeHttp by lazy { YouTubeHttp() }
+    val feedRefresher: FeedRefresher by lazy { FeedRefresher(subscriptions, youTubeHttp, includeShorts = { settings.showShorts }) }
     val gecko: GeckoHost by lazy { GeckoHost(this) }
     val player: PlayerController by lazy {
         val connectivity = getSystemService(ConnectivityManager::class.java)
@@ -37,5 +44,6 @@ class VeneerApp : Application() {
         if (getProcessName() != packageName) return
         DebugLog.init(this)
         CrashForensics.install(this)
+        FeedRefreshWorker.schedule(this)
     }
 }

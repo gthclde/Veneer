@@ -22,6 +22,9 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
 | kotlinx-coroutines / lifecycle-runtime-ktx | 1.11.0 / 2.11.1 | Maven Central, Google Maven | Latest stable. |
 | androidx.sqlite (bundled driver) | 2.7.1 | Google Maven | Latest stable; JVM variant used by the tests. |
 | Kotlin Multiplatform plugin / Android KMP library plugin | 2.4.21 / 9.5.2 | Same versions as Kotlin and AGP | developer.android.com/kotlin/multiplatform/plugin |
+| OkHttp | 5.5.1 | Maven Central metadata (`com.squareup.okhttp3:okhttp`) | Apache-2.0. Feed and channel requests; no cookie jar. |
+| Coil 3 (`coil-compose`, `coil-network-okhttp`) | 3.6.3 | Maven Central metadata, git tags of github.com/coil-kt/coil | Apache-2.0. Thumbnails. |
+| WorkManager (`work-runtime`) | 2.12.0 | developer.android.com/jetpack/androidx/releases/work, Google Maven | Background feed refresh. |
 | compileSdk | 37.2 | SDK repository (dl.google.com/android/repository) | **Deviation:** brainstorm says 37 unless a 37.1-only API is needed. GeckoView 160 requires compiling against 37.2 and Compose UI 1.13 against 37.1, so the build fails on 37.0. |
 | targetSdk | 37 | | Unchanged. |
 | minSdk | 33 | | Confirmed by the owner on 2026-11-23. |
@@ -230,6 +233,41 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   quickly): test builds compress Gecko's native libraries (arm64 test APK 240 → 150 MB;
   releases unchanged), the workflow deletes a branch's older test builds before uploading the
   new one, and a failed upload is a warning instead of a red run.
+
+- **2026-11-25 — Subscriptions and feed (step 3).** The feed comes from each channel's RSS feed
+  (`/feeds/videos.xml?channel_id=`), fetched with OkHttp outside Gecko, without a cookie jar;
+  only the "reject all" consent cookie is sent (`SOCS=CAI`), which also keeps channel-page
+  requests from being redirected to the consent page. The parser is SAX from `javax.xml`
+  (works on Android and in JVM tests) and refuses document type declarations. Shorts are
+  recognised by their `/shorts/` link in the feed; durations stay unknown until a video has
+  played (lazy enrichment is still open).
+- **2026-11-25 — Refresh:** opening the feed refreshes channels older than 30 minutes; pulling
+  down refreshes all; WorkManager refreshes channels older than 1 hour every 4 hours when a
+  network is available. Four feeds are fetched in parallel; a failure is counted per channel
+  and shown in the subscriptions list.
+- **2026-11-25 — Subscribing** before search and channel pages exist: a Subscribe button below
+  the channel name in the expanded player, and a field in the Subscriptions tab that takes
+  channel links (`/channel/UC…`, `/@handle`, `/c/…`, `/user/…`; handles are resolved by
+  loading the channel page) or video links (played). Tabs sit at the top so they do not
+  compete with the mini player at the bottom.
+- **2026-11-25 — Thumbnails** are loaded by Coil straight from `i.ytimg.com` (no cookies), as
+  NewPipe does; this reveals the device's IP address to YouTube's image server, like every
+  other request.
+- **2026-11-26 — Feed depth and Shorts (owner's test of 0.5.0):** the feed reached back only a
+  few days for channels posting many Shorts, because a channel's RSS feed holds its 15 newest
+  uploads, Shorts included. Each refresh now also reads the channel's automatic "videos" list
+  (`feeds/videos.xml?playlist_id=UULF…`, regular videos only; 15 entries reached back 8 months
+  instead of 2 for Kurzgesagt) and, while Shorts are shown, its Shorts list (`UUSH…`). A
+  missing list is not an error. Shorts have their own feed (Videos / Shorts chips above the
+  feed); the feed menu has "Show Shorts" (default on; off hides the Shorts feed and skips the
+  Shorts lists). Pruning keeps the newest 100 videos and 100 Shorts per channel separately.
+  Older videos than these lists hold need the "load more" decision (see step 4).
+- **2026-11-26 — Brand colours (owner's request):** a dark base (`#0B0F0D`, always dark, no
+  wallpaper colours) with light text and light buttons, and bright neon green (`#39FF14`) as
+  the brand mark, used sparingly: launcher icon, progress bars on thumbnails (now on a light
+  track; the old ones were barely visible), the seek bar, the mini player's progress line, the
+  selected tab, "now playing", loading and refresh indicators, switches. Selected rows use a
+  dark green tint.
 
 ## Open items
 

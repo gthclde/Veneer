@@ -166,6 +166,10 @@ dependencies {
 
     implementation(libs.geckoview)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.okhttp)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
+    implementation(libs.work.runtime)
 
     testImplementation(libs.junit)
 }
