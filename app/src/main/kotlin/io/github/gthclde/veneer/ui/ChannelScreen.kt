@@ -79,7 +79,7 @@ fun ChannelScreen(
         }
         HorizontalDivider()
         when (val state = page) {
-            Load.Idle, Load.Loading -> Centered(Modifier.weight(1f)) { CircularProgressIndicator() }
+            Load.Idle, Load.Loading -> Centered(Modifier.weight(1f)) { CircularProgressIndicator(color = Neon) }
             Load.Failed -> LoadFailed(Modifier.weight(1f), onRetry = { attempt++ })
             is Load.Done -> ChannelContent(state.value, subscriptions, refresher, player, Modifier.weight(1f))
         }

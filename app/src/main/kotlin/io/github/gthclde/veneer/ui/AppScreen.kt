@@ -49,6 +49,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -86,6 +87,7 @@ import io.github.gthclde.veneer.data.repo.SearchHistoryRepository
 import io.github.gthclde.veneer.data.repo.SubscriptionRepository
 import io.github.gthclde.veneer.feed.FeedRefresher
 import io.github.gthclde.veneer.feed.YouTubeHttp
+import io.github.gthclde.veneer.player.AppSettings
 import io.github.gthclde.veneer.player.Chapter
 import io.github.gthclde.veneer.player.PlayerController
 import io.github.gthclde.veneer.player.PlayerState
@@ -115,6 +117,7 @@ private enum class Sheet { Expanded, Collapsed }
 @Composable
 fun AppScreen(
     player: PlayerController,
+    settings: AppSettings,
     subscriptions: SubscriptionRepository,
     searchHistory: SearchHistoryRepository,
     refresher: FeedRefresher,
@@ -180,6 +183,7 @@ fun AppScreen(
         val keyboard = WindowInsets.ime.exclude(WindowInsets.systemBars)
         MainContent(
             player = player,
+            settings = settings,
             subscriptions = subscriptions,
             searchHistory = searchHistory,
             refresher = refresher,
@@ -396,7 +400,7 @@ private fun Chapters(chapters: List<Chapter>, positionSec: Double, onSeek: (Long
                     Text(
                         formatTime(chapter.startSeconds.toDouble()),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = if (selected) Neon else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.width(64.dp),
                     )
                     Text(chapter.title, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -421,7 +425,7 @@ private fun QueueRow(player: PlayerController, state: PlayerState, item: QueueIt
             val title = if (current) state.title ?: item.title else item.title
             Text(title.ifEmpty { item.videoId }, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (current) {
-                Text(stringResource(R.string.queue_now_playing), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                Text(stringResource(R.string.queue_now_playing), style = MaterialTheme.typography.labelSmall, color = Neon)
             }
         }
         IconButton(onClick = { player.remove(item.uid) }) {
@@ -434,27 +438,38 @@ private fun QueueRow(player: PlayerController, state: PlayerState, item: QueueIt
 @Composable
 private fun MiniBar(player: PlayerController, state: PlayerState, videoWidth: Dp, onExpand: () -> Unit, modifier: Modifier) {
     val expandLabel = stringResource(R.string.player_expand)
-    Surface(modifier.fillMaxWidth().height(MINI_HEIGHT), tonalElevation = 3.dp) {
-        Row(
-            Modifier.fillMaxSize().clickable(onClickLabel = expandLabel, onClick = onExpand),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Spacer(Modifier.width(videoWidth))
-            Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                Text(state.title ?: state.queue.current?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-                state.channelName?.let {
-                    Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Surface(modifier.fillMaxWidth().height(MINI_HEIGHT), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Box(Modifier.fillMaxSize()) {
+            Row(
+                Modifier.fillMaxSize().clickable(onClickLabel = expandLabel, onClick = onExpand),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Spacer(Modifier.width(videoWidth))
+                Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                    Text(state.title ?: state.queue.current?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                    state.channelName?.let {
+                        Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                IconButton(onClick = player::togglePlay) {
+                    Icon(
+                        painterResource(if (state.isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
+                        contentDescription = stringResource(if (state.isPlaying) R.string.player_pause else R.string.player_play),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                IconButton(onClick = player::clearQueue) {
+                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.player_close), tint = MaterialTheme.colorScheme.onSurface)
                 }
             }
-            IconButton(onClick = player::togglePlay) {
-                Icon(
-                    painterResource(if (state.isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
-                    contentDescription = stringResource(if (state.isPlaying) R.string.player_pause else R.string.player_play),
-                    tint = MaterialTheme.colorScheme.onSurface,
+            // Thin progress line along the top edge, in the brand colour.
+            if (state.durationSec > 0) {
+                Box(
+                    Modifier.align(Alignment.TopStart)
+                        .fillMaxWidth((state.positionSec / state.durationSec).toFloat().coerceIn(0f, 1f))
+                        .height(2.dp)
+                        .background(Neon),
                 )
-            }
-            IconButton(onClick = player::clearQueue) {
-                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.player_close), tint = MaterialTheme.colorScheme.onSurface)
             }
         }
     }
@@ -486,6 +501,7 @@ fun SubscribeButton(
 @Composable
 private fun MainContent(
     player: PlayerController,
+    settings: AppSettings,
     subscriptions: SubscriptionRepository,
     searchHistory: SearchHistoryRepository,
     refresher: FeedRefresher,
@@ -502,7 +518,7 @@ private fun MainContent(
     val route = navigator.current
     pageStates.SaveableStateProvider(route.toString()) {
         when (route) {
-            Route.Home -> HomeTabs(player, subscriptions, refresher, http, onOpenSearch = { navigator.open(Route.Search) }, openChannel, onOpenDiagnostics, modifier)
+            Route.Home -> HomeTabs(player, settings, subscriptions, refresher, http, onOpenSearch = { navigator.open(Route.Search) }, openChannel, onOpenDiagnostics, modifier)
             Route.Search -> SearchScreen(search, searchHistory, player, openChannel, onBack = navigator::back, modifier)
             is Route.Channel -> ChannelScreen(route.channelId, route.name, http, subscriptions, refresher, player, onBack = navigator::back, modifier)
         }
@@ -512,6 +528,7 @@ private fun MainContent(
 @Composable
 private fun HomeTabs(
     player: PlayerController,
+    settings: AppSettings,
     subscriptions: SubscriptionRepository,
     refresher: FeedRefresher,
     http: YouTubeHttp,
@@ -523,7 +540,13 @@ private fun HomeTabs(
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            PrimaryTabRow(selectedTabIndex = tab, modifier = Modifier.weight(1f)) {
+            PrimaryTabRow(
+                selectedTabIndex = tab,
+                indicator = {
+                    TabRowDefaults.PrimaryIndicator(Modifier.tabIndicatorOffset(tab, matchContentSize = true), width = Dp.Unspecified, color = Neon)
+                },
+                modifier = Modifier.weight(1f),
+            ) {
                 Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.tab_feed)) })
                 Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.tab_subscriptions)) })
             }
@@ -532,7 +555,7 @@ private fun HomeTabs(
             }
         }
         when (tab) {
-            0 -> FeedScreen(player, subscriptions, refresher, onOpenChannel, Modifier.weight(1f))
+            0 -> FeedScreen(player, subscriptions, refresher, settings, onOpenChannel, Modifier.weight(1f))
             else -> SubscriptionsScreen(player, subscriptions, refresher, http, onOpenChannel, onOpenDiagnostics, Modifier.weight(1f))
         }
     }

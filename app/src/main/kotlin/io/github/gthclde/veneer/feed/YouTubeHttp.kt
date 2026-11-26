@@ -24,6 +24,14 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
         get("https://www.youtube.com/feeds/videos.xml?channel_id=$channelId") { body -> RssParser.parse(body.byteStream()) }
     }
 
+    /**
+     * The RSS feed of a playlist. Every channel has automatic upload lists: `UULF…` (videos
+     * without Shorts and live streams) and `UUSH…` (Shorts), named after the channel ID.
+     */
+    suspend fun fetchPlaylistFeed(playlistId: String): RssFeed = withContext(Dispatchers.IO) {
+        get("https://www.youtube.com/feeds/videos.xml?playlist_id=$playlistId") { body -> RssParser.parse(body.byteStream()) }
+    }
+
     /** The channel ID behind a handle or legacy path, read from the channel page. */
     suspend fun resolveChannelId(path: String): String? = withContext(Dispatchers.IO) {
         get("https://www.youtube.com$path") { body -> ChannelLinks.channelIdFromPage(body.string()) }

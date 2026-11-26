@@ -253,7 +253,7 @@ private fun Results(
 ) {
     when (val results = model.results) {
         Load.Idle -> Spacer(modifier)
-        Load.Loading -> Centered(modifier) { CircularProgressIndicator() }
+        Load.Loading -> Centered(modifier) { CircularProgressIndicator(color = Neon) }
         Load.Failed -> LoadFailed(modifier, onRetry = { model.retry() })
         is Load.Done -> {
             if (results.value.items.isEmpty()) {

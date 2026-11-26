@@ -41,6 +41,10 @@
     <string name="tab_feed" translatable="false">Feed</string>
     <string name="tab_subscriptions">Subscriptions</string>
     <string name="feed_empty_no_subscriptions">Your feed shows the newest videos of the channels you subscribe to. Add a channel in the Subscriptions tab, or tap Subscribe below a video you are watching.</string>
+    <string name="feed_videos" translatable="false">Videos</string>
+    <string name="feed_shorts" translatable="false">Shorts</string>
+    <string name="feed_show_shorts">Show Shorts</string>
+    <string name="feed_shorts_empty">No Shorts yet. Pull down to refresh.</string>
     <string name="feed_empty">No videos yet. Pull down to refresh.</string>
     <string name="video_more">More options</string>
     <string name="video_play_next">Play next</string>

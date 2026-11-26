@@ -38,6 +38,8 @@
     <!-- Tabs, Feed und Abos -->
     <string name="tab_subscriptions">Abos</string>
     <string name="feed_empty_no_subscriptions">Dein Feed zeigt die neuesten Videos der Kanäle, die du abonniert hast. Füge einen Kanal im Tab „Abos“ hinzu, oder tippe unter einem laufenden Video auf „Abonnieren“.</string>
+    <string name="feed_show_shorts">Shorts anzeigen</string>
+    <string name="feed_shorts_empty">Noch keine Shorts. Zum Aktualisieren nach unten ziehen.</string>
     <string name="feed_empty">Noch keine Videos. Zum Aktualisieren nach unten ziehen.</string>
     <string name="video_more">Weitere Optionen</string>
     <string name="video_play_next">Als Nächstes abspielen</string>
