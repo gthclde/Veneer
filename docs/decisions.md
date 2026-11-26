@@ -253,6 +253,21 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
 - **2026-11-25 — Thumbnails** are loaded by Coil straight from `i.ytimg.com` (no cookies), as
   NewPipe does; this reveals the device's IP address to YouTube's image server, like every
   other request.
+- **2026-11-26 — Feed depth and Shorts (owner's test of 0.5.0):** the feed reached back only a
+  few days for channels posting many Shorts, because a channel's RSS feed holds its 15 newest
+  uploads, Shorts included. Each refresh now also reads the channel's automatic "videos" list
+  (`feeds/videos.xml?playlist_id=UULF…`, regular videos only; 15 entries reached back 8 months
+  instead of 2 for Kurzgesagt) and, while Shorts are shown, its Shorts list (`UUSH…`). A
+  missing list is not an error. Shorts have their own feed (Videos / Shorts chips above the
+  feed); the feed menu has "Show Shorts" (default on; off hides the Shorts feed and skips the
+  Shorts lists). Pruning keeps the newest 100 videos and 100 Shorts per channel separately.
+  Older videos than these lists hold need the "load more" decision (see step 4).
+- **2026-11-26 — Brand colours (owner's request):** a dark base (`#0B0F0D`, always dark, no
+  wallpaper colours) with light text and light buttons, and bright neon green (`#39FF14`) as
+  the brand mark, used sparingly: launcher icon, progress bars on thumbnails (now on a light
+  track; the old ones were barely visible), the seek bar, the mini player's progress line, the
+  selected tab, "now playing", loading and refresh indicators, switches. Selected rows use a
+  dark green tint.
 
 ## Open items
 

@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#1C1512</color>
+    <!-- Brand: dark base and the neon green mark (see ui/VeneerTheme.kt). -->
+    <color name="veneer_base">#0B0F0D</color>
+    <color name="veneer_neon">#39FF14</color>
+    <color name="ic_launcher_background">#0B0F0D</color>
 </resources>

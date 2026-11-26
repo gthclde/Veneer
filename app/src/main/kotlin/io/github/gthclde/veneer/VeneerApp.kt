@@ -28,7 +28,7 @@ class VeneerApp : Application() {
     val history: HistoryRepository by lazy { HistoryRepository(database, settings, clock) }
     val subscriptions: SubscriptionRepository by lazy { SubscriptionRepository(database, clock) }
     val youTubeHttp: YouTubeHttp by lazy { YouTubeHttp() }
-    val feedRefresher: FeedRefresher by lazy { FeedRefresher(subscriptions, youTubeHttp) }
+    val feedRefresher: FeedRefresher by lazy { FeedRefresher(subscriptions, youTubeHttp, includeShorts = { settings.showShorts }) }
     val gecko: GeckoHost by lazy { GeckoHost(this) }
     val player: PlayerController by lazy {
         val connectivity = getSystemService(ConnectivityManager::class.java)

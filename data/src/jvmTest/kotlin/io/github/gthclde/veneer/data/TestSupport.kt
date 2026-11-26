@@ -31,6 +31,7 @@ fun video(
     publishedAt: Long? = null,
     durationSeconds: Long? = null,
     title: String = "Video $id",
+    isShort: Boolean? = null,
 ) = VideoEntity(
     id = id,
     title = title,
@@ -38,5 +39,6 @@ fun video(
     channelName = "Channel $channelId",
     durationSeconds = durationSeconds,
     publishedAt = publishedAt,
+    isShort = isShort,
     updatedAt = 0,
 )

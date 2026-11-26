@@ -58,28 +58,44 @@ interface FeedDao {
     @Upsert
     suspend fun upsert(entries: List<FeedEntryEntity>)
 
-    /** Newest first; only videos of channels that are still subscribed. */
+    /**
+     * Newest first; only videos of channels that are still subscribed. [shorts] picks the Shorts
+     * feed or the videos feed (videos not known to be Shorts).
+     */
     @Query(
         """
         SELECT v.*, p.position_ms FROM feed_entries f
         JOIN videos v ON v.id = f.video_id
         JOIN subscriptions s ON s.channel_id = f.channel_id
         LEFT JOIN playback_positions p ON p.video_id = v.id
+        WHERE COALESCE(v.is_short, 0) = :shorts
         ORDER BY v.published_at DESC, v.id
         LIMIT :limit
         """,
     )
-    fun observeFeed(limit: Int): Flow<List<VideoWithPosition>>
+    fun observeFeed(shorts: Boolean, limit: Int): Flow<List<VideoWithPosition>>
 
     @Query("DELETE FROM feed_entries WHERE channel_id = :channelId")
     suspend fun deleteForChannel(channelId: String)
 
-    /** Keeps the newest [keep] entries of a channel. */
+    /**
+     * Keeps the newest [keep] entries of a channel, counted separately for Shorts and other
+     * videos, so a channel posting many Shorts does not push its videos out.
+     */
     @Query(
         """
         DELETE FROM feed_entries WHERE channel_id = :channelId AND video_id NOT IN (
-            SELECT f.video_id FROM feed_entries f JOIN videos v ON v.id = f.video_id
-            WHERE f.channel_id = :channelId ORDER BY v.published_at DESC LIMIT :keep
+            SELECT video_id FROM (
+                SELECT f.video_id FROM feed_entries f JOIN videos v ON v.id = f.video_id
+                WHERE f.channel_id = :channelId AND COALESCE(v.is_short, 0) = 0
+                ORDER BY v.published_at DESC LIMIT :keep
+            )
+            UNION ALL
+            SELECT video_id FROM (
+                SELECT f.video_id FROM feed_entries f JOIN videos v ON v.id = f.video_id
+                WHERE f.channel_id = :channelId AND COALESCE(v.is_short, 0) = 1
+                ORDER BY v.published_at DESC LIMIT :keep
+            )
         )
         """,
     )

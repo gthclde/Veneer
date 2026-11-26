@@ -15,10 +15,17 @@ import kotlinx.coroutines.sync.withPermit
 
 data class RefreshProgress(val running: Boolean = false, val done: Int = 0, val total: Int = 0, val failed: Int = 0)
 
-/** Reads each subscription's RSS feed and stores the new videos (brainstorm Q7). */
+/**
+ * Reads each subscription's RSS feeds and stores the new videos (brainstorm Q7).
+ *
+ * The channel feed has only the newest 15 uploads, Shorts included, so a channel posting many
+ * Shorts reached back only a few days. The channel's automatic "videos" list (`UULF…`) is
+ * read as well, which reaches back 15 videos; with Shorts shown, also its Shorts list (`UUSH…`).
+ */
 class FeedRefresher(
     private val subscriptions: SubscriptionRepository,
     private val http: YouTubeHttp,
+    private val includeShorts: () -> Boolean,
 ) {
     private val _progress = MutableStateFlow(RefreshProgress())
     val progress: StateFlow<RefreshProgress> = _progress
@@ -59,8 +66,15 @@ class FeedRefresher(
     /** Refreshes one channel; also used right after subscribing. */
     suspend fun refreshChannel(channelId: String): Boolean = runCatching {
         val feed = http.fetchFeed(channelId)
+        val suffix = channelId.removePrefix("UC")
+        // The extra lists are a bonus: a channel without long videos has no UULF list, for one.
+        suspend fun extra(playlistId: String): List<RssEntry> = runCatching { http.fetchPlaylistFeed(playlistId).entries }
+            .onFailure { DebugLog.add("feed $playlistId failed: $it") }
+            .getOrDefault(emptyList())
+        val entries = (feed.entries + extra("UULF$suffix") + (if (includeShorts()) extra("UUSH$suffix") else emptyList()))
+            .distinctBy { it.videoId }
         val now = System.currentTimeMillis()
-        val videos = feed.entries.map {
+        val videos = entries.map {
             VideoEntity(
                 id = it.videoId,
                 title = it.title,
