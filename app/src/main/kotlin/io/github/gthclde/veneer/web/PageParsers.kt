@@ -15,6 +15,36 @@ object PageParsers {
 
     fun initialData(html: String): JsonObject? = YtJson.assignedObject(html, "ytInitialData")
 
+    /** The web client's own settings from the page (`ytcfg`), as far as "load more" needs them. */
+    fun webClient(html: String): WebClient? {
+        val client = YtJson.objectAfter(html, "\"INNERTUBE_CONTEXT\":")?.get("client") ?: return null
+        return WebClient(
+            name = client["clientName"].string ?: return null,
+            nameId = Regex(""""INNERTUBE_CONTEXT_CLIENT_NAME":(\d+)""").find(html)?.groupValues?.get(1),
+            version = client["clientVersion"].string ?: return null,
+            hl = client["hl"].string,
+            gl = client["gl"].string,
+            visitorData = client["visitorData"].string,
+        )
+    }
+
+    /**
+     * The answer to a "load more" request (`/youtubei/v1/search` or `/browse`): the items it
+     * appends and the token for the page after. [channel] fills in what channel pages leave out.
+     */
+    fun continuation(data: JsonElement, channel: RemoteChannel? = null): SearchPage {
+        val items = ArrayList<SearchItem>()
+        var token: String? = null
+        fun take(item: JsonElement) {
+            item["itemSectionRenderer"]?.let { section -> section["contents"].array.forEach(::take); return }
+            item["richItemRenderer"]?.let { rich -> rich["content"]?.let(::take); return }
+            val next = item.at("continuationItemRenderer", "continuationEndpoint", "continuationCommand", "token").string
+            if (next != null) token = next else searchItem(item, channel)?.let(items::add)
+        }
+        data.findAll("continuationItems").forEach { it.array.forEach(::take) }
+        return SearchPage(items.distinctBy { it.key }, token)
+    }
+
     // ---- Search ------------------------------------------------------------------------------
 
     fun searchPage(data: JsonElement): SearchPage {
@@ -35,16 +65,16 @@ object PageParsers {
         return SearchPage(items.distinctBy { it.key }, continuation)
     }
 
-    private val SearchItem.key: String
+    internal val SearchItem.key: String
         get() = when (this) {
             is SearchItem.Video -> "v:" + video.id
             is SearchItem.Channel -> "c:" + channel.id
         }
 
-    private fun searchItem(item: JsonElement): SearchItem? {
-        item["videoRenderer"]?.let { return videoRenderer(it)?.let(SearchItem::Video) }
+    private fun searchItem(item: JsonElement, channel: RemoteChannel? = null): SearchItem? {
+        item["videoRenderer"]?.let { return videoRenderer(it, channel)?.let(SearchItem::Video) }
         item["channelRenderer"]?.let { return channelRenderer(it)?.let(SearchItem::Channel) }
-        item["lockupViewModel"]?.let { return lockup(it)?.let(SearchItem::Video) }
+        item["lockupViewModel"]?.let { return lockup(it, channel)?.let(SearchItem::Video) }
         return null
     }
 

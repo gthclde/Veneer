@@ -35,6 +35,16 @@ internal object YtJson {
         return null
     }
 
+    /** The JSON object that follows the first occurrence of [marker] (for example `"KEY":`). */
+    fun objectAfter(text: String, marker: String): JsonObject? {
+        val at = text.indexOf(marker)
+        if (at < 0) return null
+        val start = text.indexOf('{', at + marker.length).takeIf { it >= 0 && text.substring(at + marker.length, it).isBlank() } ?: return null
+        val end = matchingBrace(text, start)
+        if (end < 0) return null
+        return runCatching { parser.parseToJsonElement(text.substring(start, end + 1)) }.getOrNull() as? JsonObject
+    }
+
     /** Index of the brace closing the object that opens at [start], aware of JSON strings. */
     private fun matchingBrace(text: String, start: Int): Int {
         var depth = 0

@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +39,7 @@ import io.github.gthclde.veneer.feed.YouTubeHttp
 import io.github.gthclde.veneer.player.PlayerController
 import io.github.gthclde.veneer.web.ChannelPage
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 /** A channel: banner, avatar, name, subscribe, description and its newest videos. */
 @Composable
@@ -81,7 +83,36 @@ fun ChannelScreen(
         when (val state = page) {
             Load.Idle, Load.Loading -> Centered(Modifier.weight(1f)) { CircularProgressIndicator(color = Neon) }
             Load.Failed -> LoadFailed(Modifier.weight(1f), onRetry = { attempt++ })
-            is Load.Done -> ChannelContent(state.value, subscriptions, refresher, player, Modifier.weight(1f))
+            is Load.Done -> {
+                var more by remember(channelId) { mutableStateOf<Load<Unit>>(Load.Idle) }
+                val scope = rememberCoroutineScope()
+                ChannelContent(
+                    page = state.value,
+                    more = more,
+                    onLoadMore = {
+                        if (more != Load.Loading && state.value.hasMore) {
+                            more = Load.Loading
+                            scope.launch {
+                                more = try {
+                                    val next = http.channelMore(state.value)
+                                    subscriptions.fillDurations(next.videos.mapNotNull { v -> v.durationSeconds?.let { v.id to it } }.toMap())
+                                    page = Load.Done(next)
+                                    Load.Idle
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    DebugLog.add("channel $channelId: loading more failed: $e")
+                                    Load.Failed
+                                }
+                            }
+                        }
+                    },
+                    subscriptions = subscriptions,
+                    refresher = refresher,
+                    player = player,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }
@@ -89,6 +120,8 @@ fun ChannelScreen(
 @Composable
 private fun ChannelContent(
     page: ChannelPage,
+    more: Load<Unit>,
+    onLoadMore: () -> Unit,
     subscriptions: SubscriptionRepository,
     refresher: FeedRefresher,
     player: PlayerController,
@@ -132,6 +165,9 @@ private fun ChannelContent(
                 onPlayNext = { player.playNext(listOf(player.queueItem(entity))) },
                 onEnqueue = { player.enqueue(listOf(player.queueItem(entity))) },
             )
+        }
+        if (page.hasMore) {
+            item(key = "more") { LoadMoreFooter(more, loaded = page.videos.size, onLoad = onLoadMore) }
         }
     }
 }
