@@ -101,6 +101,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Light/dark switched (system or the app's setting): system-bar icons follow.
+        enableEdgeToEdge()
+    }
+
     override fun onStart() {
         super.onStart()
         app.player.onAppVisibilityChanged(true)

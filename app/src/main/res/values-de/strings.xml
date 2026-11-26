@@ -94,6 +94,15 @@
         <item quantity="one">Feed nicht erreichbar (%1$d Versuch)</item>
         <item quantity="other">Feed nicht erreichbar (%1$d Versuche)</item>
     </plurals>
+
+    <!-- Settings -->
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_appearance">Darstellung</string>
+    <string name="theme_system">Wie im System</string>
+    <string name="theme_light">Hell</string>
+    <string name="theme_dark">Dunkel</string>
+    <string name="settings_feed">Feed</string>
+    <string name="settings_about">Über</string>
     <plurals name="video_views">
         <item quantity="one">%1$s Aufruf</item>
         <item quantity="other">%1$s Aufrufe</item>

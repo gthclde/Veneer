@@ -101,6 +101,15 @@
         <item quantity="one">Feed not reachable (%1$d attempt)</item>
         <item quantity="other">Feed not reachable (%1$d attempts)</item>
     </plurals>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="theme_system">As in the system</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="settings_feed">Feed</string>
+    <string name="settings_about">About</string>
     <plurals name="video_views">
         <item quantity="one">%1$s view</item>
         <item quantity="other">%1$s views</item>

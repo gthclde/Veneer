@@ -54,7 +54,6 @@ fun SubscriptionsScreen(
     refresher: FeedRefresher,
     http: YouTubeHttp,
     onOpenChannel: (channelId: String, name: String?) -> Unit,
-    onOpenDiagnostics: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val channels by subscriptions.observeSubscriptions().collectAsState(initial = emptyList())
@@ -139,9 +138,6 @@ fun SubscriptionsScreen(
                 TextButton(onClick = { confirm = channel }) { Text(stringResource(R.string.unsubscribe)) }
             }
             HorizontalDivider()
-        }
-        item {
-            TextButton(onClick = onOpenDiagnostics, modifier = Modifier.padding(8.dp)) { Text(stringResource(R.string.open_diagnostics)) }
         }
     }
 

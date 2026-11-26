@@ -1,5 +1,6 @@
 package io.github.gthclde.veneer.player
 
+import android.app.UiModeManager
 import android.content.Context
 import androidx.core.content.edit
 import io.github.gthclde.veneer.data.repo.PrivacySettings
@@ -11,6 +12,7 @@ import io.github.gthclde.veneer.data.repo.PrivacySettings
  */
 class AppSettings(context: Context) : PrivacySettings {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val uiModes = context.getSystemService(UiModeManager::class.java)
 
     override var watchHistoryEnabled: Boolean
         get() = prefs.getBoolean(KEY_WATCH_HISTORY, true)
@@ -54,6 +56,23 @@ class AppSettings(context: Context) : PrivacySettings {
         get() = prefs.getBoolean(KEY_SHOW_SHORTS, true)
         set(value) = prefs.edit { putBoolean(KEY_SHOW_SHORTS, value) }
 
+    /**
+     * Light, dark or as the system is set. Applied through Android's per-app night mode, so
+     * the whole app (window background, system bars, dialogs) follows, and Android keeps it.
+     */
+    var themeMode: ThemeMode
+        get() = ThemeMode.entries.firstOrNull { it.name == prefs.getString(KEY_THEME, null) } ?: ThemeMode.SYSTEM
+        set(value) {
+            prefs.edit { putString(KEY_THEME, value.name) }
+            uiModes.setApplicationNightMode(
+                when (value) {
+                    ThemeMode.SYSTEM -> UiModeManager.MODE_NIGHT_AUTO
+                    ThemeMode.LIGHT -> UiModeManager.MODE_NIGHT_NO
+                    ThemeMode.DARK -> UiModeManager.MODE_NIGHT_YES
+                },
+            )
+        }
+
     companion object {
         const val AUDIO_ORIGINAL = "original"
         private const val KEY_WATCH_HISTORY = "watch_history"
@@ -64,5 +83,8 @@ class AppSettings(context: Context) : PrivacySettings {
         private const val KEY_QUALITY = "video_quality"
         private const val KEY_MOBILE_MAX = "mobile_data_max_quality"
         private const val KEY_SHOW_SHORTS = "show_shorts"
+        private const val KEY_THEME = "theme"
     }
 }
+
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
