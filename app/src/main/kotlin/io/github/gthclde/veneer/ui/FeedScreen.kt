@@ -58,6 +58,7 @@ fun FeedScreen(
     subscriptions: SubscriptionRepository,
     refresher: FeedRefresher,
     settings: AppSettings,
+    onOpenChannel: (channelId: String, name: String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showShorts by remember { mutableStateOf(settings.showShorts) }
@@ -139,6 +140,7 @@ fun FeedScreen(
                         onPlay = { player.playNow(listOf(player.queueItem(entry.video))) },
                         onPlayNext = { player.playNext(listOf(player.queueItem(entry.video))) },
                         onEnqueue = { player.enqueue(listOf(player.queueItem(entry.video))) },
+                        onOpenChannel = entry.video.channelId?.let { id -> { onOpenChannel(id, entry.video.channelName) } },
                     )
                 }
             }

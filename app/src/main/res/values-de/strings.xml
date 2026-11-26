@@ -56,6 +56,22 @@
     <string name="unsubscribe_confirm">Abo von %1$s beenden?</string>
     <string name="cancel">Abbrechen</string>
 
+    <!-- Suche, Kanal- und Videoseiten -->
+    <string name="navigate_back">Zurück</string>
+    <string name="search_open">Suchen</string>
+    <string name="search_hint">Auf YouTube suchen</string>
+    <string name="search_clear">Leeren</string>
+    <string name="search_use_suggestion">Ins Suchfeld übernehmen</string>
+    <string name="search_remove_history">Aus dem Suchverlauf entfernen</string>
+    <string name="search_no_results">Keine Ergebnisse.</string>
+    <string name="load_failed">Die Seite konnte nicht geladen werden. Prüfe deine Verbindung.</string>
+    <string name="retry">Erneut versuchen</string>
+    <string name="video_open_channel">Kanal öffnen</string>
+    <string name="details_show_more">Mehr anzeigen</string>
+    <string name="details_show_less">Weniger anzeigen</string>
+    <string name="details_chapters">Kapitel</string>
+    <string name="details_related">Ähnliche Videos</string>
+
     <!-- Diagnose -->
     <string name="diagnostics_title">Diagnose</string>
     <string name="diagnostics_back">Zurück</string>
@@ -77,5 +93,9 @@
     <plurals name="subscriptions_failing">
         <item quantity="one">Feed nicht erreichbar (%1$d Versuch)</item>
         <item quantity="other">Feed nicht erreichbar (%1$d Versuche)</item>
+    </plurals>
+    <plurals name="video_views">
+        <item quantity="one">%1$s Aufruf</item>
+        <item quantity="other">%1$s Aufrufe</item>
     </plurals>
 </resources>

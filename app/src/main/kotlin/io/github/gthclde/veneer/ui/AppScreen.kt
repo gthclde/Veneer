@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
@@ -60,6 +61,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -71,6 +73,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -80,15 +83,21 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import io.github.gthclde.veneer.R
+import io.github.gthclde.veneer.data.repo.SearchHistoryRepository
 import io.github.gthclde.veneer.data.repo.SubscriptionRepository
 import io.github.gthclde.veneer.feed.FeedRefresher
 import io.github.gthclde.veneer.feed.YouTubeHttp
 import io.github.gthclde.veneer.player.AppSettings
+import io.github.gthclde.veneer.player.Chapter
 import io.github.gthclde.veneer.player.PlayerController
 import io.github.gthclde.veneer.player.PlayerState
 import io.github.gthclde.veneer.player.QueueItem
+import io.github.gthclde.veneer.player.VideoDetails
 import io.github.gthclde.veneer.player.YouTubeLinks
 import kotlinx.coroutines.launch
+import java.text.NumberFormat
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import kotlin.math.roundToInt
 
 private val MINI_HEIGHT = 64.dp
@@ -110,8 +119,10 @@ fun AppScreen(
     player: PlayerController,
     settings: AppSettings,
     subscriptions: SubscriptionRepository,
+    searchHistory: SearchHistoryRepository,
     refresher: FeedRefresher,
     http: YouTubeHttp,
+    navigator: Navigator,
     pictureInPicture: Boolean,
     landscape: Boolean,
     /** Decided by the full-screen state machine ([ScreenMode]). */
@@ -145,6 +156,8 @@ fun AppScreen(
         }
         onPlayerExpandedChange(expanded)
     }
+    // Back goes through the pages first, then (declared later, so they win) the player.
+    BackHandler(enabled = navigator.canGoBack && !pictureInPicture, onBack = navigator::back)
     BackHandler(enabled = playerVisible && sheet.targetValue == Sheet.Expanded && !pictureInPicture) {
         scope.launch { sheet.animateTo(Sheet.Collapsed) }
     }
@@ -172,8 +185,10 @@ fun AppScreen(
             player = player,
             settings = settings,
             subscriptions = subscriptions,
+            searchHistory = searchHistory,
             refresher = refresher,
             http = http,
+            navigator = navigator,
             onOpenDiagnostics = onOpenDiagnostics,
             modifier = Modifier.fillMaxSize()
                 .windowInsetsPadding(keyboard)
@@ -208,6 +223,10 @@ fun AppScreen(
                 subscriptions = subscriptions,
                 refresher = refresher,
                 topSpace = expandedVideoHeight,
+                onOpenChannel = { id, name ->
+                    navigator.open(Route.Channel(id, name))
+                    scope.launch { sheet.animateTo(Sheet.Collapsed) }
+                },
                 modifier = Modifier.fillMaxSize().offset { IntOffset(0, videoY()) }.alpha(1f - f),
             )
         }
@@ -262,25 +281,39 @@ private fun ExpandedPage(
     subscriptions: SubscriptionRepository,
     refresher: FeedRefresher,
     topSpace: Dp,
+    onOpenChannel: (channelId: String, name: String?) -> Unit,
     modifier: Modifier,
 ) {
+    val details = state.details
     Surface(modifier) {
         LazyColumn(Modifier.fillMaxSize()) {
             item { Spacer(Modifier.height(topSpace)) }
             item {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     state.title?.let { Text(it, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis) }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (details != null) VideoFacts(details)
+                    val channelId = state.channelId
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .then(if (channelId != null) Modifier.clickable { onOpenChannel(channelId, state.channelName) } else Modifier)
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
                             state.channelName.orEmpty(),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
                         )
-                        val channelId = state.channelId
                         if (channelId != null) SubscribeButton(channelId, state.channelName, subscriptions, refresher)
                     }
+                    if (details != null && details.description.isNotBlank()) {
+                        ExpandableText(details.description, collapsedLines = 3, modifier = Modifier.padding(top = 4.dp))
+                    }
                 }
+            }
+            if (details != null && details.chapters.isNotEmpty()) {
+                item { Chapters(details.chapters, state.positionSec, onSeek = { player.seekTo(it * 1000) }) }
             }
             item {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -291,7 +324,90 @@ private fun ExpandedPage(
             itemsIndexed(state.queue.items, key = { _, item -> item.uid }) { index, item ->
                 QueueRow(player, state, item, current = index == state.queue.currentIndex)
             }
+            if (details != null && details.related.isNotEmpty()) {
+                item {
+                    Text(
+                        stringResource(R.string.details_related),
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
+                    )
+                }
+                items(details.related, key = { "related:" + it.id }) { video ->
+                    val entity = video.toEntity()
+                    VideoRow(
+                        video = entity,
+                        positionMs = null,
+                        details = video.detailsLine(),
+                        onPlay = { player.playNow(listOf(player.queueItem(entity))) },
+                        onPlayNext = { player.playNext(listOf(player.queueItem(entity))) },
+                        onEnqueue = { player.enqueue(listOf(player.queueItem(entity))) },
+                        onOpenChannel = video.channelId?.let { id -> { onOpenChannel(id, video.channelName) } },
+                    )
+                }
+            }
         }
+    }
+}
+
+/** "1,234,567 views · 12 Nov 2026" */
+@Composable
+private fun VideoFacts(details: VideoDetails) {
+    val parts = listOfNotNull(
+        details.viewCount?.let { count ->
+            pluralStringResource(R.plurals.video_views, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), NumberFormat.getIntegerInstance().format(count))
+        },
+        details.publishDate?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
+    )
+    if (parts.isNotEmpty()) {
+        Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** The video's chapters; the current one is shown, a tap lists all, a chapter tap seeks there. */
+@Composable
+private fun Chapters(chapters: List<Chapter>, positionSec: Double, onSeek: (Long) -> Unit) {
+    var open by remember(chapters) { mutableStateOf(false) }
+    val current = chapters.lastOrNull { it.startSeconds <= positionSec } ?: chapters.first()
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.details_chapters), style = MaterialTheme.typography.titleSmall)
+            Text(
+                current.title,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(start = 12.dp),
+            )
+            Text(
+                stringResource(if (open) R.string.details_show_less else R.string.details_show_more),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        if (open) {
+            for (chapter in chapters) {
+                val selected = chapter == current
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clickable { onSeek(chapter.startSeconds) }
+                        .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        formatTime(chapter.startSeconds.toDouble()),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (selected) Neon else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.width(64.dp),
+                    )
+                    Text(chapter.title, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        HorizontalDivider()
     }
 }
 
@@ -360,7 +476,13 @@ private fun MiniBar(player: PlayerController, state: PlayerState, videoWidth: Dp
 }
 
 @Composable
-private fun SubscribeButton(channelId: String, channelName: String?, subscriptions: SubscriptionRepository, refresher: FeedRefresher) {
+fun SubscribeButton(
+    channelId: String,
+    channelName: String?,
+    subscriptions: SubscriptionRepository,
+    refresher: FeedRefresher,
+    avatarUrl: String? = null,
+) {
     val subscribed by remember(channelId) { subscriptions.observeIsSubscribed(channelId) }.collectAsState(initial = false)
     val scope = rememberCoroutineScope()
     if (subscribed) {
@@ -368,38 +490,73 @@ private fun SubscribeButton(channelId: String, channelName: String?, subscriptio
     } else {
         Button(onClick = {
             scope.launch {
-                subscriptions.subscribe(channelId, channelName ?: channelId)
+                subscriptions.subscribe(channelId, channelName ?: channelId, avatarUrl)
                 refresher.refreshChannel(channelId)
             }
         }) { Text(stringResource(R.string.subscribe)) }
     }
 }
 
-/** The app's pages under the player: feed and subscriptions (search and library come later). */
+/** The pages under the player: home (feed, subscriptions), search and channels. */
 @Composable
 private fun MainContent(
     player: PlayerController,
     settings: AppSettings,
     subscriptions: SubscriptionRepository,
+    searchHistory: SearchHistoryRepository,
     refresher: FeedRefresher,
     http: YouTubeHttp,
+    navigator: Navigator,
+    onOpenDiagnostics: () -> Unit,
+    modifier: Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val search = remember { SearchModel(http, searchHistory, subscriptions, scope) }
+    val openChannel = { id: String, name: String? -> navigator.open(Route.Channel(id, name)) }
+    // Each page keeps its scroll position and tab while another page is on top of it.
+    val pageStates = rememberSaveableStateHolder()
+    val route = navigator.current
+    pageStates.SaveableStateProvider(route.toString()) {
+        when (route) {
+            Route.Home -> HomeTabs(player, settings, subscriptions, refresher, http, onOpenSearch = { navigator.open(Route.Search) }, openChannel, onOpenDiagnostics, modifier)
+            Route.Search -> SearchScreen(search, searchHistory, player, openChannel, onBack = navigator::back, modifier)
+            is Route.Channel -> ChannelScreen(route.channelId, route.name, http, subscriptions, refresher, player, onBack = navigator::back, modifier)
+        }
+    }
+}
+
+@Composable
+private fun HomeTabs(
+    player: PlayerController,
+    settings: AppSettings,
+    subscriptions: SubscriptionRepository,
+    refresher: FeedRefresher,
+    http: YouTubeHttp,
+    onOpenSearch: () -> Unit,
+    onOpenChannel: (channelId: String, name: String?) -> Unit,
     onOpenDiagnostics: () -> Unit,
     modifier: Modifier,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Column(modifier) {
-        PrimaryTabRow(
-            selectedTabIndex = tab,
-            indicator = {
-                TabRowDefaults.PrimaryIndicator(Modifier.tabIndicatorOffset(tab, matchContentSize = true), width = Dp.Unspecified, color = Neon)
-            },
-        ) {
-            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.tab_feed)) })
-            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.tab_subscriptions)) })
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PrimaryTabRow(
+                selectedTabIndex = tab,
+                indicator = {
+                    TabRowDefaults.PrimaryIndicator(Modifier.tabIndicatorOffset(tab, matchContentSize = true), width = Dp.Unspecified, color = Neon)
+                },
+                modifier = Modifier.weight(1f),
+            ) {
+                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.tab_feed)) })
+                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.tab_subscriptions)) })
+            }
+            IconButton(onClick = onOpenSearch) {
+                Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.search_open), tint = MaterialTheme.colorScheme.onSurface)
+            }
         }
         when (tab) {
-            0 -> FeedScreen(player, subscriptions, refresher, settings, Modifier.weight(1f))
-            else -> SubscriptionsScreen(player, subscriptions, refresher, http, onOpenDiagnostics, Modifier.weight(1f))
+            0 -> FeedScreen(player, subscriptions, refresher, settings, onOpenChannel, Modifier.weight(1f))
+            else -> SubscriptionsScreen(player, subscriptions, refresher, http, onOpenChannel, onOpenDiagnostics, Modifier.weight(1f))
         }
     }
 }

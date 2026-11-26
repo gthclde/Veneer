@@ -1,0 +1,32 @@
+package io.github.gthclde.veneer.ui
+
+import androidx.compose.runtime.mutableStateListOf
+
+/** The pages under the player. */
+sealed interface Route {
+    data object Home : Route
+    data object Search : Route
+    data class Channel(val channelId: String, val name: String?) : Route
+}
+
+/**
+ * A plain back stack of pages. Rotation does not recreate the activity (it handles the
+ * configuration change itself), so the stack lives as long as the activity.
+ */
+class Navigator {
+    private val stack = mutableStateListOf<Route>(Route.Home)
+
+    val current: Route get() = stack.last()
+    val canGoBack: Boolean get() = stack.size > 1
+
+    fun open(route: Route) {
+        if (stack.last() == route) return
+        // Opening the search again returns to the open search instead of stacking another one.
+        if (route == Route.Search) stack.remove(Route.Search)
+        stack.add(route)
+    }
+
+    fun back() {
+        if (stack.size > 1) stack.removeAt(stack.lastIndex)
+    }
+}

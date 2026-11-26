@@ -53,6 +53,18 @@ class SubscriptionRepositoryTest {
     }
 
     @Test
+    fun durationsFromPagesFillOnlyWhatIsMissing() = runTest {
+        repo.subscribe("A", "Alpha")
+        repo.storeFeed("A", listOf(video("a1", "A", publishedAt = 10), video("a2", "A", publishedAt = 20, durationSeconds = 60)))
+
+        repo.fillDurations(mapOf("a1" to 300L, "a2" to 999L, "unknown" to 5L))
+
+        val feed = repo.observeFeed().first().associate { it.video.id to it.video.durationSeconds }
+        assertEquals(mapOf("a1" to 300L, "a2" to 60L), feed)
+        assertEquals(null, db.videos().get("unknown"))
+    }
+
+    @Test
     fun feedIsPrunedPerChannel() = runTest {
         repo.subscribe("A", "Alpha")
         val many = (1..(SubscriptionRepository.KEEP_PER_CHANNEL + 20)).map { video("v$it", "A", publishedAt = it.toLong()) }

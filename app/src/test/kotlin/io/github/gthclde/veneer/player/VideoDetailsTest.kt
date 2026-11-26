@@ -1,0 +1,43 @@
+package io.github.gthclde.veneer.player
+
+import io.github.gthclde.veneer.web.YtJson
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+class VideoDetailsTest {
+
+    private fun parse(json: String) = VideoDetails.parse(YtJson.parser.parseToJsonElement(json))
+
+    @Test
+    fun `reads description, counts, date, chapters and related videos`() {
+        val details = parse(
+            """{"hasPlayerResponse":true,"description":"Line one\nLine two","viewCount":1234567,
+              "publishDate":"2026-11-12T08:00:04-08:00",
+              "chapters":[{"title":"Outro","at":"12:30","start":750},{"title":"Intro","at":"0:00","start":0},
+                          {"title":"Middle","at":"5:01"},{"title":"Intro","at":"0:00","start":0}],
+              "related":[{"lockupViewModel":{"contentId":"abcdefghijk","contentType":"LOCKUP_CONTENT_TYPE_VIDEO",
+                "metadata":{"lockupMetadataViewModel":{"title":{"content":"Next"}}}}}]}""",
+        )!!
+        assertEquals("Line one\nLine two", details.description)
+        assertEquals(1234567L, details.viewCount)
+        assertEquals(LocalDate.of(2026, 11, 12), details.publishDate)
+        assertEquals(listOf(Chapter("Intro", 0), Chapter("Middle", 301), Chapter("Outro", 750)), details.chapters)
+        assertEquals(listOf("abcdefghijk"), details.related.map { it.id })
+    }
+
+    @Test
+    fun `lists that do not start at zero are not chapters`() {
+        val details = parse("""{"hasPlayerResponse":true,"chapters":[{"title":"Key moment","at":"3:00"}]}""")!!
+        assertTrue(details.chapters.isEmpty())
+        assertNull(details.viewCount)
+        assertNull(details.publishDate)
+    }
+
+    @Test
+    fun `no player data means no details`() {
+        assertNull(parse("""{"hasPlayerResponse":false}"""))
+    }
+}

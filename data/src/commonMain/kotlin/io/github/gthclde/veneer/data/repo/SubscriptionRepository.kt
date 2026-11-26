@@ -61,6 +61,22 @@ class SubscriptionRepository(
         if (name.isNotBlank()) db.subscriptions().rename(channelId, name)
     }
 
+    /**
+     * Fills in durations of videos already known (the RSS feed has none) from a page that
+     * lists them, such as a channel or search page. Unknown videos are not added, and nothing
+     * else is changed: page titles can be translated, the stored ones stay as published.
+     */
+    suspend fun fillDurations(durations: Map<String, Long>) {
+        if (durations.isEmpty()) return
+        db.withWriteTransaction {
+            val missing = db.videos().getAll(durations.keys.toList()).filter { it.durationSeconds == null }
+            if (missing.isNotEmpty()) {
+                val now = clock.nowMillis()
+                db.videos().upsert(missing.map { it.copy(durationSeconds = durations.getValue(it.id), updatedAt = now) })
+            }
+        }
+    }
+
     companion object {
         const val FEED_PAGE = 500
         const val KEEP_PER_CHANNEL = 100

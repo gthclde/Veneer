@@ -29,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -108,7 +109,7 @@ private fun Shield(onTap: () -> Unit) {
 @Composable
 private fun Controls(player: PlayerController, state: PlayerState, fullscreen: Boolean, onToggleFullscreen: () -> Unit) {
     var visible by remember { mutableStateOf(true) }
-    var lastTouch by remember { mutableStateOf(0L) }
+    var lastTouch by remember { mutableLongStateOf(0L) }
     var menuOpen by remember { mutableStateOf(false) }
     var qualityMenuOpen by remember { mutableStateOf(false) }
     // Hide after a while of no touch, but never while a menu is open.

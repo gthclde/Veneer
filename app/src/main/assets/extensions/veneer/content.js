@@ -132,7 +132,9 @@ function readMeta() {
     meta.channel = vd.author;
     meta.channelId = vd.channelId;
     meta.lengthSeconds = Number(vd.lengthSeconds || 0);
-    meta.descriptionLength = (vd.shortDescription || "").length;
+    meta.description = vd.shortDescription || "";
+    meta.viewCount = Number(vd.viewCount || 0);
+    meta.publishDate = pr.microformat?.playerMicroformatRenderer?.publishDate || null;
     meta.isLive = !!vd.isLiveContent;
     meta.playability = pr.playabilityStatus?.status;
     meta.playabilityReason = pr.playabilityStatus?.reason
@@ -151,16 +153,16 @@ function readMeta() {
   if (data) {
     const chapters = findAll(data, "macroMarkersListItemRenderer");
     const seen = new Set();
-    meta.chapters = chapters.map((c) => ({ title: text(c.title), at: text(c.timeDescription) }))
-      .filter((c) => !seen.has(c.at + c.title) && seen.add(c.at + c.title)).slice(0, 50);
-    const related = [
-      ...findAll(data.contents?.twoColumnWatchNextResults?.secondaryResults, "compactVideoRenderer")
-        .map((r) => ({ id: r.videoId, title: text(r.title) })),
-      ...findAll(data.contents?.twoColumnWatchNextResults?.secondaryResults, "lockupViewModel")
-        .map((r) => ({ id: r.contentId, title: text(r.metadata?.lockupMetadataViewModel?.title) })),
-    ];
-    meta.relatedCount = related.length;
-    meta.relatedSample = related.slice(0, 3);
+    meta.chapters = chapters
+      .map((c) => ({ title: text(c.title), at: text(c.timeDescription), start: c.onTap?.watchEndpoint?.startTimeSeconds }))
+      .filter((c) => !seen.has(c.at + c.title) && seen.add(c.at + c.title)).slice(0, 100);
+    // Related videos are handed over as YouTube wrote them; the app reads them with the same
+    // code as search and channel pages (PageParsers), so one fix covers all three.
+    const secondary = data.contents?.twoColumnWatchNextResults?.secondaryResults;
+    meta.related = [
+      ...findAll(secondary, "compactVideoRenderer").map((r) => ({ compactVideoRenderer: r })),
+      ...findAll(secondary, "lockupViewModel").map((r) => ({ lockupViewModel: r })),
+    ].slice(0, 40);
   }
   try { meta.visitorData = page.ytcfg?.get("VISITOR_DATA") || null; } catch (e) { meta.visitorData = null; }
   meta.cookieNames = document.cookie.split(";").map((c) => c.split("=")[0].trim()).filter(Boolean);

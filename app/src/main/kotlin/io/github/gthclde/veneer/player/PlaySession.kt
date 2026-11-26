@@ -20,6 +20,7 @@ sealed interface PageEvent {
         val lengthSeconds: Long?,
         val isLive: Boolean,
         val playability: Playability,
+        val details: VideoDetails?,
     ) : PageEvent
 
     data class Progress(val positionSec: Double?, val durationSec: Double?, val rate: Float, val paused: Boolean) : PageEvent
@@ -152,7 +153,13 @@ class PlaySession(
         if (event != null) onEvent(this, event)
     }
 
-    private fun metadata(meta: JSONObject) = PageEvent.Metadata(
+    private fun metadata(meta: JSONObject): PageEvent.Metadata {
+        val details = VideoDetails.fromPage(meta)
+        DebugLog.add("meta $videoId: ${details?.chapters?.size ?: 0} chapters, ${details?.related?.size ?: 0} related")
+        return metadataEvent(meta, details)
+    }
+
+    private fun metadataEvent(meta: JSONObject, details: VideoDetails?) = PageEvent.Metadata(
         videoId = meta.stringOrNull("videoId"),
         title = meta.stringOrNull("title"),
         channelName = meta.stringOrNull("channel"),
@@ -160,6 +167,7 @@ class PlaySession(
         lengthSeconds = meta.optLong("lengthSeconds").takeIf { it > 0 },
         isLive = meta.optBoolean("isLive"),
         playability = Playability.classify(meta.stringOrNull("playability"), meta.stringOrNull("playabilityReason")),
+        details = details,
     )
 
     private fun progress(msg: JSONObject) = PageEvent.Progress(

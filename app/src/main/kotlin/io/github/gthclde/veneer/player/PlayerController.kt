@@ -52,6 +52,8 @@ data class PlayerState(
     val blockedBy: Playability? = null,
     /** The quality the user picked, null = automatic. */
     val quality: VideoQuality? = null,
+    /** Description, chapters and related videos of the current video, once the page has them. */
+    val details: VideoDetails? = null,
 ) {
     val isPlaying get() = phase == Phase.Playing
 }
@@ -257,6 +259,7 @@ class PlayerController(
                 durationSec = item?.durationSeconds?.toDouble() ?: 0.0,
                 adShowing = false,
                 blockedBy = null,
+                details = null,
             )
         }
         publish()
@@ -340,6 +343,7 @@ class PlayerController(
                 channelName = meta.channelName ?: it.channelName,
                 channelId = meta.channelId ?: it.channelId,
                 durationSec = meta.lengthSeconds?.toDouble() ?: it.durationSec,
+                details = meta.details ?: it.details,
             )
         }
         // The length is known only now: a resume point in the last seconds means "finished".
