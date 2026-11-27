@@ -314,6 +314,17 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   The list asks for more when its end comes into view; a failure shows a retry button. The
   feed does not page: it is built from the RSS lists (see "Feed depth and Shorts"); older
   videos of a channel are on its channel page.
+- **2026-11-27 — Reviving the player (owner's test: after a long pause in the background, play
+  did nothing until another video was started).** A long background pause can cost the page:
+  Android may kill Gecko's content process, and YouTube's stream links expire after some
+  hours. Now a killed or crashed page is noticed (Gecko's crash/kill callbacks); while playing
+  it is reloaded at once, while paused on the next play. Pressing play on a live page that
+  does not start within 5 s also reloads it. Reloading opens a fresh session of the same queue
+  entry at the paused position; after two reloads without playback the page is shown instead.
+- **2026-11-27 — "Load more" kept spinning once (owner's test).** Likely cause: a part that held
+  only items already shown left the list length unchanged, so the footer did not ask again
+  until scrolled away and back. The footer now asks again for each new next-page token, and
+  paging stops when YouTube returns the same token twice.
 - **2026-11-26 — Search suggestions** come from YouTube's suggestion service
   (`suggestqueries-clients6.youtube.com`, what the web client uses), 250 ms after typing
   stops; it receives the typed text and the language, no cookies. Earlier searches from the

@@ -31,6 +31,9 @@ sealed interface PageEvent {
     data class LeftVideo(val reason: String) : PageEvent
     data class AdShowing(val showing: Boolean) : PageEvent
     data class ConsentShown(val kind: String) : PageEvent
+
+    /** The page is gone (Gecko's content process crashed or was killed by Android). */
+    data class Died(val reason: String) : PageEvent
 }
 
 /**
@@ -66,8 +69,8 @@ class PlaySession(
             }
         }
         gecko.contentDelegate = object : GeckoSession.ContentDelegate {
-            override fun onCrash(session: GeckoSession) = DebugLog.add("content process crashed ($videoId)")
-            override fun onKill(session: GeckoSession) = DebugLog.add("content process killed ($videoId)")
+            override fun onCrash(session: GeckoSession) = died("content process crashed")
+            override fun onKill(session: GeckoSession) = died("content process killed")
         }
         gecko.webExtensionController.setMessageDelegate(
             adapter,
@@ -88,6 +91,15 @@ class PlaySession(
             "veneer",
         )
     }
+
+    private fun died(reason: String) {
+        DebugLog.add("$reason ($videoId)")
+        port = null
+        if (!closed) onEvent(this, PageEvent.Died(reason))
+    }
+
+    /** True while the page's adapter can be reached; commands sent otherwise go nowhere. */
+    val connected: Boolean get() = port != null && !closed
 
     /** Opens the watch page. [audio] is "original", a language code, or null for YouTube's choice. */
     fun open(startSeconds: Long?, audio: String?) {
