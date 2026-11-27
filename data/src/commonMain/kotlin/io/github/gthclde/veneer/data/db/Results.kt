@@ -3,18 +3,26 @@ package io.github.gthclde.veneer.data.db
 import androidx.room3.ColumnInfo
 import androidx.room3.Embedded
 
-/** A video in a list, with the saved resume position for its progress bar (null if none). */
-data class VideoWithPosition(
-    @Embedded val video: VideoEntity,
-    @ColumnInfo(name = "position_ms") val positionMs: Long?,
-)
-
 data class HistoryItem(
     @Embedded val video: VideoEntity,
     @ColumnInfo(name = "last_watched_at") val lastWatchedAt: Long,
     @ColumnInfo(name = "watch_count") val watchCount: Int,
     @ColumnInfo(name = "position_ms") val positionMs: Long?,
+    @ColumnInfo(name = "finished_at") val finishedAt: Long?,
 )
+
+/** A feed entry: the video, its progress, whether it was fully watched or hidden. */
+data class FeedItem(
+    @Embedded val video: VideoEntity,
+    @ColumnInfo(name = "position_ms") val positionMs: Long?,
+    @ColumnInfo(name = "finished_at") val finishedAt: Long?,
+    @ColumnInfo(name = "hidden") val hidden: Boolean,
+) {
+    val watched: Boolean get() = finishedAt != null
+}
+
+/** How far a video was watched, for progress bars in lists. */
+data class Progress(val positionMs: Long?, val finished: Boolean)
 
 data class PlaylistSummary(
     val id: Long,

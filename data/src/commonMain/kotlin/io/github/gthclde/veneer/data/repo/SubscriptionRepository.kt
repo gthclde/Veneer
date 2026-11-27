@@ -5,7 +5,8 @@ import io.github.gthclde.veneer.data.db.FeedEntryEntity
 import io.github.gthclde.veneer.data.db.SubscriptionEntity
 import io.github.gthclde.veneer.data.db.VeneerDatabase
 import io.github.gthclde.veneer.data.db.VideoEntity
-import io.github.gthclde.veneer.data.db.VideoWithPosition
+import io.github.gthclde.veneer.data.db.FeedHiddenEntity
+import io.github.gthclde.veneer.data.db.FeedItem
 import kotlinx.coroutines.flow.Flow
 
 /** Local subscriptions and the feed built from them. */
@@ -17,9 +18,21 @@ class SubscriptionRepository(
 
     fun observeIsSubscribed(channelId: String): Flow<Boolean> = db.subscriptions().observeIsSubscribed(channelId)
 
-    /** The videos feed, or with [shorts] the separate Shorts feed. */
-    fun observeFeed(shorts: Boolean = false, limit: Int = FEED_PAGE): Flow<List<VideoWithPosition>> =
-        db.feed().observeFeed(shorts, limit)
+    /**
+     * The videos feed, or with [shorts] the separate Shorts feed. [hideWatched] leaves out fully
+     * watched videos; videos hidden from the feed appear only with [showHidden].
+     */
+    fun observeFeed(
+        shorts: Boolean = false,
+        hideWatched: Boolean = false,
+        showHidden: Boolean = false,
+        limit: Int = FEED_PAGE,
+    ): Flow<List<FeedItem>> = db.feed().observeFeed(shorts, hideWatched, showHidden, limit)
+
+    /** "Not interested": the video leaves the feed; history and watched state are untouched. */
+    suspend fun hideFromFeed(videoId: String) = db.hidden().hide(FeedHiddenEntity(videoId, clock.nowMillis()))
+
+    suspend fun showInFeed(videoId: String) = db.hidden().unhide(videoId)
 
     suspend fun subscribe(channelId: String, name: String, avatarUrl: String? = null) {
         val existing = db.subscriptions().getAll().firstOrNull { it.channelId == channelId }

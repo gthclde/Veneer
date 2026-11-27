@@ -47,6 +47,7 @@ fun SettingsScreen(
 ) {
     var theme by remember { mutableStateOf(settings.themeMode) }
     var showShorts by remember { mutableStateOf(settings.showShorts) }
+    var hideWatched by remember { mutableStateOf(settings.hideWatched) }
     val scope = rememberCoroutineScope()
     Column(modifier) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -92,6 +93,10 @@ fun SettingsScreen(
                     colors = SwitchDefaults.colors(checkedTrackColor = Neon, checkedThumbColor = MaterialTheme.colorScheme.background),
                 )
             }
+            SwitchRow(stringResource(R.string.feed_hide_watched), hideWatched) {
+                hideWatched = it
+                settings.hideWatched = it
+            }
             SectionTitle(R.string.settings_about)
             Text(
                 stringResource(R.string.open_diagnostics),
@@ -116,4 +121,19 @@ private fun SectionTitle(text: Int) {
         color = NeonText,
         modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp),
     )
+}
+
+@Composable
+private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, modifier = Modifier.weight(1f))
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(checkedTrackColor = Neon, checkedThumbColor = MaterialTheme.colorScheme.background),
+        )
+    }
 }

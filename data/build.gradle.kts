@@ -33,6 +33,8 @@ kotlin {
         jvmTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
+            // Reads the exported schema files in the migration test.
+            implementation(libs.kotlinx.serialization.json)
         }
     }
 }

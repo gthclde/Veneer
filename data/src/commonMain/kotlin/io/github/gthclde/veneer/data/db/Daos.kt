@@ -60,20 +60,25 @@ interface FeedDao {
 
     /**
      * Newest first; only videos of channels that are still subscribed. [shorts] picks the Shorts
-     * feed or the videos feed (videos not known to be Shorts).
+     * feed or the videos feed (videos not known to be Shorts). [hideWatched] leaves out fully
+     * watched videos; hidden ("not interested") ones are left out unless [showHidden].
      */
     @Query(
         """
-        SELECT v.*, p.position_ms FROM feed_entries f
+        SELECT v.*, p.position_ms, h.finished_at, (x.video_id IS NOT NULL) AS hidden FROM feed_entries f
         JOIN videos v ON v.id = f.video_id
         JOIN subscriptions s ON s.channel_id = f.channel_id
         LEFT JOIN playback_positions p ON p.video_id = v.id
+        LEFT JOIN watch_history h ON h.video_id = v.id
+        LEFT JOIN feed_hidden x ON x.video_id = v.id
         WHERE COALESCE(v.is_short, 0) = :shorts
+          AND (:hideWatched = 0 OR h.finished_at IS NULL)
+          AND (:showHidden = 1 OR x.video_id IS NULL)
         ORDER BY v.published_at DESC, v.id
         LIMIT :limit
         """,
     )
-    fun observeFeed(shorts: Boolean, limit: Int): Flow<List<VideoWithPosition>>
+    fun observeFeed(shorts: Boolean, hideWatched: Boolean, showHidden: Boolean, limit: Int): Flow<List<FeedItem>>
 
     @Query("DELETE FROM feed_entries WHERE channel_id = :channelId")
     suspend fun deleteForChannel(channelId: String)
@@ -111,12 +116,32 @@ interface HistoryDao {
     )
     suspend fun recordWatch(videoId: String, at: Long)
 
+    /**
+     * Marks a video as fully watched. A video not in the history yet gets an entry without a
+     * play (watch_count 0), so the history shows it and "unwatched" can remove it again.
+     */
+    @Query(
+        "INSERT INTO watch_history (video_id, last_watched_at, watch_count, finished_at) VALUES (:videoId, :at, 0, :at) " +
+            "ON CONFLICT(video_id) DO UPDATE SET finished_at = :at",
+    )
+    suspend fun markFinished(videoId: String, at: Long)
+
+    /** Undoes [markFinished]: entries that only existed for the mark go, others stay as started. */
+    @Query("DELETE FROM watch_history WHERE video_id = :videoId AND watch_count = 0")
+    suspend fun deleteIfNeverPlayed(videoId: String)
+
+    @Query("UPDATE watch_history SET finished_at = NULL WHERE video_id = :videoId")
+    suspend fun clearFinished(videoId: String)
+
+    @Query("SELECT video_id FROM watch_history WHERE finished_at IS NOT NULL AND video_id IN (:videoIds)")
+    fun observeFinished(videoIds: List<String>): Flow<List<String>>
+
     @Upsert
     suspend fun upsert(entries: List<HistoryEntity>)
 
     @Query(
         """
-        SELECT v.*, h.last_watched_at, h.watch_count, p.position_ms FROM watch_history h
+        SELECT v.*, h.last_watched_at, h.watch_count, p.position_ms, h.finished_at FROM watch_history h
         JOIN videos v ON v.id = h.video_id
         LEFT JOIN playback_positions p ON p.video_id = v.id
         ORDER BY h.last_watched_at DESC
@@ -147,6 +172,18 @@ interface PositionDao {
 
     @Query("DELETE FROM playback_positions")
     suspend fun clear()
+
+    @Query("SELECT * FROM playback_positions WHERE video_id IN (:videoIds)")
+    fun observeFor(videoIds: List<String>): Flow<List<PlaybackPositionEntity>>
+}
+
+@Dao
+interface FeedHiddenDao {
+    @Upsert
+    suspend fun hide(entry: FeedHiddenEntity)
+
+    @Query("DELETE FROM feed_hidden WHERE video_id = :videoId")
+    suspend fun unhide(videoId: String)
 }
 
 @Dao

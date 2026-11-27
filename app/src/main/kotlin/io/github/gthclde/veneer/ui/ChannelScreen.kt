@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.github.gthclde.veneer.R
+import io.github.gthclde.veneer.data.repo.HistoryRepository
 import io.github.gthclde.veneer.data.repo.SubscriptionRepository
 import io.github.gthclde.veneer.diagnostics.DebugLog
 import io.github.gthclde.veneer.feed.FeedRefresher
@@ -49,6 +50,7 @@ fun ChannelScreen(
     http: YouTubeHttp,
     subscriptions: SubscriptionRepository,
     refresher: FeedRefresher,
+    watchHistory: HistoryRepository,
     player: PlayerController,
     onBack: () -> Unit,
     modifier: Modifier,
@@ -109,6 +111,7 @@ fun ChannelScreen(
                     },
                     subscriptions = subscriptions,
                     refresher = refresher,
+                    watchHistory = watchHistory,
                     player = player,
                     modifier = Modifier.weight(1f),
                 )
@@ -124,9 +127,11 @@ private fun ChannelContent(
     onLoadMore: () -> Unit,
     subscriptions: SubscriptionRepository,
     refresher: FeedRefresher,
+    watchHistory: HistoryRepository,
     player: PlayerController,
     modifier: Modifier,
 ) {
+    val progress = rememberProgress(watchHistory, remember(page.videos) { page.videos.map { it.id } })
     LazyColumn(modifier.fillMaxWidth()) {
         page.bannerUrl?.let { banner ->
             item(key = "banner") {
@@ -156,10 +161,13 @@ private fun ChannelContent(
         }
         item(key = "divider") { HorizontalDivider(Modifier.padding(top = 8.dp)) }
         items(page.videos, key = { it.id }) { video ->
+            val watched = progress[video.id]?.finished == true
             val entity = video.toEntity()
             VideoRow(
                 video = entity,
-                positionMs = null,
+                positionMs = progress[video.id]?.positionMs,
+                watched = watched,
+                actions = listOf(watchedAction(watchHistory, entity, watched)),
                 details = video.detailsLine(hideChannel = true),
                 onPlay = { player.playNow(listOf(player.queueItem(entity))) },
                 onPlayNext = { player.playNext(listOf(player.queueItem(entity))) },

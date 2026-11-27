@@ -325,6 +325,26 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   only items already shown left the list length unchanged, so the footer did not ask again
   until scrolled away and back. The footer now asks again for each new next-page token, and
   paging stops when YouTube returns the same token twice.
+- **2026-11-27 — Watched and "not interested" are separate states (issue #15, owner agreed).**
+  *Watched* belongs to the video (history, progress bar, resume, every list); *not interested*
+  only hides it from the feed and records nothing else. "Watched" means fully watched: played
+  to the end or marked by hand; started videos keep their progress bar and stay in the feed.
+  Marking by hand is an explicit request and is kept also with history off or in incognito;
+  playing to the end follows the history setting. "Mark as unwatched" removes the mark and the
+  resume position, and the history entry too if it only existed because of the mark.
+- **2026-11-27 — Feed gestures (owner's choice):** swipe left hides a video from the feed,
+  swipe right marks it watched; the same swipe on a hidden or watched row undoes it. No undo
+  snackbar: the feed menu's "Show hidden videos" shows hidden ones dimmed, to un-hide them by
+  swipe or menu. "Hide watched videos" (feed menu and Settings) leaves fully watched videos
+  out of both feeds.
+- **2026-11-27 — Database schema 2** adds `watch_history.finished_at` and the `feed_hidden`
+  table through a Room auto-migration. A JVM test builds a filled database exactly as schema
+  file 1 describes it and opens it with the current code, so users' data is migrated, never
+  recreated.
+- **2026-11-27 — History tab (step 5):** the watch history, last watched first, with progress
+  bars and watched marks; playing an entry continues where it was left; entries can be marked
+  watched/unwatched or removed, and the whole history cleared (resume positions stay).
+  Search results, channel pages and related videos now show progress and watched marks too.
 - **2026-11-26 — Search suggestions** come from YouTube's suggestion service
   (`suggestqueries-clients6.youtube.com`, what the web client uses), 250 ms after typing
   stops; it receives the typed text and the language, no cookies. Earlier searches from the

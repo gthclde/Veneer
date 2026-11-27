@@ -5,7 +5,10 @@ import io.github.gthclde.veneer.data.db.HistoryItem
 import io.github.gthclde.veneer.data.db.PlaybackPositionEntity
 import io.github.gthclde.veneer.data.db.VeneerDatabase
 import io.github.gthclde.veneer.data.db.VideoEntity
+import io.github.gthclde.veneer.data.db.Progress
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 
 /** Watch history and resume positions. */
 class HistoryRepository(
@@ -45,6 +48,45 @@ class HistoryRepository(
 
     /** The video was watched to the end: next time it starts from the beginning. */
     suspend fun forgetPosition(videoId: String) = db.positions().delete(videoId)
+
+    /** Playback reached the end: the video counts as fully watched (if history is recorded). */
+    suspend fun onPlaybackFinished(videoId: String) {
+        db.withWriteTransaction {
+            db.positions().delete(videoId)
+            if (settings.recordsWatchHistory) db.history().markFinished(videoId, clock.nowMillis())
+        }
+    }
+
+    /**
+     * "Mark as watched" from a menu or swipe. An explicit request, so it is kept also while
+     * the history is off or incognito is on.
+     */
+    suspend fun markWatched(video: VideoEntity) {
+        db.withWriteTransaction {
+            saveVideo(db, video)
+            db.positions().delete(video.id)
+            db.history().markFinished(video.id, clock.nowMillis())
+        }
+    }
+
+    /** "Mark as unwatched": no longer fully watched, and no resume position. */
+    suspend fun markUnwatched(videoId: String) {
+        db.withWriteTransaction {
+            db.positions().delete(videoId)
+            db.history().deleteIfNeverPlayed(videoId)
+            db.history().clearFinished(videoId)
+        }
+    }
+
+    /** Progress of the given videos (for lists that come from YouTube), by video ID. */
+    fun observeProgress(videoIds: List<String>): Flow<Map<String, Progress>> {
+        if (videoIds.isEmpty()) return flowOf(emptyMap())
+        return combine(db.positions().observeFor(videoIds), db.history().observeFinished(videoIds)) { positions, finished ->
+            val finishedSet = finished.toSet()
+            val byId = positions.associate { it.videoId to it.positionMs }
+            (byId.keys + finishedSet).associateWith { Progress(byId[it], it in finishedSet) }
+        }
+    }
 
     suspend fun removeFromHistory(videoId: String) = db.history().delete(videoId)
 

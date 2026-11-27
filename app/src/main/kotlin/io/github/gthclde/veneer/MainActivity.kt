@@ -80,6 +80,7 @@ class MainActivity : ComponentActivity() {
                         settings = app.settings,
                         subscriptions = app.subscriptions,
                         searchHistory = app.searchHistory,
+                        watchHistory = app.history,
                         refresher = app.feedRefresher,
                         http = app.youTubeHttp,
                         navigator = navigator,
