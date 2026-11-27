@@ -42,6 +42,8 @@ fun DiagnosticsScreen(
     player: PlayerController,
     versionName: String,
     onShareLog: () -> Unit,
+    onCopyLog: () -> Unit,
+    onSaveLog: () -> Unit,
     onBack: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
@@ -56,6 +58,8 @@ fun DiagnosticsScreen(
                 Text(stringResource(R.string.diagnostics_title), style = MaterialTheme.typography.titleLarge)
                 Text(stringResource(R.string.diagnostics_versions, versionName, ublockVersion ?: "–"), style = MaterialTheme.typography.bodyMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onCopyLog) { Text(stringResource(R.string.diagnostics_copy_log)) }
+                    OutlinedButton(onClick = onSaveLog) { Text(stringResource(R.string.diagnostics_save_log)) }
                     OutlinedButton(onClick = onShareLog) { Text(stringResource(R.string.diagnostics_share_log)) }
                     OutlinedButton(onClick = { DebugLog.clear() }) { Text(stringResource(R.string.diagnostics_clear_log)) }
                     OutlinedButton(onClick = { player.requestStats() }) { Text(stringResource(R.string.diagnostics_stats)) }

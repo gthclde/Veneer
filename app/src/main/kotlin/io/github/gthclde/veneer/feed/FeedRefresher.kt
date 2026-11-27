@@ -3,7 +3,12 @@ package io.github.gthclde.veneer.feed
 import io.github.gthclde.veneer.data.db.VideoEntity
 import io.github.gthclde.veneer.data.repo.SubscriptionRepository
 import io.github.gthclde.veneer.diagnostics.DebugLog
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +32,12 @@ class FeedRefresher(
     private val http: YouTubeHttp,
     private val includeShorts: () -> Boolean,
 ) {
+    /**
+     * Refreshes run here, not in a screen's scope: leaving the feed or the subscription screen
+     * must not cancel a refresh half way (seen in a log as "feed failed: … left the composition").
+     */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     private val _progress = MutableStateFlow(RefreshProgress())
     val progress: StateFlow<RefreshProgress> = _progress
     private val running = Mutex()
@@ -63,8 +74,18 @@ class FeedRefresher(
 
     private val progressLock = Mutex()
 
-    /** Refreshes one channel; also used right after subscribing. */
-    suspend fun refreshChannel(channelId: String): Boolean = runCatching {
+    /** Starts [refresh] in the app's own scope and returns at once. */
+    fun start(maxAgeMs: Long = 0) {
+        scope.launch { refresh(maxAgeMs) }
+    }
+
+    /** Starts [refreshChannel] in the app's own scope (right after subscribing). */
+    fun startChannel(channelId: String) {
+        scope.launch { refreshChannel(channelId) }
+    }
+
+    /** Refreshes one channel. A cancelled refresh is not counted as a failure. */
+    suspend fun refreshChannel(channelId: String): Boolean = runCatchingNotCancelled {
         val feed = http.fetchFeed(channelId)
         val suffix = channelId.removePrefix("UC")
         // The extra lists are a bonus: a channel without long videos has no UULF list, for one.
@@ -91,6 +112,15 @@ class FeedRefresher(
         DebugLog.add("feed of $channelId failed: $it")
         subscriptions.markRefreshFailed(channelId)
     }.isSuccess
+
+    private inline fun <T> runCatchingNotCancelled(block: () -> T): Result<T> =
+        try {
+            Result.success(block())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
 
     private companion object {
         const val PARALLEL_REQUESTS = 4

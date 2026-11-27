@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.PictureInPictureParams
 import android.content.ComponentName
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Bundle
@@ -50,6 +52,15 @@ class MainActivity : ComponentActivity() {
     private val navigator = Navigator()
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
+    /** "Save log…": the system file picker (Downloads or anywhere), then the full log is written there. */
+    private val saveLog = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val saved = runCatching {
+            contentResolver.openOutputStream(uri)?.use { it.write(DebugLog.fullText().toByteArray()) } ?: error("no stream")
+        }.isSuccess
+        Toast.makeText(this, if (saved) R.string.diagnostics_log_saved else R.string.diagnostics_log_save_failed, Toast.LENGTH_SHORT).show()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // System-bar icons follow the system's dark/light setting, like the app's colours.
@@ -73,7 +84,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             VeneerTheme {
                 if (showDiagnostics && !inPictureInPicture) {
-                    DiagnosticsScreen(app.gecko, player, versionName, onShareLog = ::shareLog, onBack = { showDiagnostics = false })
+                    DiagnosticsScreen(
+                        app.gecko, player, versionName,
+                        onShareLog = ::shareLog,
+                        onCopyLog = ::copyLog,
+                        onSaveLog = { saveLog.launch("veneer-log-${java.time.LocalDate.now()}.txt") },
+                        onBack = { showDiagnostics = false },
+                    )
                 } else {
                     AppScreen(
                         player = player,
@@ -171,6 +188,12 @@ class MainActivity : ComponentActivity() {
             .build()
 
     /** Shares the log as a file: as plain text it is far too large for an intent. */
+    /** "Copy log": this app start's log as text, ready to paste into a chat. */
+    private fun copyLog() {
+        val clipboard = getSystemService(ClipboardManager::class.java)
+        clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.diagnostics_log_subject), DebugLog.currentSessionText()))
+    }
+
     private fun shareLog() {
         val file = DebugLog.exportFile(this)
         val uri = FileProvider.getUriForFile(this, "$packageName.files", file)

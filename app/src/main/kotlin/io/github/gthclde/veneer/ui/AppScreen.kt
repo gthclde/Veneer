@@ -500,7 +500,7 @@ fun SubscribeButton(
         Button(onClick = {
             scope.launch {
                 subscriptions.subscribe(channelId, channelName ?: channelId, avatarUrl)
-                refresher.refreshChannel(channelId)
+                refresher.startChannel(channelId)
             }
         }) { Text(stringResource(R.string.subscribe)) }
     }

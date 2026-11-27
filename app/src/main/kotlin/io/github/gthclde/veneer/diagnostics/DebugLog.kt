@@ -43,6 +43,19 @@ object DebugLog {
         return target
     }
 
+    /**
+     * The log since the app last started, at most [maxLines] lines, as plain text: short
+     * enough to paste into a chat or an issue.
+     */
+    fun currentSessionText(maxLines: Int = 300): String {
+        val all = runCatching { file?.readLines() }.getOrNull().orEmpty()
+        val start = all.indexOfLast { it.contains("--- app start ") }.coerceAtLeast(0)
+        return all.drop(start).takeLast(maxLines).joinToString("\n")
+    }
+
+    /** The whole persisted log, for saving to a file the user picks. */
+    fun fullText(): String = runCatching { file?.readText() }.getOrNull().orEmpty()
+
     fun clear() {
         _lines.value = emptyList()
         runCatching { file?.writeText("") }

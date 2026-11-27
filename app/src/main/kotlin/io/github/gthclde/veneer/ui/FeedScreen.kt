@@ -79,7 +79,7 @@ fun FeedScreen(
     val scope = rememberCoroutineScope()
 
     // Opening the feed refreshes channels that were not refreshed in the last half hour.
-    LaunchedEffect(Unit) { refresher.refresh(maxAgeMs = TimeUnit.MINUTES.toMillis(30)) }
+    LaunchedEffect(Unit) { refresher.start(maxAgeMs = TimeUnit.MINUTES.toMillis(30)) }
 
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -100,7 +100,7 @@ fun FeedScreen(
                         settings.showShorts = on
                         if (on) {
                             // Fetch the channels' Shorts lists now rather than at the next refresh.
-                            scope.launch { refresher.refresh() }
+                            refresher.start()
                         } else {
                             shortsFeed = false
                         }
@@ -116,7 +116,7 @@ fun FeedScreen(
         val pullState = rememberPullToRefreshState()
         PullToRefreshBox(
             isRefreshing = progress.running,
-            onRefresh = { scope.launch { refresher.refresh() } },
+            onRefresh = { refresher.start() },
             state = pullState,
             indicator = {
                 PullToRefreshDefaults.Indicator(

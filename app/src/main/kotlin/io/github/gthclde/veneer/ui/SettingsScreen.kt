@@ -22,7 +22,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,7 +33,6 @@ import io.github.gthclde.veneer.R
 import io.github.gthclde.veneer.feed.FeedRefresher
 import io.github.gthclde.veneer.player.AppSettings
 import io.github.gthclde.veneer.player.ThemeMode
-import kotlinx.coroutines.launch
 
 /** The app's settings. Starts with appearance and feed; Phase 2 step 6 adds the rest. */
 @Composable
@@ -48,7 +46,6 @@ fun SettingsScreen(
     var theme by remember { mutableStateOf(settings.themeMode) }
     var showShorts by remember { mutableStateOf(settings.showShorts) }
     var hideWatched by remember { mutableStateOf(settings.hideWatched) }
-    val scope = rememberCoroutineScope()
     Column(modifier) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
@@ -81,7 +78,7 @@ fun SettingsScreen(
                     .clickable {
                         showShorts = !showShorts
                         settings.showShorts = showShorts
-                        if (showShorts) scope.launch { refresher.refresh() }
+                        if (showShorts) refresher.start()
                     }
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
