@@ -351,6 +351,21 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
 - **2026-11-27 — Feed refreshes run in the refresher's own scope.** A log showed a refresh
   cancelled by leaving the screen and counted as a failed feed. Refreshes no longer belong to
   a screen, and a cancelled one is not counted as a failure.
+- **2026-11-27 — Owner's test of 0.7.x:**
+  - *Channel pictures:* subscribing from the player or a link stored no picture (only the
+    channel page has one; the RSS feed has none). A refresh now fetches the channel page once
+    for subscriptions without a picture.
+  - *Swipe rows looped with "Show hidden videos"* (flying in, flickering between "show again"
+    and "hide"): Material's SwipeToDismissBox fired its dismiss again by itself on rows that
+    appeared, so hide/unhide toggled endlessly. Replaced by a plain horizontal drag that acts
+    once when the finger lets go past a third of the row.
+  - *Stutter when flinging the feed:* the feed query re-ran every few seconds during playback
+    (resume positions) and every visible row recomposed, because Compose treated the Room
+    classes from the data module as unstable. Now: unchanged results are dropped
+    (`distinctUntilChanged`), a stability configuration lets rows with equal data skip, rows
+    have a content type, and only dimmed rows get a graphics layer. Test APKs are now release
+    builds (not debuggable): Compose runs much slower in debuggable builds, so the earlier test
+    builds were slower than a release. R8 is still off (open item).
 - **2026-11-26 — Search suggestions** come from YouTube's suggestion service
   (`suggestqueries-clients6.youtube.com`, what the web client uses), 250 ms after typing
   stops; it receives the typed text and the language, no cookies. Earlier searches from the

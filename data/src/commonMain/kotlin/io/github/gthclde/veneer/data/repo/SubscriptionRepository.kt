@@ -8,6 +8,7 @@ import io.github.gthclde.veneer.data.db.VideoEntity
 import io.github.gthclde.veneer.data.db.FeedHiddenEntity
 import io.github.gthclde.veneer.data.db.FeedItem
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** Local subscriptions and the feed built from them. */
 class SubscriptionRepository(
@@ -27,7 +28,10 @@ class SubscriptionRepository(
         hideWatched: Boolean = false,
         showHidden: Boolean = false,
         limit: Int = FEED_PAGE,
-    ): Flow<List<FeedItem>> = db.feed().observeFeed(shorts, hideWatched, showHidden, limit)
+    ): Flow<List<FeedItem>> =
+        // The query re-runs whenever a joined table changes, e.g. every few seconds while a
+        // resume position is saved; only real changes reach the list.
+        db.feed().observeFeed(shorts, hideWatched, showHidden, limit).distinctUntilChanged()
 
     /** "Not interested": the video leaves the feed; history and watched state are untouched. */
     suspend fun hideFromFeed(videoId: String) = db.hidden().hide(FeedHiddenEntity(videoId, clock.nowMillis()))
@@ -68,6 +72,11 @@ class SubscriptionRepository(
     }
 
     suspend fun markRefreshFailed(channelId: String) = db.subscriptions().markRefreshFailed(channelId)
+
+    /** True for a subscription without a channel picture (subscribed from the player or a link). */
+    suspend fun lacksAvatar(channelId: String): Boolean = db.subscriptions().lacksAvatar(channelId) == true
+
+    suspend fun setAvatar(channelId: String, url: String) = db.subscriptions().setAvatar(channelId, url)
 
     /** Keeps the stored channel name current (channels rename themselves); no-op if not subscribed. */
     suspend fun rename(channelId: String, name: String) {

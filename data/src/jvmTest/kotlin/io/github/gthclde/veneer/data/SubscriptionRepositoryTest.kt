@@ -108,6 +108,18 @@ class SubscriptionRepositoryTest {
     }
 
     @Test
+    fun missingAvatarIsFilledLater() = runTest {
+        repo.subscribe("A", "Alpha")
+        repo.subscribe("B", "Beta", avatarUrl = "https://example.invalid/b.jpg")
+        assertTrue(repo.lacksAvatar("A"))
+        assertFalse(repo.lacksAvatar("B"))
+        assertFalse(repo.lacksAvatar("not subscribed"))
+
+        repo.setAvatar("A", "https://example.invalid/a.jpg")
+        assertFalse(repo.lacksAvatar("A"))
+    }
+
+    @Test
     fun refreshBookkeeping() = runTest {
         repo.subscribe("A", "Alpha")
         repo.subscribe("B", "Beta")
