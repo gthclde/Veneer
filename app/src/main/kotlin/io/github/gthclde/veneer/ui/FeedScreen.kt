@@ -1,5 +1,11 @@
 package io.github.gthclde.veneer.ui
 
+import io.github.gthclde.veneer.data.db.FeedItem
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.clickable
+import android.text.format.DateUtils
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -78,6 +84,10 @@ fun FeedScreen(
     var showShorts by remember { mutableStateOf(settings.showShorts) }
     var hideWatched by remember { mutableStateOf(settings.hideWatched) }
     var showHidden by rememberSaveable { mutableStateOf(false) }
+    var showUpcoming by remember { mutableStateOf(settings.showUpcoming) }
+    var upcomingOpen by rememberSaveable { mutableStateOf(false) }
+    val live by remember(hideWatched, showHidden) { subscriptions.observeLiveNow(hideWatched, showHidden) }.collectAsState(initial = emptyList())
+    val upcoming by remember(hideWatched, showHidden) { subscriptions.observeUpcoming(hideWatched, showHidden) }.collectAsState(initial = emptyList())
     var shortsFeed by rememberSaveable { mutableStateOf(false) }
     val feed by remember(shortsFeed, hideWatched, showHidden) {
         subscriptions.observeFeed(shorts = shortsFeed, hideWatched = hideWatched, showHidden = showHidden)
@@ -118,8 +128,47 @@ fun FeedScreen(
                         settings.hideWatched = on
                     },
                     MenuSwitch(stringResource(R.string.feed_show_hidden), showHidden) { showHidden = it },
+                    MenuSwitch(stringResource(R.string.feed_show_upcoming), showUpcoming) { on ->
+                        showUpcoming = on
+                        settings.showUpcoming = on
+                    },
                 ),
             )
+        }
+        // One feed row with its swipes and menu; used by the live, upcoming and main lists.
+        val rowFor: @Composable LazyItemScope.(FeedItem, String?) -> Unit = { entry, details ->
+            val toggleHidden = {
+                scope.launch { if (entry.hidden) subscriptions.showInFeed(entry.video.id) else subscriptions.hideFromFeed(entry.video.id) }
+                Unit
+            }
+            val toggleWatched = {
+                scope.launch { if (entry.watched) history.markUnwatched(entry.video.id) else history.markWatched(entry.video) }
+                Unit
+            }
+            SwipeableRow(
+                hidden = entry.hidden,
+                watched = entry.watched,
+                onSwipeHide = toggleHidden,
+                onSwipeWatched = toggleWatched,
+                modifier = Modifier.animateItem(),
+            ) {
+                VideoRow(
+                    video = entry.video,
+                    positionMs = entry.positionMs,
+                    onPlay = { player.playNow(listOf(player.queueItem(entry.video))) },
+                    onPlayNext = { player.playNext(listOf(player.queueItem(entry.video))) },
+                    onEnqueue = { player.enqueue(listOf(player.queueItem(entry.video))) },
+                    details = details,
+                    onOpenChannel = entry.video.channelId?.let { id -> { onOpenChannel(id, entry.video.channelName) } },
+                    watched = entry.watched,
+                    dimmed = entry.hidden,
+                    actions = listOf(
+                        watchedAction(history, entry.video, entry.watched),
+                        addToPlaylistAction(entry.video),
+                        RowAction(stringResource(if (entry.hidden) R.string.video_unhide else R.string.video_hide), toggleHidden),
+                    ),
+                )
+            }
         }
         val pullState = rememberPullToRefreshState()
         PullToRefreshBox(
@@ -160,39 +209,26 @@ fun FeedScreen(
                         }
                     }
                 }
-                items(items, key = { it.video.id }, contentType = { "video" }) { entry ->
-                    val toggleHidden = {
-                        scope.launch { if (entry.hidden) subscriptions.showInFeed(entry.video.id) else subscriptions.hideFromFeed(entry.video.id) }
-                        Unit
-                    }
-                    val toggleWatched = {
-                        scope.launch { if (entry.watched) history.markUnwatched(entry.video.id) else history.markWatched(entry.video) }
-                        Unit
-                    }
-                    SwipeableRow(
-                        hidden = entry.hidden,
-                        watched = entry.watched,
-                        onSwipeHide = toggleHidden,
-                        onSwipeWatched = toggleWatched,
-                        modifier = Modifier.animateItem(),
-                    ) {
-                        VideoRow(
-                            video = entry.video,
-                            positionMs = entry.positionMs,
-                            onPlay = { player.playNow(listOf(player.queueItem(entry.video))) },
-                            onPlayNext = { player.playNext(listOf(player.queueItem(entry.video))) },
-                            onEnqueue = { player.enqueue(listOf(player.queueItem(entry.video))) },
-                            onOpenChannel = entry.video.channelId?.let { id -> { onOpenChannel(id, entry.video.channelName) } },
-                            watched = entry.watched,
-                            dimmed = entry.hidden,
-                            actions = listOf(
-                                watchedAction(history, entry.video, entry.watched),
-                                addToPlaylistAction(entry.video),
-                                RowAction(stringResource(if (entry.hidden) R.string.video_unhide else R.string.video_hide), toggleHidden),
-                            ),
+                if (!shortsFeed && live.isNotEmpty()) {
+                    item(key = "live-header") { SectionHeader(stringResource(R.string.feed_live_now)) }
+                    items(live, key = { "live:" + it.video.id }, contentType = { "video" }) { entry -> rowFor(entry, null) }
+                }
+                if (!shortsFeed && showUpcoming && upcoming.isNotEmpty()) {
+                    item(key = "upcoming-header") {
+                        SectionHeader(
+                            pluralStringResource(R.plurals.feed_upcoming, upcoming.size, upcoming.size),
+                            action = stringResource(if (upcomingOpen) R.string.details_show_less else R.string.details_show_more),
+                            onClick = { upcomingOpen = !upcomingOpen },
                         )
                     }
+                    if (upcomingOpen) {
+                        items(upcoming, key = { "upcoming:" + it.video.id }, contentType = { "video" }) { entry ->
+                            rowFor(entry, startsLine(entry.video))
+                        }
+                    }
+                    item(key = "upcoming-divider") { HorizontalDivider() }
                 }
+                items(items, key = { it.video.id }, contentType = { "video" }) { entry -> rowFor(entry, null) }
             }
         }
     }
@@ -282,3 +318,26 @@ private fun SwipeableRow(
 
 fun PlayerController.queueItem(video: VideoEntity): QueueItem =
     newItem(video.id, title = video.title, channelName = video.channelName, durationSeconds = video.durationSeconds)
+
+@Composable
+private fun SectionHeader(title: String, action: String? = null, onClick: (() -> Unit)? = null) {
+    Row(
+        Modifier.fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        if (action != null) Text(action, style = MaterialTheme.typography.labelMedium, color = NeonText)
+    }
+}
+
+/** "Channel · starts Sat 29 Nov, 16:25" for a scheduled stream, in the device's time zone. */
+@Composable
+private fun startsLine(video: VideoEntity): String? {
+    val start = video.liveStartAt ?: return null
+    val context = LocalContext.current
+    val flags = DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL
+    val starts = stringResource(R.string.stream_starts, DateUtils.formatDateTime(context, start, flags))
+    return listOfNotNull(video.channelName, starts).joinToString(" · ")
+}

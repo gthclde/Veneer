@@ -20,9 +20,10 @@ import androidx.room3.RoomDatabaseConstructor
         FeedHiddenEntity::class,
     ],
     // 2: watch_history.finished_at, feed_hidden (watched / not interested, issue #15).
-    version = 2,
+    // 3: videos.live_status, videos.live_start_at (live streams in the feed).
+    version = 3,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 @ConstructedBy(VeneerDatabaseConstructor::class)
 abstract class VeneerDatabase : RoomDatabase() {

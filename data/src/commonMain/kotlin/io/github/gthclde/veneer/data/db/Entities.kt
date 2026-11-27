@@ -25,6 +25,13 @@ data class VideoEntity(
     @ColumnInfo(name = "is_short") val isShort: Boolean? = null,
     @ColumnInfo(name = "is_live") val isLive: Boolean = false,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    /**
+     * For live streams: [LiveStatus] as checked on the video's page; null for videos never
+     * checked (regular videos, or streams not looked at yet). Schema 3.
+     */
+    @ColumnInfo(name = "live_status") val liveStatus: String? = null,
+    /** When the stream starts or started (epoch ms), from the video's page. Schema 3. */
+    @ColumnInfo(name = "live_start_at") val liveStartAt: Long? = null,
 ) {
     /** Newer information wins, but nothing already known is replaced by "unknown". */
     fun mergedWith(newer: VideoEntity): VideoEntity = newer.copy(
@@ -33,7 +40,19 @@ data class VideoEntity(
         durationSeconds = newer.durationSeconds ?: durationSeconds,
         publishedAt = newer.publishedAt ?: publishedAt,
         isShort = newer.isShort ?: isShort,
+        liveStatus = newer.liveStatus ?: liveStatus,
+        liveStartAt = newer.liveStartAt ?: liveStartAt,
     )
+}
+
+/** Values of [VideoEntity.liveStatus]. */
+object LiveStatus {
+    const val UPCOMING = "upcoming"
+    const val LIVE = "live"
+    const val ENDED = "ended"
+
+    /** Checked and found not to be a live stream (a premiere or a normal upload). */
+    const val NONE = "none"
 }
 
 @Entity(tableName = "subscriptions")

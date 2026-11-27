@@ -1,5 +1,6 @@
 package io.github.gthclde.veneer.feed
 
+import io.github.gthclde.veneer.data.db.LiveStatus
 import io.github.gthclde.veneer.data.db.VideoEntity
 import io.github.gthclde.veneer.data.repo.SubscriptionRepository
 import io.github.gthclde.veneer.diagnostics.DebugLog
@@ -17,6 +18,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 data class RefreshProgress(val running: Boolean = false, val done: Int = 0, val total: Int = 0, val failed: Int = 0)
 
@@ -51,12 +54,13 @@ class FeedRefresher(
         try {
             val due = subscriptions.dueForRefresh(maxAgeMs)
             _progress.value = RefreshProgress(running = true, total = due.size)
+            val streamChecks = AtomicInteger(MAX_STREAM_CHECKS)
             val permits = Semaphore(PARALLEL_REQUESTS)
             coroutineScope {
                 due.map { subscription ->
                     async {
                         permits.withPermit {
-                            val ok = refreshChannel(subscription.channelId)
+                            val ok = refreshChannel(subscription.channelId, streamChecks)
                             progressLock.withLock {
                                 val p = _progress.value
                                 _progress.value = p.copy(done = p.done + 1, failed = p.failed + if (ok) 0 else 1)
@@ -85,14 +89,15 @@ class FeedRefresher(
     }
 
     /** Refreshes one channel. A cancelled refresh is not counted as a failure. */
-    suspend fun refreshChannel(channelId: String): Boolean = runCatchingNotCancelled {
+    suspend fun refreshChannel(channelId: String, streamChecks: AtomicInteger = AtomicInteger(MAX_STREAM_CHECKS)): Boolean = runCatchingNotCancelled {
         val feed = http.fetchFeed(channelId)
         val suffix = channelId.removePrefix("UC")
         // The extra lists are a bonus: a channel without long videos has no UULF list, for one.
-        suspend fun extra(playlistId: String): List<RssEntry> = runCatching { http.fetchPlaylistFeed(playlistId).entries }
+        suspend fun extra(playlistId: String): List<RssEntry>? = runCatching { http.fetchPlaylistFeed(playlistId).entries }
             .onFailure { DebugLog.add("feed $playlistId failed: $it") }
-            .getOrDefault(emptyList())
-        val entries = (feed.entries + extra("UULF$suffix") + (if (includeShorts()) extra("UUSH$suffix") else emptyList()))
+            .getOrNull()
+        val longForm = extra("UULF$suffix")
+        val entries = (feed.entries + longForm.orEmpty() + (if (includeShorts()) extra("UUSH$suffix").orEmpty() else emptyList()))
             .distinctBy { it.videoId }
         val now = System.currentTimeMillis()
         val videos = entries.map {
@@ -108,6 +113,13 @@ class FeedRefresher(
         }
         subscriptions.storeFeed(channelId, videos)
         feed.channelName?.let { subscriptions.rename(channelId, it) }
+        // Streams: the channel feed has every upload, the videos list (UULF) leaves streams
+        // out, so a non-Short in the first and not in the second is a stream (or a premiere).
+        if (longForm != null) {
+            val inVideosList = longForm.map { it.videoId }.toSet()
+            val candidates = feed.entries.filter { it.isShort != true && it.videoId !in inVideosList }.map { it.videoId }
+            checkStreams(channelId, candidates, streamChecks)
+        }
         // The RSS feed has no channel picture; subscriptions made from the player or a link
         // get theirs from the channel page, once.
         if (subscriptions.lacksAvatar(channelId)) {
@@ -124,6 +136,34 @@ class FeedRefresher(
         subscriptions.markRefreshFailed(channelId)
     }.isSuccess
 
+    /**
+     * Looks at the video pages of streams whose state is unknown or can still change: never
+     * checked ones once, live ones on every refresh, upcoming ones from an hour before their
+     * start. A refresh makes at most [MAX_STREAM_CHECKS] such requests in all.
+     */
+    private suspend fun checkStreams(channelId: String, candidates: List<String>, budget: AtomicInteger) {
+        val now = System.currentTimeMillis()
+        val unchecked = subscriptions.liveStatuses(candidates).filterValues { it == null }.keys
+        val open = subscriptions.openStreams(channelId).filter { video ->
+            video.liveStatus == LiveStatus.LIVE || (video.liveStartAt ?: 0) <= now + TimeUnit.HOURS.toMillis(1)
+        }.map { it.id }
+        for (videoId in (open + unchecked).distinct()) {
+            if (budget.getAndDecrement() <= 0) return
+            try {
+                val info = http.liveInfo(videoId) ?: continue
+                subscriptions.setLiveStatus(videoId, info.status, info.startAt)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: BlockedByYouTubeException) {
+                DebugLog.add("stream check stopped: $e")
+                budget.set(0)
+                return
+            } catch (e: Exception) {
+                DebugLog.add("stream check of $videoId failed: $e")
+            }
+        }
+    }
+
     private inline fun <T> runCatchingNotCancelled(block: () -> T): Result<T> =
         try {
             Result.success(block())
@@ -135,5 +175,7 @@ class FeedRefresher(
 
     private companion object {
         const val PARALLEL_REQUESTS = 4
+        /** Video pages looked at per refresh for stream states (the first run after updating has many). */
+        const val MAX_STREAM_CHECKS = 30
     }
 }

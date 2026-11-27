@@ -135,7 +135,8 @@ function readMeta() {
     meta.description = vd.shortDescription || "";
     meta.viewCount = Number(vd.viewCount || 0);
     meta.publishDate = pr.microformat?.playerMicroformatRenderer?.publishDate || null;
-    meta.isLive = !!vd.isLiveContent;
+    // On air now. (isLiveContent is also true for a stream long after it ended.)
+    meta.isLive = vd.isLive === true;
     meta.playability = pr.playabilityStatus?.status;
     meta.playabilityReason = pr.playabilityStatus?.reason
       || text(pr.playabilityStatus?.errorScreen?.playerErrorMessageRenderer?.subreason);

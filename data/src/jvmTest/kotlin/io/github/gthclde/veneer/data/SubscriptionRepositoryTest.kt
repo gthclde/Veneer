@@ -120,6 +120,27 @@ class SubscriptionRepositoryTest {
     }
 
     @Test
+    fun streamsAreSeparatedAndEndedOnesSortByTheirStart() = runTest {
+        repo.subscribe("A", "Alpha")
+        // Scheduled streams appear in RSS dated when they were scheduled, not when they air.
+        repo.storeFeed("A", listOf(video("v", "A", publishedAt = 300), video("up", "A", publishedAt = 100), video("on", "A", publishedAt = 50), video("done", "A", publishedAt = 10)))
+        repo.setLiveStatus("up", "upcoming", 5_000)
+        repo.setLiveStatus("on", "live", 400)
+        repo.setLiveStatus("done", "ended", 350)
+
+        assertEquals(listOf("done", "v"), repo.observeFeed().first().map { it.video.id }, "ended stream at its start, live and upcoming apart")
+        assertEquals(listOf("on"), repo.observeLiveNow().first().map { it.video.id })
+        assertEquals(listOf("up"), repo.observeUpcoming().first().map { it.video.id })
+        assertEquals(setOf("up", "on"), repo.openStreams("A").map { it.id }.toSet())
+        assertTrue(db.videos().get("on")!!.isLive)
+
+        // A later RSS refresh (no stream data) keeps what was checked.
+        repo.storeFeed("A", listOf(video("up", "A", publishedAt = 100)))
+        assertEquals("upcoming", db.videos().get("up")!!.liveStatus)
+        assertEquals(5_000L, db.videos().get("up")!!.liveStartAt)
+    }
+
+    @Test
     fun refreshBookkeeping() = runTest {
         repo.subscribe("A", "Alpha")
         repo.subscribe("B", "Beta")

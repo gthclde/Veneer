@@ -67,3 +67,6 @@ data class ChannelPage(
 ) {
     val hasMore: Boolean get() = continuation != null && client != null
 }
+
+/** A stream's state from its video page; [status] is one of `LiveStatus`. */
+data class LiveInfo(val status: String, val startAt: Long?)
