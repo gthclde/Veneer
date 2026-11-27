@@ -50,7 +50,7 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
     suspend fun search(query: String): SearchPage = withContext(Dispatchers.IO) {
         get("https://www.youtube.com/results?search_query=${query.urlEncoded()}", pageLanguage()) { body ->
             val html = body.string()
-            PageParsers.searchPage(PageParsers.initialData(html) ?: throw IOException("No page data in search results"))
+            PageParsers.searchPage(PageParsers.initialData(html) ?: throw noPageData("search results", html))
                 .copy(client = PageParsers.webClient(html))
         }
     }
@@ -59,7 +59,7 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
     suspend fun channel(channelId: String): ChannelPage = withContext(Dispatchers.IO) {
         get("https://www.youtube.com/channel/$channelId/videos", pageLanguage()) { body ->
             val html = body.string()
-            val data = PageParsers.initialData(html) ?: throw IOException("No page data on channel page")
+            val data = PageParsers.initialData(html) ?: throw noPageData("channel page", html)
             (PageParsers.channelPage(data) ?: throw IOException("Channel page not understood"))
                 .copy(client = PageParsers.webClient(html))
         }
@@ -117,6 +117,7 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
 
     private fun execute(request: Request): JsonElement =
         this.client.newCall(request).execute().use { response ->
+            checkNotBlocked(response)
             if (!response.isSuccessful) throw IOException("HTTP ${response.code} for ${request.url.encodedPath}")
             YtJson.parser.parseToJsonElement(response.body.string())
         }
@@ -128,6 +129,7 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
             "&hl=${language.urlEncoded()}&q=${typed.urlEncoded()}"
         val request = Request.Builder().url(url).build()
         client.newCall(request).execute().use { response ->
+            checkNotBlocked(response)
             if (!response.isSuccessful) throw IOException("HTTP ${response.code} for suggestions")
             PageParsers.suggestions(response.body.string())
         }
@@ -140,8 +142,37 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
             .header("Accept-Language", language)
             .build()
         client.newCall(request).execute().use { response ->
+            checkNotBlocked(response)
             if (!response.isSuccessful) throw IOException("HTTP ${response.code} for $url")
             return read(response.body)
+        }
+    }
+
+    /**
+     * A page without YouTube's page data. Says what came instead (title, size, known
+     * interstitials), so a log or the smoke test shows whether YouTube changed the page or put
+     * a consent or bot-check page in front of it; the latter counts as a block.
+     */
+    private fun noPageData(what: String, html: String): IOException {
+        val title = Regex("""<title[^>]*>([^<]{0,120})""").find(html)?.groupValues?.get(1)?.trim().orEmpty()
+        val markers = listOfNotNull(
+            "consent form".takeIf { "consent.youtube.com" in html || "consent.google." in html },
+            "captcha".takeIf { "recaptcha" in html || "/sorry/" in html },
+            "bot check".takeIf { "confirm you" in html && "bot" in html },
+        )
+        val description = "No page data on $what (title \"$title\", ${html.length} characters" +
+            (if (markers.isEmpty()) "" else ", looks like: ${markers.joinToString()}") + ")"
+        return if ("captcha" in markers || "bot check" in markers) BlockedByYouTubeException(description) else IOException(description)
+    }
+
+    /**
+     * YouTube answers addresses it distrusts with Google's "unusual traffic" page (a redirect to
+     * google.com/sorry, or HTTP 429). That is a block, not a broken page, and is reported as such.
+     */
+    private fun checkNotBlocked(response: okhttp3.Response) {
+        val url = response.request.url
+        if (response.code == 429 || (url.host.endsWith("google.com") && url.encodedPath.startsWith("/sorry"))) {
+            throw BlockedByYouTubeException("YouTube sent its unusual-traffic page for ${response.request.url.encodedPath}")
         }
     }
 
@@ -161,6 +192,20 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
+            // A redirect to Google's unusual-traffic page is a block: stop there instead of
+            // loading Google's page (and sending it the request).
+            .addNetworkInterceptor { chain ->
+                val response = chain.proceed(chain.request())
+                val location = response.header("Location").orEmpty()
+                if (response.isRedirect && "/sorry/" in location && "google." in location) {
+                    response.close()
+                    throw BlockedByYouTubeException("YouTube sent its unusual-traffic page for ${chain.request().url.encodedPath}")
+                }
+                response
+            }
             .build()
     }
 }
+
+/** YouTube refused the request from this address (bot check); retrying later or elsewhere helps. */
+class BlockedByYouTubeException(message: String) : IOException(message)

@@ -141,6 +141,20 @@ androidComponents {
     }
 }
 
+// Smoke tests against live YouTube (app/src/test/.../smoke) run only when asked for:
+// ./gradlew :app:testDebugUnitTest --tests 'io.github.gthclde.veneer.smoke.*' -Pveneer.smoke=true --rerun
+val smoke = providers.gradleProperty("veneer.smoke").orElse("false")
+tasks.withType<Test>().configureEach {
+    systemProperty("veneer.smoke", smoke.get())
+    // In smoke runs, every check's result (and why one was skipped) goes to the log.
+    if (smoke.get() == "true") {
+        testLogging {
+            events("passed", "skipped", "failed")
+            exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        }
+    }
+}
+
 composeCompiler {
     // Room entities and page items are immutable; see the file for why this matters.
     stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("app/compose-stability.conf"))
