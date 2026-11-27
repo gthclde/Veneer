@@ -8,6 +8,7 @@ sealed interface Route {
     data object Search : Route
     data object Settings : Route
     data class Channel(val channelId: String, val name: String?) : Route
+    data class Playlist(val playlistId: Long) : Route
 }
 
 /**

@@ -1,6 +1,12 @@
 package io.github.gthclde.veneer.ui
 
 import androidx.compose.foundation.clickable
+import io.github.gthclde.veneer.data.repo.SearchHistoryRepository
+import io.github.gthclde.veneer.data.repo.HistoryRepository
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,6 +45,8 @@ import io.github.gthclde.veneer.player.ThemeMode
 fun SettingsScreen(
     settings: AppSettings,
     refresher: FeedRefresher,
+    watchHistory: HistoryRepository,
+    searchHistory: SearchHistoryRepository,
     onOpenDiagnostics: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier,
@@ -46,6 +54,11 @@ fun SettingsScreen(
     var theme by remember { mutableStateOf(settings.themeMode) }
     var showShorts by remember { mutableStateOf(settings.showShorts) }
     var hideWatched by remember { mutableStateOf(settings.hideWatched) }
+    var recordWatches by remember { mutableStateOf(settings.watchHistoryEnabled) }
+    var resume by remember { mutableStateOf(settings.resumePlaybackEnabled) }
+    var recordSearches by remember { mutableStateOf(settings.searchHistoryEnabled) }
+    var confirm by remember { mutableStateOf<ClearAction?>(null) }
+    val scope = rememberCoroutineScope()
     Column(modifier) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
@@ -94,6 +107,28 @@ fun SettingsScreen(
                 hideWatched = it
                 settings.hideWatched = it
             }
+            SectionTitle(R.string.settings_privacy)
+            SwitchRow(stringResource(R.string.settings_incognito), settings.incognito, stringResource(R.string.settings_incognito_hint)) {
+                settings.incognito = it
+            }
+            SwitchRow(stringResource(R.string.settings_watch_history), recordWatches) {
+                recordWatches = it
+                settings.watchHistoryEnabled = it
+            }
+            SwitchRow(stringResource(R.string.settings_resume), resume) {
+                resume = it
+                settings.resumePlaybackEnabled = it
+            }
+            SwitchRow(stringResource(R.string.settings_search_history), recordSearches) {
+                recordSearches = it
+                settings.searchHistoryEnabled = it
+            }
+            ClearAction.entries.forEach { action ->
+                Text(
+                    stringResource(action.label),
+                    modifier = Modifier.fillMaxWidth().clickable { confirm = action }.padding(horizontal = 16.dp, vertical = 12.dp),
+                )
+            }
             SectionTitle(R.string.settings_about)
             Text(
                 stringResource(R.string.open_diagnostics),
@@ -101,6 +136,31 @@ fun SettingsScreen(
             )
         }
     }
+    confirm?.let { action ->
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            text = { Text(stringResource(action.question)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirm = null
+                    scope.launch {
+                        when (action) {
+                            ClearAction.WatchHistory -> watchHistory.clearWatchHistory()
+                            ClearAction.Positions -> watchHistory.clearPlaybackPositions()
+                            ClearAction.Searches -> searchHistory.clear()
+                        }
+                    }
+                }) { Text(stringResource(R.string.history_clear_do)) }
+            },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
+
+private enum class ClearAction(val label: Int, val question: Int) {
+    WatchHistory(R.string.history_clear, R.string.history_clear_confirm),
+    Positions(R.string.settings_clear_positions, R.string.settings_clear_positions_confirm),
+    Searches(R.string.settings_clear_searches, R.string.settings_clear_searches_confirm),
 }
 
 private val ThemeMode.label: Int
@@ -121,12 +181,15 @@ private fun SectionTitle(text: Int) {
 }
 
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(label: String, checked: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f)) {
+            Text(label)
+            hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
         Switch(
             checked = checked,
             onCheckedChange = null,

@@ -38,4 +38,5 @@ data class PlaylistEntry(
     val position: Int,
     @Embedded val video: VideoEntity,
     @ColumnInfo(name = "position_ms") val positionMs: Long?,
+    @ColumnInfo(name = "finished_at") val finishedAt: Long?,
 )

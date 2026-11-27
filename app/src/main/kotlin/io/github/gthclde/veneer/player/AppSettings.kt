@@ -2,6 +2,9 @@ package io.github.gthclde.veneer.player
 
 import android.app.UiModeManager
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import io.github.gthclde.veneer.data.repo.PrivacySettings
 
@@ -26,9 +29,12 @@ class AppSettings(context: Context) : PrivacySettings {
         get() = prefs.getBoolean(KEY_SEARCH_HISTORY, true)
         set(value) = prefs.edit { putBoolean(KEY_SEARCH_HISTORY, value) }
 
-    override var incognito: Boolean
-        get() = prefs.getBoolean(KEY_INCOGNITO, false)
-        set(value) = prefs.edit { putBoolean(KEY_INCOGNITO, value) }
+    /**
+     * Incognito records nothing (no history, positions or searches) "for that session"
+     * (brainstorm Q14): kept in memory only, so it is off again whenever the app starts.
+     * Compose state, so the incognito marker appears and goes at once.
+     */
+    override var incognito by mutableStateOf(false)
 
     /** "original", a language code such as "de", or null to keep YouTube's choice. */
     var audioLanguage: String?
@@ -83,7 +89,6 @@ class AppSettings(context: Context) : PrivacySettings {
         private const val KEY_WATCH_HISTORY = "watch_history"
         private const val KEY_RESUME = "resume_playback"
         private const val KEY_SEARCH_HISTORY = "search_history"
-        private const val KEY_INCOGNITO = "incognito"
         private const val KEY_AUDIO = "audio_language"
         private const val KEY_QUALITY = "video_quality"
         private const val KEY_MOBILE_MAX = "mobile_data_max_quality"

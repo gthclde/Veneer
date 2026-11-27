@@ -29,7 +29,11 @@ import io.github.gthclde.veneer.playback.PlaybackService
 import io.github.gthclde.veneer.feed.ChannelLinks
 import io.github.gthclde.veneer.feed.ChannelRef
 import io.github.gthclde.veneer.player.YouTubeLinks
+import androidx.compose.runtime.CompositionLocalProvider
+import io.github.gthclde.veneer.ui.LocalPlaylistPicker
 import io.github.gthclde.veneer.ui.Navigator
+import io.github.gthclde.veneer.ui.PlaylistPicker
+import io.github.gthclde.veneer.ui.PlaylistPickerDialog
 import io.github.gthclde.veneer.ui.Route
 import io.github.gthclde.veneer.ui.DiagnosticsScreen
 import io.github.gthclde.veneer.ui.FullscreenController
@@ -50,6 +54,7 @@ class MainActivity : ComponentActivity() {
     private var controller: ListenableFuture<MediaController>? = null
     private val fullscreenController by lazy { FullscreenController(this) }
     private val navigator = Navigator()
+    private val playlistPicker = PlaylistPicker()
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     /** "Save log…": the system file picker (Downloads or anywhere), then the full log is written there. */
@@ -83,37 +88,41 @@ class MainActivity : ComponentActivity() {
         val versionName = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         setContent {
             VeneerTheme {
-                if (showDiagnostics && !inPictureInPicture) {
-                    DiagnosticsScreen(
-                        app.gecko, player, versionName,
-                        onShareLog = ::shareLog,
-                        onCopyLog = ::copyLog,
-                        onSaveLog = { saveLog.launch("veneer-log-${java.time.LocalDate.now()}.txt") },
-                        onBack = { showDiagnostics = false },
-                    )
-                } else {
-                    AppScreen(
-                        player = player,
-                        settings = app.settings,
-                        subscriptions = app.subscriptions,
-                        searchHistory = app.searchHistory,
-                        watchHistory = app.history,
-                        refresher = app.feedRefresher,
-                        http = app.youTubeHttp,
-                        navigator = navigator,
-                        pictureInPicture = inPictureInPicture,
-                        landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE,
-                        fullscreen = fullscreenController.mode.fullscreen,
-                        onToggleFullscreen = { fullscreenController.dispatch(ScreenMode.Event.ButtonPressed) },
-                        onPlayerExpandedChange = { fullscreenController.dispatch(ScreenMode.Event.PlayerExpanded(it)) },
-                        onPlayerBounds = { bounds ->
-                            if (bounds != playerBounds && !inPictureInPicture) {
-                                playerBounds = bounds
-                                setPictureInPictureParams(pipParams())
-                            }
-                        },
-                        onOpenDiagnostics = { showDiagnostics = true },
-                    )
+                CompositionLocalProvider(LocalPlaylistPicker provides playlistPicker) {
+                    if (showDiagnostics && !inPictureInPicture) {
+                        DiagnosticsScreen(
+                            app.gecko, player, versionName,
+                            onShareLog = ::shareLog,
+                            onCopyLog = ::copyLog,
+                            onSaveLog = { saveLog.launch("veneer-log-${java.time.LocalDate.now()}.txt") },
+                            onBack = { showDiagnostics = false },
+                        )
+                    } else {
+                        AppScreen(
+                            player = player,
+                            settings = app.settings,
+                            subscriptions = app.subscriptions,
+                            searchHistory = app.searchHistory,
+                            watchHistory = app.history,
+                            playlists = app.playlists,
+                            refresher = app.feedRefresher,
+                            http = app.youTubeHttp,
+                            navigator = navigator,
+                            pictureInPicture = inPictureInPicture,
+                            landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE,
+                            fullscreen = fullscreenController.mode.fullscreen,
+                            onToggleFullscreen = { fullscreenController.dispatch(ScreenMode.Event.ButtonPressed) },
+                            onPlayerExpandedChange = { fullscreenController.dispatch(ScreenMode.Event.PlayerExpanded(it)) },
+                            onPlayerBounds = { bounds ->
+                                if (bounds != playerBounds && !inPictureInPicture) {
+                                    playerBounds = bounds
+                                    setPictureInPictureParams(pipParams())
+                                }
+                            },
+                            onOpenDiagnostics = { showDiagnostics = true },
+                        )
+                    }
+                    PlaylistPickerDialog(playlistPicker, app.playlists)
                 }
             }
         }

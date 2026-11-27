@@ -130,8 +130,53 @@
     <string name="history_clear_do">Clear</string>
     <string name="swipe_hide">Hide</string>
     <string name="swipe_watched">Watched</string>
+
+    <!-- Playlists -->
+    <string name="tab_playlists" translatable="false">Playlists</string>
+    <string name="playlist_add_to">Add to playlist</string>
+    <string name="playlist_new">New playlist</string>
+    <string name="playlist_name">Name</string>
+    <string name="playlist_create">Create</string>
+    <string name="playlist_rename">Rename</string>
+    <string name="playlist_rename_do">Save</string>
+    <string name="playlist_delete">Delete playlist</string>
+    <string name="playlist_delete_confirm">Delete the playlist “%1$s”?</string>
+    <string name="playlist_play_all">Play all</string>
+    <string name="playlist_shuffle">Shuffle</string>
+    <string name="playlist_empty">This playlist is empty. Add videos with “Add to playlist” in a video’s menu.</string>
+    <string name="playlists_empty">No playlists yet. Create one here, or use “Add to playlist” in a video’s menu.</string>
+    <string name="playlist_move_up">Move up</string>
+    <string name="playlist_move_down">Move down</string>
+    <string name="playlist_remove">Remove from playlist</string>
+    <string name="queue_save">Save as playlist</string>
     <plurals name="video_views">
         <item quantity="one">%1$s view</item>
         <item quantity="other">%1$s views</item>
+    </plurals>
+    <plurals name="playlist_count">
+        <item quantity="one">%1$d video</item>
+        <item quantity="other">%1$d videos</item>
+    </plurals>
+    <plurals name="playlist_added">
+        <item quantity="one">Added to %2$s.</item>
+        <item quantity="other">%1$d videos added to %2$s.</item>
+    </plurals>
+
+    <!-- Privacy -->
+    <string name="settings_privacy">History and privacy</string>
+    <string name="settings_incognito">Incognito</string>
+    <string name="settings_incognito_hint">Records no history, resume positions or searches until you turn it off or restart the app.</string>
+    <string name="settings_watch_history">Watch history</string>
+    <string name="settings_resume">Resume where I left off</string>
+    <string name="settings_search_history">Search history</string>
+    <string name="settings_clear_positions">Clear resume positions</string>
+    <string name="settings_clear_positions_confirm">Forget where you stopped in every video? The watch history is kept.</string>
+    <string name="settings_clear_searches">Clear search history</string>
+    <string name="settings_clear_searches_confirm">Remove all earlier searches?</string>
+    <string name="incognito_chip">Incognito</string>
+    <string name="incognito_off">Turn off incognito</string>
+    <plurals name="playlist_add_title">
+        <item quantity="one">Add to playlist</item>
+        <item quantity="other">Add %1$d videos to playlist</item>
     </plurals>
 </resources>

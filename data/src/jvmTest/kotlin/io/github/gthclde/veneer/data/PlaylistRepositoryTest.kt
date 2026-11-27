@@ -1,6 +1,7 @@
 package io.github.gthclde.veneer.data
 
 import io.github.gthclde.veneer.data.db.SavedPlaylistEntity
+import io.github.gthclde.veneer.data.repo.HistoryRepository
 import io.github.gthclde.veneer.data.repo.PlaylistRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -89,5 +90,20 @@ class PlaylistRepositoryTest {
         assertEquals(listOf("Remote (renamed)"), repo.observeSaved().first().map { it.name })
         repo.removeSaved("PL1")
         assertTrue(repo.observeSaved().first().isEmpty())
+    }
+
+    @Test
+    fun createWithVideosAndShowWatchedState() = runTest {
+        val history = HistoryRepository(db, FakeSettings(), FakeClock())
+        val id = repo.createWith("  Later ", listOf(video("a"), video("b")))
+        history.markWatched(video("b"))
+
+        assertEquals("Later", repo.observePlaylist(id).first()?.name)
+        val entries = repo.observeEntries(id).first()
+        assertEquals(listOf("a", "b"), entries.map { it.video.id })
+        assertEquals(listOf(false, true), entries.map { it.finishedAt != null })
+
+        repo.delete(id)
+        assertEquals(null, repo.observePlaylist(id).first())
     }
 }

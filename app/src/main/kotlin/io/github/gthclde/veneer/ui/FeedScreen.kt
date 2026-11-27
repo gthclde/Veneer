@@ -187,6 +187,7 @@ fun FeedScreen(
                             dimmed = entry.hidden,
                             actions = listOf(
                                 watchedAction(history, entry.video, entry.watched),
+                                addToPlaylistAction(entry.video),
                                 RowAction(stringResource(if (entry.hidden) R.string.video_unhide else R.string.video_hide), toggleHidden),
                             ),
                         )

@@ -54,6 +54,7 @@ fun VideoRow(
     onPlay: () -> Unit,
     onPlayNext: () -> Unit,
     onEnqueue: () -> Unit,
+    modifier: Modifier = Modifier,
     details: String? = null,
     onOpenChannel: (() -> Unit)? = null,
     watched: Boolean = false,
@@ -62,7 +63,7 @@ fun VideoRow(
 ) {
     var menu by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth()
+        modifier.fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
             .clickable(onClick = onPlay)
             // A graphics layer only where needed: cheaper while scrolling.

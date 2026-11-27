@@ -167,7 +167,7 @@ private fun ChannelContent(
                 video = entity,
                 positionMs = progress[video.id]?.positionMs,
                 watched = watched,
-                actions = listOf(watchedAction(watchHistory, entity, watched)),
+                actions = listOf(watchedAction(watchHistory, entity, watched), addToPlaylistAction(entity)),
                 details = video.detailsLine(hideChannel = true),
                 onPlay = { player.playNow(listOf(player.queueItem(entity))) },
                 onPlayNext = { player.playNext(listOf(player.queueItem(entity))) },

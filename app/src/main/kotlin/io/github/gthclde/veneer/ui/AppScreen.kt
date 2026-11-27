@@ -39,6 +39,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -46,7 +47,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
@@ -84,6 +85,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import io.github.gthclde.veneer.R
 import io.github.gthclde.veneer.data.repo.HistoryRepository
+import io.github.gthclde.veneer.data.repo.PlaylistRepository
 import io.github.gthclde.veneer.data.repo.SearchHistoryRepository
 import io.github.gthclde.veneer.data.repo.SubscriptionRepository
 import io.github.gthclde.veneer.feed.FeedRefresher
@@ -122,6 +124,7 @@ fun AppScreen(
     subscriptions: SubscriptionRepository,
     searchHistory: SearchHistoryRepository,
     watchHistory: HistoryRepository,
+    playlists: PlaylistRepository,
     refresher: FeedRefresher,
     http: YouTubeHttp,
     navigator: Navigator,
@@ -189,6 +192,7 @@ fun AppScreen(
             subscriptions = subscriptions,
             searchHistory = searchHistory,
             watchHistory = watchHistory,
+            playlists = playlists,
             refresher = refresher,
             http = http,
             navigator = navigator,
@@ -311,6 +315,13 @@ private fun ExpandedPage(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
                         )
+                        val current = state.queue.current
+                        if (current != null) {
+                            val picker = LocalPlaylistPicker.current
+                            IconButton(onClick = { picker.open(listOf(current.toEntity().copy(channelId = channelId))) }) {
+                                Icon(painterResource(R.drawable.ic_playlist_add), contentDescription = stringResource(R.string.playlist_add_to), tint = MaterialTheme.colorScheme.onSurface)
+                            }
+                        }
                         if (channelId != null) SubscribeButton(channelId, state.channelName, subscriptions, refresher)
                     }
                     if (details != null && details.description.isNotBlank()) {
@@ -324,6 +335,8 @@ private fun ExpandedPage(
             item {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.queue_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    val picker = LocalPlaylistPicker.current
+                    TextButton(onClick = { picker.open(state.queue.items.map { it.toEntity() }) }) { Text(stringResource(R.string.queue_save)) }
                     TextButton(onClick = player::clearQueue) { Text(stringResource(R.string.queue_clear)) }
                 }
             }
@@ -345,7 +358,7 @@ private fun ExpandedPage(
                         video = entity,
                         positionMs = relatedProgress[video.id]?.positionMs,
                         watched = watched,
-                        actions = listOf(watchedAction(watchHistory, entity, watched)),
+                        actions = listOf(watchedAction(watchHistory, entity, watched), addToPlaylistAction(entity)),
                         details = video.detailsLine(),
                         onPlay = { player.playNow(listOf(player.queueItem(entity))) },
                         onPlayNext = { player.playNext(listOf(player.queueItem(entity))) },
@@ -514,6 +527,7 @@ private fun MainContent(
     subscriptions: SubscriptionRepository,
     searchHistory: SearchHistoryRepository,
     watchHistory: HistoryRepository,
+    playlists: PlaylistRepository,
     refresher: FeedRefresher,
     http: YouTubeHttp,
     navigator: Navigator,
@@ -530,6 +544,8 @@ private fun MainContent(
         when (route) {
             Route.Home -> HomeTabs(
                 watchHistory = watchHistory,
+                playlists = playlists,
+                onOpenPlaylist = { navigator.open(Route.Playlist(it)) },
                 player, settings, subscriptions, refresher, http,
                 onOpenSearch = { navigator.open(Route.Search) },
                 onOpenSettings = { navigator.open(Route.Settings) },
@@ -537,8 +553,9 @@ private fun MainContent(
                 modifier = modifier,
             )
             Route.Search -> SearchScreen(search, searchHistory, watchHistory, player, openChannel, onBack = navigator::back, modifier)
-            Route.Settings -> SettingsScreen(settings, refresher, onOpenDiagnostics, onBack = navigator::back, modifier)
+            Route.Settings -> SettingsScreen(settings, refresher, watchHistory, searchHistory, onOpenDiagnostics, onBack = navigator::back, modifier)
             is Route.Channel -> ChannelScreen(route.channelId, route.name, http, subscriptions, refresher, watchHistory, player, onBack = navigator::back, modifier)
+            is Route.Playlist -> PlaylistScreen(route.playlistId, playlists, watchHistory, player, openChannel, onBack = navigator::back, modifier)
         }
     }
 }
@@ -546,6 +563,8 @@ private fun MainContent(
 @Composable
 private fun HomeTabs(
     watchHistory: HistoryRepository,
+    playlists: PlaylistRepository,
+    onOpenPlaylist: (Long) -> Unit,
     player: PlayerController,
     settings: AppSettings,
     subscriptions: SubscriptionRepository,
@@ -559,8 +578,10 @@ private fun HomeTabs(
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            PrimaryTabRow(
+            // Scrollable: four tabs plus two icons do not fit a phone's width at a fixed size.
+            PrimaryScrollableTabRow(
                 selectedTabIndex = tab,
+                edgePadding = 0.dp,
                 indicator = {
                     TabRowDefaults.PrimaryIndicator(Modifier.tabIndicatorOffset(tab, matchContentSize = true), width = Dp.Unspecified, color = Neon)
                 },
@@ -569,6 +590,17 @@ private fun HomeTabs(
                 Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.tab_feed)) })
                 Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.tab_subscriptions)) })
                 Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(stringResource(R.string.tab_history)) })
+                Tab(selected = tab == 3, onClick = { tab = 3 }, text = { Text(stringResource(R.string.tab_playlists)) })
+            }
+            if (settings.incognito) {
+                // Visible while nothing is recorded; a tap ends it.
+                AssistChip(
+                    onClick = { settings.incognito = false },
+                    label = { Text(stringResource(R.string.incognito_chip), color = NeonText) },
+                    trailingIcon = {
+                        Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.incognito_off), modifier = Modifier.size(16.dp))
+                    },
+                )
             }
             IconButton(onClick = onOpenSearch) {
                 Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.search_open), tint = MaterialTheme.colorScheme.onSurface)
@@ -580,7 +612,8 @@ private fun HomeTabs(
         when (tab) {
             0 -> FeedScreen(player, subscriptions, refresher, settings, watchHistory, onOpenChannel, Modifier.weight(1f))
             1 -> SubscriptionsScreen(player, subscriptions, refresher, http, onOpenChannel, Modifier.weight(1f))
-            else -> HistoryScreen(watchHistory, player, onOpenChannel, Modifier.weight(1f))
+            2 -> HistoryScreen(watchHistory, player, onOpenChannel, Modifier.weight(1f))
+            else -> PlaylistsScreen(playlists, onOpenPlaylist, Modifier.weight(1f))
         }
     }
 }
