@@ -209,6 +209,9 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlists WHERE id = :playlistId")
     fun observe(playlistId: Long): Flow<PlaylistEntity?>
 
+    @Query("SELECT * FROM playlists WHERE name = :name LIMIT 1")
+    suspend fun findByName(name: String): PlaylistEntity?
+
     @Query(
         """
         SELECT pl.id, pl.name, pl.updated_at,
@@ -278,6 +281,9 @@ interface SearchDao {
 
     @Query("DELETE FROM search_history WHERE query = :query")
     suspend fun delete(query: String)
+
+    @Query("SELECT * FROM search_history WHERE query = :query")
+    suspend fun get(query: String): SearchEntity?
 
     @Query("DELETE FROM search_history")
     suspend fun clear()

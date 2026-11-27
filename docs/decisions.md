@@ -393,6 +393,25 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
     suggested), as announced in step 4.
   - *App language:* opens Android's per-app language page (English or German); the build
     already generates the locale list.
+- **2026-11-27 — NewPipe import (step 7, brainstorm Q8: one-way).** Settings → Import takes a
+  NewPipe backup (ZIP with `newpipe.db`), NewPipe's subscription export (JSON) or Google
+  Takeout's subscriptions (CSV, alone or inside the Takeout ZIP); the type is recognised from
+  the content. The reader was written from NewPipe's published Room schema files (versions 6
+  to 9, read on 2026-11-27; no NewPipe code used, per the licence rule): subscriptions,
+  streams, stream_history, stream_state, playlists (+ join), remote_playlists,
+  search_history. Columns are looked up before use, so older and newer schemas only lose
+  what they lack (tested with schemas 9 and 6). Only YouTube entries are taken; other
+  services are counted and reported. Only videos that history, positions or playlists refer
+  to are stored (NewPipe's streams table also holds its feed). Dates are expected in
+  milliseconds; values that only make sense as seconds are converted.
+- **2026-11-27 — Import merges and is repeatable:** existing subscriptions stay as they are;
+  history keeps the later date and higher play count; a resume position is taken only where
+  Veneer has none, and a NewPipe position within the last 10 s marks the video fully watched;
+  a playlist with an existing name gets only its missing videos; searches keep the later
+  date. Importing the same file again adds nothing. Nothing is written before the owner
+  confirms the counts; the import ignores the history settings (an explicit request).
+  NewPipe's settings files are not read. The ZIP's database is copied to the cache under a
+  fixed name (no paths from the archive are used) with a 1 GB limit, and deleted afterwards.
 - **2026-11-26 — Search suggestions** come from YouTube's suggestion service
   (`suggestqueries-clients6.youtube.com`, what the web client uses), 250 ms after typing
   stops; it receives the typed text and the language, no cookies. Earlier searches from the

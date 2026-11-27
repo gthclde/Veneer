@@ -185,8 +185,76 @@
     <string name="settings_search">Suche</string>
     <string name="settings_remote_suggestions">Vorschläge von YouTube</string>
     <string name="settings_remote_suggestions_hint">Sendet beim Tippen den Text an YouTube. Frühere Suchen werden immer vorgeschlagen.</string>
+
+    <!-- Import -->
+    <string name="settings_import">Import</string>
+    <string name="settings_import_newpipe">Aus NewPipe oder Google Takeout importieren</string>
+    <string name="settings_import_newpipe_hint">NewPipe-Sicherung (ZIP), NewPipe-Abos (JSON) oder Takeout-Abos (CSV oder ZIP).</string>
+    <string name="import_reading">Datei wird gelesen …</string>
+    <string name="import_writing">Wird importiert …</string>
+    <string name="import_found_backup">NewPipe-Sicherung</string>
+    <string name="import_found_newpipe_subscriptions">NewPipe-Abos</string>
+    <string name="import_found_takeout">Google-Takeout-Abos</string>
+    <string name="import_merge_note">Wird mit dem Vorhandenen zusammengeführt: Nichts wird ersetzt oder entfernt, und ein erneuter Import derselben Datei fügt nichts doppelt hinzu.</string>
+    <string name="import_do">Importieren</string>
+    <string name="import_done">Import abgeschlossen</string>
+    <string name="import_close">Schließen</string>
+    <string name="import_unreadable">Diese Datei konnte nicht gelesen werden. Wähle eine NewPipe-Sicherung (ZIP), einen NewPipe-Abo-Export (JSON) oder Google-Takeout-Abos (CSV oder ZIP).</string>
+    <string name="import_nothing">In dieser Datei wurde nichts zum Importieren gefunden.</string>
     <plurals name="playlist_add_title">
         <item quantity="one">Zu Playlist hinzufügen</item>
         <item quantity="other">%1$d Videos zu Playlist hinzufügen</item>
+    </plurals>
+    <plurals name="import_subscriptions">
+        <item quantity="one">%1$d Abo</item>
+        <item quantity="other">%1$d Abos</item>
+    </plurals>
+    <plurals name="import_subscriptions_added">
+        <item quantity="one">%1$d neues Abo</item>
+        <item quantity="other">%1$d neue Abos</item>
+    </plurals>
+    <plurals name="import_subscriptions_known">
+        <item quantity="one">%1$d Abo war schon da</item>
+        <item quantity="other">%1$d Abos waren schon da</item>
+    </plurals>
+    <plurals name="import_history">
+        <item quantity="one">%1$d Eintrag im Wiedergabeverlauf</item>
+        <item quantity="other">%1$d Einträge im Wiedergabeverlauf</item>
+    </plurals>
+    <plurals name="import_positions">
+        <item quantity="one">%1$d Fortsetzungspunkt</item>
+        <item quantity="other">%1$d Fortsetzungspunkte</item>
+    </plurals>
+    <plurals name="import_watched">
+        <item quantity="one">%1$d vollständig gesehenes Video</item>
+        <item quantity="other">%1$d vollständig gesehene Videos</item>
+    </plurals>
+    <plurals name="import_playlists">
+        <item quantity="one">%1$d Playlist</item>
+        <item quantity="other">%1$d Playlists</item>
+    </plurals>
+    <plurals name="import_playlists_created">
+        <item quantity="one">%1$d neue Playlist</item>
+        <item quantity="other">%1$d neue Playlists</item>
+    </plurals>
+    <plurals name="import_playlists_merged">
+        <item quantity="one">%1$d Playlist mit einer vorhandenen zusammengeführt</item>
+        <item quantity="other">%1$d Playlists mit vorhandenen zusammengeführt</item>
+    </plurals>
+    <plurals name="import_playlist_items">
+        <item quantity="one">%1$d Playlist-Eintrag hinzugefügt</item>
+        <item quantity="other">%1$d Playlist-Einträge hinzugefügt</item>
+    </plurals>
+    <plurals name="import_saved_playlists">
+        <item quantity="one">%1$d gemerkte YouTube-Playlist</item>
+        <item quantity="other">%1$d gemerkte YouTube-Playlists</item>
+    </plurals>
+    <plurals name="import_searches">
+        <item quantity="one">%1$d frühere Suche</item>
+        <item quantity="other">%1$d frühere Suchen</item>
+    </plurals>
+    <plurals name="import_skipped">
+        <item quantity="one">%1$d Eintrag anderer Dienste (SoundCloud, PeerTube, …) ausgelassen.</item>
+        <item quantity="other">%1$d Einträge anderer Dienste (SoundCloud, PeerTube, …) ausgelassen.</item>
     </plurals>
 </resources>
