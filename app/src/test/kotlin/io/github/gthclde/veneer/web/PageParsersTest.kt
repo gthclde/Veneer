@@ -131,4 +131,50 @@ class PageParsersTest {
         assertEquals("UCbbbbbbbbbbbbbbbbbbbbbb", related[1].channelId)
         assertEquals(245L, related[1].durationSeconds)
     }
+
+    @Test
+    fun `web client settings come from the page, without IP address or user agent`() {
+        val html = """<script>ytcfg.set({"INNERTUBE_CONTEXT":{"client":{"hl":"de","gl":"DE","remoteHost":"203.0.113.7",
+            "visitorData":"Cgt2aXNpdG9y","userAgent":"Mozilla/5.0","clientName":"WEB","clientVersion":"2.20261125.00.00"}},
+            "INNERTUBE_CONTEXT_CLIENT_NAME":1,"OTHER":{}});</script>"""
+        assertEquals(
+            WebClient(name = "WEB", nameId = "1", version = "2.20261125.00.00", hl = "de", gl = "DE", visitorData = "Cgt2aXNpdG9y"),
+            PageParsers.webClient(html),
+        )
+        assertNull(PageParsers.webClient("<html></html>"))
+    }
+
+    @Test
+    fun `search continuation appends videos and channels and passes on the next token`() {
+        val data = YtJson.parser.parseToJsonElement(
+            """{"onResponseReceivedCommands":[{"appendContinuationItemsAction":{"continuationItems":[
+              {"itemSectionRenderer":{"contents":[
+                {"videoRenderer":{"videoId":"aaaaaaaaaaa","title":{"runs":[{"text":"More"}]},"lengthText":{"simpleText":"1:00"},
+                  "ownerText":{"runs":[{"text":"Chan","navigationEndpoint":{"browseEndpoint":{"browseId":"UCcccccccccccccccccccccc"}}}]}}},
+                {"shelfRenderer":{"title":{"simpleText":"People also watched"}}},
+                {"channelRenderer":{"channelId":"UCdddddddddddddddddddddd","title":{"simpleText":"Other"}}}]}},
+              {"continuationItemRenderer":{"continuationEndpoint":{"continuationCommand":{"token":"NEXT"}}}}]}}]}""",
+        )
+        val page = PageParsers.continuation(data)
+        assertEquals(listOf("v:aaaaaaaaaaa", "c:UCdddddddddddddddddddddd"), page.items.map { with(PageParsers) { it.key } })
+        assertEquals("NEXT", page.continuation)
+    }
+
+    @Test
+    fun `channel continuation fills in the channel and ends without a token`() {
+        val channel = RemoteChannel("UCeeeeeeeeeeeeeeeeeeeeee", "Chan", null, null, null)
+        val data = YtJson.parser.parseToJsonElement(
+            """{"onResponseReceivedActions":[{"appendContinuationItemsAction":{"continuationItems":[
+              {"richItemRenderer":{"content":{"lockupViewModel":{"contentId":"bbbbbbbbbbb","contentType":"LOCKUP_CONTENT_TYPE_VIDEO",
+                "metadata":{"lockupMetadataViewModel":{"title":{"content":"Old one"},"metadata":{"contentMetadataViewModel":{"metadataRows":[
+                  {"metadataParts":[{"text":{"content":"1M views"}},{"text":{"content":"3 years ago"}}]}]}}}}}}}}]}}]}""",
+        )
+        val page = PageParsers.continuation(data, channel)
+        val video = (page.items.single() as SearchItem.Video).video
+        assertEquals("bbbbbbbbbbb", video.id)
+        assertEquals("UCeeeeeeeeeeeeeeeeeeeeee", video.channelId)
+        assertEquals("Chan", video.channelName)
+        assertEquals("3 years ago", video.publishedText)
+        assertNull(page.continuation)
+    }
 }

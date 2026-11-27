@@ -2,7 +2,16 @@ package io.github.gthclde.veneer.feed
 
 import io.github.gthclde.veneer.web.ChannelPage
 import io.github.gthclde.veneer.web.PageParsers
+import io.github.gthclde.veneer.web.SearchItem
 import io.github.gthclde.veneer.web.SearchPage
+import io.github.gthclde.veneer.web.WebClient
+import io.github.gthclde.veneer.web.YtJson
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -40,17 +49,77 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
     /** The first page of results for [query], in the device language. */
     suspend fun search(query: String): SearchPage = withContext(Dispatchers.IO) {
         get("https://www.youtube.com/results?search_query=${query.urlEncoded()}", pageLanguage()) { body ->
-            PageParsers.searchPage(PageParsers.initialData(body.string()) ?: throw IOException("No page data in search results"))
+            val html = body.string()
+            PageParsers.searchPage(PageParsers.initialData(html) ?: throw IOException("No page data in search results"))
+                .copy(client = PageParsers.webClient(html))
         }
     }
 
     /** The channel's header and its newest videos (the "Videos" tab). */
     suspend fun channel(channelId: String): ChannelPage = withContext(Dispatchers.IO) {
         get("https://www.youtube.com/channel/$channelId/videos", pageLanguage()) { body ->
-            val data = PageParsers.initialData(body.string()) ?: throw IOException("No page data on channel page")
-            PageParsers.channelPage(data) ?: throw IOException("Channel page not understood")
+            val html = body.string()
+            val data = PageParsers.initialData(html) ?: throw IOException("No page data on channel page")
+            (PageParsers.channelPage(data) ?: throw IOException("Channel page not understood"))
+                .copy(client = PageParsers.webClient(html))
         }
     }
+
+    /** The next page of search results (owner's decision 2026-11-26: the web client's own request). */
+    suspend fun searchMore(page: SearchPage): SearchPage {
+        val token = page.continuation ?: return page
+        val client = page.client ?: return page
+        val more = PageParsers.continuation(post("search", token, client))
+        return page.copy(items = (page.items + more.items).distinctBy { with(PageParsers) { it.key } }, continuation = more.continuation.takeIf { more.items.isNotEmpty() })
+    }
+
+    /** Older videos of a channel, the next part of its Videos tab. */
+    suspend fun channelMore(page: ChannelPage): ChannelPage {
+        val token = page.continuation ?: return page
+        val client = page.client ?: return page
+        val more = PageParsers.continuation(post("browse", token, client), page.channel)
+        val videos = more.items.filterIsInstance<SearchItem.Video>().map { it.video }
+        return page.copy(
+            videos = (page.videos + videos).distinctBy { it.id },
+            continuation = more.continuation.takeIf { videos.isNotEmpty() },
+        )
+    }
+
+    /**
+     * The request the web client makes when it scrolls to the end of a list: a POST to its own
+     * API with the page's continuation token. Same consent cookie as everywhere, no cookie jar.
+     */
+    private suspend fun post(endpoint: String, token: String, client: WebClient): JsonElement = withContext(Dispatchers.IO) {
+        val body = buildJsonObject {
+            putJsonObject("context") {
+                putJsonObject("client") {
+                    put("clientName", client.name)
+                    put("clientVersion", client.version)
+                    client.hl?.let { put("hl", it) }
+                    client.gl?.let { put("gl", it) }
+                    client.visitorData?.let { put("visitorData", it) }
+                }
+            }
+            put("continuation", token)
+        }
+        val request = Request.Builder()
+            .url("https://www.youtube.com/youtubei/v1/$endpoint?prettyPrint=false")
+            .post(body.toString().toRequestBody(JSON))
+            .header("Cookie", CONSENT_COOKIE)
+            .header("Accept-Language", pageLanguage())
+            .header("Origin", "https://www.youtube.com")
+            .header("X-YouTube-Client-Version", client.version)
+            .apply { client.nameId?.let { header("X-YouTube-Client-Name", it) } }
+            .apply { client.visitorData?.let { header("X-Goog-Visitor-Id", it) } }
+            .build()
+        execute(request)
+    }
+
+    private fun execute(request: Request): JsonElement =
+        this.client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("HTTP ${response.code} for ${request.url.encodedPath}")
+            YtJson.parser.parseToJsonElement(response.body.string())
+        }
 
     /** What YouTube suggests for a partly typed query. Sends only the typed text and language. */
     suspend fun suggestions(typed: String): List<String> = withContext(Dispatchers.IO) {
@@ -86,6 +155,7 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
 
     companion object {
         private const val CONSENT_COOKIE = "SOCS=CAI"
+        private val JSON = "application/json".toMediaType()
 
         /** Shared with the image loader (thumbnails); no cookies, modest timeouts. */
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()

@@ -304,11 +304,16 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   from …", "People also watched", Shorts shelves), playlists and posts. Channel search results
   show handle and subscribers told apart by the "@" (YouTube currently puts the handle in the
   field called `subscriberCountText`).
-- **2026-11-26 — No "load more" yet.** The next page of search results and older channel
-  videos come from a POST to the web client's own API (`/youtubei/v1/search`, `/browse`) with
-  the page's continuation token (already parsed and kept). The owner decides how: the same
-  plain request the web client makes, or a Gecko data session in which the page loads more by
-  itself. Until then: ~20 results per search, the newest 30 videos per channel.
+- **2026-11-26 — "Load more" (owner's decision: option 1, the way NewPipe does it).** The next
+  page of search results and older channel videos come from the request the web client makes
+  when a list scrolls to its end: a POST to `/youtubei/v1/search` or `/browse` with the page's
+  continuation token. It carries what the page itself gave for this: client name and version,
+  language and region, and the visitor ID the page was served with (anonymous, no cookies; it
+  links the "more" request to the page it continues, as in a browser). The page's copy of the
+  device's IP address and user agent are not sent back. Consent cookie only, no cookie jar.
+  The list asks for more when its end comes into view; a failure shows a retry button. The
+  feed does not page: it is built from the RSS lists (see "Feed depth and Shorts"); older
+  videos of a channel are on its channel page.
 - **2026-11-26 — Search suggestions** come from YouTube's suggestion service
   (`suggestqueries-clients6.youtube.com`, what the web client uses), 250 ms after typing
   stops; it receives the typed text and the language, no cookies. Earlier searches from the

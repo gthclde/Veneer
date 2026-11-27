@@ -29,10 +29,31 @@ sealed interface SearchItem {
 }
 
 /**
- * One page of results. [continuation] is YouTube's token for the next page; it is kept so
- * paging can be added later (see docs/decisions.md, step 4).
+ * What the web client sends with a "load more" request, read from the page it continues: the
+ * client name and version, the page language and region, and the visitor ID the page was
+ * served with (no cookies). Everything else the page knows (IP address, user agent) is left out.
  */
-data class SearchPage(val items: List<SearchItem>, val continuation: String?)
+data class WebClient(
+    val name: String,
+    /** The numeric client name for the X-YouTube-Client-Name header ("1" for WEB). */
+    val nameId: String?,
+    val version: String,
+    val hl: String?,
+    val gl: String?,
+    val visitorData: String?,
+)
+
+/**
+ * Results so far. [continuation] is YouTube's token for the next page and [client] what the
+ * request for it needs; either missing means there is no next page.
+ */
+data class SearchPage(
+    val items: List<SearchItem>,
+    val continuation: String?,
+    val client: WebClient? = null,
+) {
+    val hasMore: Boolean get() = continuation != null && client != null
+}
 
 data class ChannelPage(
     val channel: RemoteChannel,
@@ -42,4 +63,7 @@ data class ChannelPage(
     val statsText: String?,
     val videos: List<RemoteVideo>,
     val continuation: String?,
-)
+    val client: WebClient? = null,
+) {
+    val hasMore: Boolean get() = continuation != null && client != null
+}

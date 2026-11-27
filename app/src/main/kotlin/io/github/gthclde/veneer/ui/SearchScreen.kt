@@ -96,6 +96,8 @@ class SearchModel(
     var editing by mutableStateOf(true)
     var remoteSuggestions by mutableStateOf<List<String>>(emptyList())
         private set
+    var more by mutableStateOf<Load<Unit>>(Load.Idle)
+        private set
     private var job: Job? = null
 
     fun submit(text: String) {
@@ -105,6 +107,7 @@ class SearchModel(
         editing = false
         query = normalized
         job?.cancel()
+        more = Load.Idle
         job = scope.launch {
             history.record(normalized)
             results = Load.Loading
@@ -124,6 +127,25 @@ class SearchModel(
     }
 
     fun retry() = query?.let(::submit)
+
+    /** Appends the next page of results; called when the end of the list comes into view. */
+    fun loadMore() {
+        val page = (results as? Load.Done)?.value ?: return
+        if (!page.hasMore || more == Load.Loading) return
+        more = Load.Loading
+        job = scope.launch {
+            more = try {
+                val next = http.searchMore(page)
+                results = Load.Done(next)
+                Load.Idle
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                DebugLog.add("search: loading more failed: $e")
+                Load.Failed
+            }
+        }
+    }
 
     suspend fun loadSuggestions(typed: String) {
         remoteSuggestions = if (typed.isBlank()) emptyList() else {
@@ -279,6 +301,9 @@ private fun Results(
                         }
                     }
                 }
+                if (results.value.hasMore) {
+                    item(key = "more") { LoadMoreFooter(model.more, loaded = results.value.items.size, onLoad = model::loadMore) }
+                }
             }
         }
     }
@@ -306,6 +331,23 @@ private fun ChannelRow(channel: RemoteChannel, onClick: () -> Unit) {
             if (details.isNotEmpty()) {
                 Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
             }
+        }
+    }
+}
+
+/**
+ * The end of a list that continues: shown means "load the next part". A spinner while it
+ * loads, a retry button when it failed.
+ */
+@Composable
+fun LoadMoreFooter(state: Load<Unit>, loaded: Int, onLoad: () -> Unit) {
+    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+        if (state == Load.Failed) {
+            Button(onClick = onLoad) { Text(stringResource(R.string.retry)) }
+        } else {
+            // Keyed on the item count: if a short page leaves the footer in view, it asks again.
+            LaunchedEffect(loaded) { onLoad() }
+            CircularProgressIndicator(color = Neon)
         }
     }
 }
