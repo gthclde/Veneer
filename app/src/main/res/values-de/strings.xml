@@ -123,8 +123,52 @@
     <string name="history_clear_do">Löschen</string>
     <string name="swipe_hide">Ausblenden</string>
     <string name="swipe_watched">Gesehen</string>
+
+    <!-- Playlists -->
+    <string name="playlist_add_to">Zu Playlist hinzufügen</string>
+    <string name="playlist_new">Neue Playlist</string>
+    <string name="playlist_name">Name</string>
+    <string name="playlist_create">Erstellen</string>
+    <string name="playlist_rename">Umbenennen</string>
+    <string name="playlist_rename_do">Speichern</string>
+    <string name="playlist_delete">Playlist löschen</string>
+    <string name="playlist_delete_confirm">Die Playlist „%1$s“ löschen?</string>
+    <string name="playlist_play_all">Alle abspielen</string>
+    <string name="playlist_shuffle">Zufällig</string>
+    <string name="playlist_empty">Diese Playlist ist leer. Füge Videos über „Zu Playlist hinzufügen“ im Menü eines Videos hinzu.</string>
+    <string name="playlists_empty">Noch keine Playlists. Erstelle hier eine oder nutze „Zu Playlist hinzufügen“ im Menü eines Videos.</string>
+    <string name="playlist_move_up">Nach oben</string>
+    <string name="playlist_move_down">Nach unten</string>
+    <string name="playlist_remove">Aus der Playlist entfernen</string>
+    <string name="queue_save">Als Playlist speichern</string>
     <plurals name="video_views">
         <item quantity="one">%1$s Aufruf</item>
         <item quantity="other">%1$s Aufrufe</item>
+    </plurals>
+    <plurals name="playlist_count">
+        <item quantity="one">%1$d Video</item>
+        <item quantity="other">%1$d Videos</item>
+    </plurals>
+    <plurals name="playlist_added">
+        <item quantity="one">Zu %2$s hinzugefügt.</item>
+        <item quantity="other">%1$d Videos zu %2$s hinzugefügt.</item>
+    </plurals>
+
+    <!-- Privacy -->
+    <string name="settings_privacy">Verlauf und Privatsphäre</string>
+    <string name="settings_incognito">Inkognito</string>
+    <string name="settings_incognito_hint">Speichert weder Verlauf noch Fortsetzungspunkte oder Suchen, bis du es ausschaltest oder die App neu startest.</string>
+    <string name="settings_watch_history">Wiedergabeverlauf</string>
+    <string name="settings_resume">Dort weitermachen, wo ich aufgehört habe</string>
+    <string name="settings_search_history">Suchverlauf</string>
+    <string name="settings_clear_positions">Fortsetzungspunkte löschen</string>
+    <string name="settings_clear_positions_confirm">Für alle Videos vergessen, wo du aufgehört hast? Der Wiedergabeverlauf bleibt erhalten.</string>
+    <string name="settings_clear_searches">Suchverlauf löschen</string>
+    <string name="settings_clear_searches_confirm">Alle bisherigen Suchen entfernen?</string>
+    <string name="incognito_chip">Inkognito</string>
+    <string name="incognito_off">Inkognito ausschalten</string>
+    <plurals name="playlist_add_title">
+        <item quantity="one">Zu Playlist hinzufügen</item>
+        <item quantity="other">%1$d Videos zu Playlist hinzufügen</item>
     </plurals>
 </resources>

@@ -206,6 +206,9 @@ interface PlaylistDao {
     @Query("DELETE FROM playlists WHERE id = :playlistId")
     suspend fun delete(playlistId: Long)
 
+    @Query("SELECT * FROM playlists WHERE id = :playlistId")
+    fun observe(playlistId: Long): Flow<PlaylistEntity?>
+
     @Query(
         """
         SELECT pl.id, pl.name, pl.updated_at,
@@ -218,9 +221,10 @@ interface PlaylistDao {
 
     @Query(
         """
-        SELECT i.id AS item_id, i.position, v.*, p.position_ms FROM playlist_items i
+        SELECT i.id AS item_id, i.position, v.*, p.position_ms, h.finished_at FROM playlist_items i
         JOIN videos v ON v.id = i.video_id
         LEFT JOIN playback_positions p ON p.video_id = v.id
+        LEFT JOIN watch_history h ON h.video_id = v.id
         WHERE i.playlist_id = :playlistId ORDER BY i.position
         """,
     )

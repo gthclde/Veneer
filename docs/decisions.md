@@ -366,6 +366,20 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
     have a content type, and only dimmed rows get a graphics layer. Test APKs are now release
     builds (not debuggable): Compose runs much slower in debuggable builds, so the earlier test
     builds were slower than a release. R8 is still off (open item).
+- **2026-11-27 — Local playlists (step 5):** a Playlists tab (the home tabs scroll now: four
+  tabs and two icons do not fit a phone at a fixed width) and a playlist page with Play all,
+  Shuffle, Rename and Delete; entries can be moved up or down, removed, marked watched, and
+  playing one plays the playlist from there. "Add to playlist" is in every video menu, next to
+  the channel under the player (current video) and on the queue ("Save as playlist"); the
+  picker also creates new playlists. Reordering by dragging is not built yet (menu only).
+- **2026-11-27 — Privacy settings and incognito (step 5):** Settings has "History and privacy":
+  incognito, watch history, resume, search history, and clearing each of them. Incognito is
+  kept in memory only (brainstorm Q14: "for that session"), so it is off at every app start;
+  while on, an "Incognito" chip next to search shows it and turns it off with a tap.
+- **2026-11-27 — Releases skipped after merging several pull requests in a row:** runs for
+  master shared one concurrency group, and GitHub keeps only one waiting run per group, so
+  v0.7.0 and v0.7.1 were cancelled before they ran. Master pushes now get a group per commit;
+  the two runs were re-run one after the other.
 - **2026-11-26 — Search suggestions** come from YouTube's suggestion service
   (`suggestqueries-clients6.youtube.com`, what the web client uses), 250 ms after typing
   stops; it receives the typed text and the language, no cookies. Earlier searches from the

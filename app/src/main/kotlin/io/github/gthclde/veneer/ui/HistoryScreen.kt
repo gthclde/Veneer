@@ -91,6 +91,7 @@ fun HistoryScreen(
                     onOpenChannel = video.channelId?.let { id -> { onOpenChannel(id, video.channelName) } },
                     actions = listOf(
                         watchedAction(history, video, watched),
+                        addToPlaylistAction(video),
                         RowAction(stringResource(R.string.history_remove)) { scope.launch { history.removeFromHistory(video.id) } },
                     ),
                 )

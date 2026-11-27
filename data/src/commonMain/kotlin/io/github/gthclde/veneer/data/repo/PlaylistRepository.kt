@@ -19,6 +19,19 @@ class PlaylistRepository(
 
     fun observeEntries(playlistId: Long): Flow<List<PlaylistEntry>> = db.playlists().observeEntries(playlistId)
 
+    /** The playlist itself (name), or null once deleted. */
+    fun observePlaylist(playlistId: Long): Flow<PlaylistEntity?> = db.playlists().observe(playlistId)
+
+    /** Creates a playlist named [name] holding [videos]; returns its ID. */
+    suspend fun createWith(name: String, videos: List<VideoEntity>): Long {
+        var id = 0L
+        db.withWriteTransaction {
+            id = create(name)
+            add(id, videos)
+        }
+        return id
+    }
+
     suspend fun create(name: String): Long {
         val now = clock.nowMillis()
         return db.playlists().insert(PlaylistEntity(name = name.trim(), createdAt = now, updatedAt = now))
