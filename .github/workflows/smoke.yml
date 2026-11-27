@@ -8,6 +8,11 @@ on:
   schedule:
     - cron: '17 3 * * *' # 03:17 UTC every night
   workflow_dispatch:
+  # Changes to the smoke test itself are tried in their pull request.
+  pull_request:
+    paths:
+      - '.github/workflows/smoke.yml'
+      - 'app/src/test/kotlin/io/github/gthclde/veneer/smoke/**'
 
 concurrency:
   group: smoke
@@ -75,7 +80,7 @@ jobs:
           fi
 
       - name: Open or update the smoke-test issue
-        if: failure() && steps.smoke.outcome == 'failure'
+        if: failure() && steps.smoke.outcome == 'failure' && github.event_name != 'pull_request'
         run: |
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           gh label create smoke-test --color B60205 --description "Nightly check against live YouTube failed" 2>/dev/null || true
