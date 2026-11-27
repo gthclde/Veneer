@@ -36,10 +36,29 @@ class AppSettings(context: Context) : PrivacySettings {
      */
     override var incognito by mutableStateOf(false)
 
-    /** "original", a language code such as "de", or null to keep YouTube's choice. */
-    var audioLanguage: String?
-        get() = prefs.getString(KEY_AUDIO, AUDIO_ORIGINAL)
-        set(value) = prefs.edit { putString(KEY_AUDIO, value) }
+    /** Plays a video's original audio track when it has several (dubs); owner's rule, default on. */
+    var preferOriginalAudio: Boolean
+        get() = prefs.getBoolean(KEY_PREFER_ORIGINAL, true)
+        set(value) = prefs.edit { putBoolean(KEY_PREFER_ORIGINAL, value) }
+
+    /** A language code such as "de" for the audio track, used after the original; null = none. */
+    var preferredAudioLanguage: String?
+        get() = prefs.getString(KEY_AUDIO_LANGUAGE, null)
+        set(value) = prefs.edit { putString(KEY_AUDIO_LANGUAGE, value) }
+
+    /**
+     * What the adapter looks for, in order ("original+de"), or null to keep YouTube's choice.
+     * The original comes first when it is preferred: a preferred language then only picks a
+     * track for videos whose original cannot be told apart.
+     */
+    val audioPreference: String?
+        get() = listOfNotNull(AUDIO_ORIGINAL.takeIf { preferOriginalAudio }, preferredAudioLanguage)
+            .joinToString("+").ifEmpty { null }
+
+    /** Asks YouTube for search suggestions while typing (sends the typed text). Default on. */
+    var remoteSuggestions: Boolean
+        get() = prefs.getBoolean(KEY_REMOTE_SUGGESTIONS, true)
+        set(value) = prefs.edit { putBoolean(KEY_REMOTE_SUGGESTIONS, value) }
 
     /** Video quality the user picked in the player, or null for automatic. */
     var videoQuality: VideoQuality?
@@ -89,7 +108,9 @@ class AppSettings(context: Context) : PrivacySettings {
         private const val KEY_WATCH_HISTORY = "watch_history"
         private const val KEY_RESUME = "resume_playback"
         private const val KEY_SEARCH_HISTORY = "search_history"
-        private const val KEY_AUDIO = "audio_language"
+        private const val KEY_PREFER_ORIGINAL = "prefer_original_audio"
+        private const val KEY_AUDIO_LANGUAGE = "preferred_audio_language"
+        private const val KEY_REMOTE_SUGGESTIONS = "remote_suggestions"
         private const val KEY_QUALITY = "video_quality"
         private const val KEY_MOBILE_MAX = "mobile_data_max_quality"
         private const val KEY_SHOW_SHORTS = "show_shorts"

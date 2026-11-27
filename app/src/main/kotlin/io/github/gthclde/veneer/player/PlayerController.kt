@@ -324,7 +324,7 @@ class PlayerController(
             session = newSession
             // Open first: GeckoView.setSession would open an unopened session with a second,
             // default runtime.
-            newSession.open(start, settings.audioLanguage)
+            newSession.open(start, settings.audioPreference)
             view?.setSession(newSession.gecko)
             DebugLog.add("load ${item.videoId} start=${start ?: 0}s")
             fallbackJob = scope.launch {

@@ -535,7 +535,7 @@ private fun MainContent(
     modifier: Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val search = remember { SearchModel(http, searchHistory, subscriptions, scope) }
+    val search = remember { SearchModel(http, searchHistory, subscriptions, settings, scope) }
     val openChannel = { id: String, name: String? -> navigator.open(Route.Channel(id, name)) }
     // Each page keeps its scroll position and tab while another page is on top of it.
     val pageStates = rememberSaveableStateHolder()
@@ -553,7 +553,7 @@ private fun MainContent(
                 modifier = modifier,
             )
             Route.Search -> SearchScreen(search, searchHistory, watchHistory, player, openChannel, onBack = navigator::back, modifier)
-            Route.Settings -> SettingsScreen(settings, refresher, watchHistory, searchHistory, onOpenDiagnostics, onBack = navigator::back, modifier)
+            Route.Settings -> SettingsScreen(settings, player, refresher, watchHistory, searchHistory, onOpenDiagnostics, onBack = navigator::back, modifier)
             is Route.Channel -> ChannelScreen(route.channelId, route.name, http, subscriptions, refresher, watchHistory, player, onBack = navigator::back, modifier)
             is Route.Playlist -> PlaylistScreen(route.playlistId, playlists, watchHistory, player, openChannel, onBack = navigator::back, modifier)
         }
