@@ -380,6 +380,19 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   master shared one concurrency group, and GitHub keeps only one waiting run per group, so
   v0.7.0 and v0.7.1 were cancelled before they ran. Master pushes now get a group per commit;
   the two runs were re-run one after the other.
+- **2026-11-27 — Settings (step 6):**
+  - *Audio:* "Prefer original audio" (default on, owner's rule) and an optional preferred
+    language. The adapter tries them in order (`#veneer=audio:original+de`): the original
+    first, so a preferred language only picks the track where the original cannot be told
+    apart; with the original switched off, the preferred language is tried first. No match
+    keeps YouTube's choice.
+  - *Video quality:* the player's choice (now also in Settings) and the data saver ("On
+    mobile data, at most", off by default, brainstorm Q16). Audio is never lowered; the
+    background still drops video to the lowest step.
+  - *Search:* "Suggestions from YouTube" can be switched off (earlier searches are still
+    suggested), as announced in step 4.
+  - *App language:* opens Android's per-app language page (English or German); the build
+    already generates the locale list.
 - **2026-11-26 — Search suggestions** come from YouTube's suggestion service
   (`suggestqueries-clients6.youtube.com`, what the web client uses), 250 ms after typing
   stops; it receives the typed text and the language, no cookies. Earlier searches from the

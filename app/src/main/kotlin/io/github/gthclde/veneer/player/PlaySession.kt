@@ -101,7 +101,7 @@ class PlaySession(
     /** True while the page's adapter can be reached; commands sent otherwise go nowhere. */
     val connected: Boolean get() = port != null && !closed
 
-    /** Opens the watch page. [audio] is "original", a language code, or null for YouTube's choice. */
+    /** [audio]: what the adapter looks for, in order ("original+de"); null keeps YouTube's choice. */
     fun open(startSeconds: Long?, audio: String?) {
         gecko.open(host.runtime)
         gecko.setActive(true)

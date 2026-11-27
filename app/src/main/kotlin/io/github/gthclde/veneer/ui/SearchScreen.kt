@@ -58,6 +58,7 @@ import io.github.gthclde.veneer.data.repo.SearchHistoryRepository
 import io.github.gthclde.veneer.data.repo.SubscriptionRepository
 import io.github.gthclde.veneer.diagnostics.DebugLog
 import io.github.gthclde.veneer.feed.YouTubeHttp
+import io.github.gthclde.veneer.player.AppSettings
 import io.github.gthclde.veneer.player.PlayerController
 import io.github.gthclde.veneer.web.RemoteChannel
 import io.github.gthclde.veneer.web.SearchItem
@@ -86,6 +87,7 @@ class SearchModel(
     private val http: YouTubeHttp,
     private val history: SearchHistoryRepository,
     private val subscriptions: SubscriptionRepository,
+    private val settings: AppSettings,
     private val scope: CoroutineScope,
 ) {
     val field = TextFieldState()
@@ -149,7 +151,7 @@ class SearchModel(
     }
 
     suspend fun loadSuggestions(typed: String) {
-        remoteSuggestions = if (typed.isBlank()) emptyList() else {
+        remoteSuggestions = if (typed.isBlank() || !settings.remoteSuggestions) emptyList() else {
             try {
                 http.suggestions(typed)
             } catch (e: CancellationException) {

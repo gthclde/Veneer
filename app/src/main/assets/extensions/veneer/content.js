@@ -280,8 +280,10 @@ function hookVideo(v) {
   });
 }
 
-// Audio language: launch.audio is "original", a language code such as "de", or absent
-// (leave YouTube's choice, which follows the browser language and may be an automatic dub).
+// Audio language: launch.audio lists what to look for, in order, joined by "+": "original"
+// and/or a language code such as "de" ("original+de"). The first that matches a track wins;
+// none matching, or launch.audio absent, leaves YouTube's choice (which follows the browser
+// language and may be an automatic dub).
 // YouTube applies its own track choice once playback has started, overriding anything set
 // earlier, so the switch waits for real playback and is checked and retried afterwards.
 let audioState = "idle"; // idle -> waiting -> done
@@ -290,16 +292,24 @@ let audioTargetId = null;
 function trackLangId(t) {
   try { return typeof t.getLanguageInfo === "function" ? pageJson(t.getLanguageInfo())?.id ?? null : null; } catch (e) { return null; }
 }
-function resolveAudioTarget(ids) {
-  if (launch.audio === "original") {
+function resolveOneAudioTarget(wanted, ids) {
+  if (wanted === "original") {
     const pr = pageJson(page.ytInitialPlayerResponse);
     const formats = pr?.streamingData?.adaptiveFormats || [];
     const original = formats.find((f) => f.audioTrack && audioContent(f.xtags) === "original");
-    return original?.audioTrack?.id || null;
+    const id = original?.audioTrack?.id || null;
+    return id && ids.includes(id) ? id : null;
   }
   // A language code: exact id first ("de.4"), then the language part ("de" of "de-DE.3").
-  return ids.find((id) => id === launch.audio)
-    || ids.find((id) => id && id.split(/[.-]/)[0] === launch.audio) || null;
+  return ids.find((id) => id === wanted)
+    || ids.find((id) => id && id.split(/[.-]/)[0] === wanted) || null;
+}
+function resolveAudioTarget(ids) {
+  for (const wanted of (launch.audio || "").split("+").filter(Boolean)) {
+    const id = resolveOneAudioTarget(wanted, ids);
+    if (id) return id;
+  }
+  return null;
 }
 function applyAudioPreference(v) {
   if (!launch.audio || audioState === "done" || audioState === "waiting") return;

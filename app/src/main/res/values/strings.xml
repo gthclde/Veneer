@@ -175,6 +175,24 @@
     <string name="settings_clear_searches_confirm">Remove all earlier searches?</string>
     <string name="incognito_chip">Incognito</string>
     <string name="incognito_off">Turn off incognito</string>
+
+    <!-- Settings: playback, search, language -->
+    <string name="settings_app_language">App language</string>
+    <string name="settings_playback">Playback</string>
+    <string name="settings_prefer_original">Prefer original audio</string>
+    <string name="settings_prefer_original_hint">When a video has several audio tracks (dubs), play the one it was made in.</string>
+    <string name="settings_audio_language">Preferred audio language</string>
+    <string name="settings_audio_language_hint">Plays this track when a video has it.</string>
+    <string name="settings_audio_language_hint_after_original">Used when the original track cannot be told apart.</string>
+    <string name="settings_none">None</string>
+    <string name="settings_video_quality">Video quality</string>
+    <string name="settings_video_quality_hint">Also set from the player. Audio quality is never lowered.</string>
+    <string name="settings_mobile_quality">On mobile data, at most</string>
+    <string name="settings_mobile_quality_hint">Data saver: caps video quality on metered connections.</string>
+    <string name="settings_no_limit">No limit</string>
+    <string name="settings_search">Search</string>
+    <string name="settings_remote_suggestions">Suggestions from YouTube</string>
+    <string name="settings_remote_suggestions_hint">Sends what you type to YouTube while you type. Earlier searches are always suggested.</string>
     <plurals name="playlist_add_title">
         <item quantity="one">Add to playlist</item>
         <item quantity="other">Add %1$d videos to playlist</item>

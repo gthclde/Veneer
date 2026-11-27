@@ -1,5 +1,13 @@
 package io.github.gthclde.veneer.ui
 
+import java.util.Locale
+import io.github.gthclde.veneer.player.VideoQuality
+import io.github.gthclde.veneer.player.PlayerController
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import android.provider.Settings
+import android.net.Uri
+import android.content.Intent
 import androidx.compose.foundation.clickable
 import io.github.gthclde.veneer.data.repo.SearchHistoryRepository
 import io.github.gthclde.veneer.data.repo.HistoryRepository
@@ -40,10 +48,11 @@ import io.github.gthclde.veneer.feed.FeedRefresher
 import io.github.gthclde.veneer.player.AppSettings
 import io.github.gthclde.veneer.player.ThemeMode
 
-/** The app's settings. Starts with appearance and feed; Phase 2 step 6 adds the rest. */
+/** The app's settings (Phase 2 step 6). */
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
+    player: PlayerController,
     refresher: FeedRefresher,
     watchHistory: HistoryRepository,
     searchHistory: SearchHistoryRepository,
@@ -57,6 +66,14 @@ fun SettingsScreen(
     var recordWatches by remember { mutableStateOf(settings.watchHistoryEnabled) }
     var resume by remember { mutableStateOf(settings.resumePlaybackEnabled) }
     var recordSearches by remember { mutableStateOf(settings.searchHistoryEnabled) }
+    var preferOriginal by remember { mutableStateOf(settings.preferOriginalAudio) }
+    var audioLanguage by remember { mutableStateOf(settings.preferredAudioLanguage) }
+    var quality by remember { mutableStateOf(settings.videoQuality) }
+    var mobileCap by remember { mutableStateOf(settings.mobileDataMaxQuality) }
+    var remoteSuggestions by remember { mutableStateOf(settings.remoteSuggestions) }
+    val context = LocalContext.current
+    // The app's current language, observed so the page follows a language change.
+    val locale = LocalConfiguration.current.locales[0]
     var confirm by remember { mutableStateOf<ClearAction?>(null) }
     val scope = rememberCoroutineScope()
     Column(modifier) {
@@ -85,6 +102,52 @@ fun SettingsScreen(
                     }
                 }
             }
+            // Android's own per-app language page (English or German, or as the system).
+            ClickRow(stringResource(R.string.settings_app_language), locale.getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }) {
+                context.startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+            }
+
+            SectionTitle(R.string.settings_playback)
+            SwitchRow(stringResource(R.string.settings_prefer_original), preferOriginal, stringResource(R.string.settings_prefer_original_hint)) {
+                preferOriginal = it
+                settings.preferOriginalAudio = it
+            }
+            val none = stringResource(R.string.settings_none)
+            ChoiceRow(
+                label = stringResource(R.string.settings_audio_language),
+                hint = stringResource(if (preferOriginal) R.string.settings_audio_language_hint_after_original else R.string.settings_audio_language_hint),
+                options = listOf<String?>(null) + AUDIO_LANGUAGES,
+                selected = audioLanguage,
+                optionLabel = { code -> code?.let { Locale.forLanguageTag(it).getDisplayLanguage(locale).replaceFirstChar { c -> c.titlecase(locale) } } ?: none },
+            ) {
+                audioLanguage = it
+                settings.preferredAudioLanguage = it
+            }
+            val auto = stringResource(R.string.player_quality_auto)
+            ChoiceRow(
+                label = stringResource(R.string.settings_video_quality),
+                hint = stringResource(R.string.settings_video_quality_hint),
+                options = listOf<VideoQuality?>(null) + VideoQuality.menu,
+                selected = quality,
+                optionLabel = { it?.label ?: auto },
+            ) {
+                quality = it
+                player.setQuality(it)
+            }
+            val noLimit = stringResource(R.string.settings_no_limit)
+            ChoiceRow(
+                label = stringResource(R.string.settings_mobile_quality),
+                hint = stringResource(R.string.settings_mobile_quality_hint),
+                options = listOf<VideoQuality?>(null) + VideoQuality.menu,
+                selected = mobileCap,
+                optionLabel = { it?.label ?: noLimit },
+            ) {
+                mobileCap = it
+                settings.mobileDataMaxQuality = it
+                // Re-applies the effective quality to what is playing now.
+                player.setQuality(settings.videoQuality)
+            }
+
             SectionTitle(R.string.settings_feed)
             Row(
                 Modifier.fillMaxWidth()
@@ -107,6 +170,12 @@ fun SettingsScreen(
                 hideWatched = it
                 settings.hideWatched = it
             }
+            SectionTitle(R.string.settings_search)
+            SwitchRow(stringResource(R.string.settings_remote_suggestions), remoteSuggestions, stringResource(R.string.settings_remote_suggestions_hint)) {
+                remoteSuggestions = it
+                settings.remoteSuggestions = it
+            }
+
             SectionTitle(R.string.settings_privacy)
             SwitchRow(stringResource(R.string.settings_incognito), settings.incognito, stringResource(R.string.settings_incognito_hint)) {
                 settings.incognito = it
@@ -194,6 +263,61 @@ private fun SwitchRow(label: String, checked: Boolean, hint: String? = null, onC
             checked = checked,
             onCheckedChange = null,
             colors = SwitchDefaults.colors(checkedTrackColor = Neon, checkedThumbColor = MaterialTheme.colorScheme.background),
+        )
+    }
+}
+
+/** Audio languages offered besides "none": the most common YouTube dubbing languages. */
+private val AUDIO_LANGUAGES = listOf("en", "de", "fr", "es", "it", "pt", "nl", "pl", "ru", "uk", "tr", "ar", "hi", "id", "ja", "ko", "zh")
+
+@Composable
+private fun ClickRow(label: String, value: String?, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Text(label)
+        value?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+}
+
+/** A setting with a few choices: shows the current one, a tap opens the list. */
+@Composable
+private fun <T> ChoiceRow(
+    label: String,
+    hint: String?,
+    options: List<T>,
+    selected: T,
+    optionLabel: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Text(label)
+        Text(optionLabel(selected), style = MaterialTheme.typography.bodySmall, color = NeonText)
+        hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(label) },
+            text = {
+                Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
+                    options.forEach { option ->
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .selectable(selected = option == selected, role = Role.RadioButton) {
+                                    open = false
+                                    onSelect(option)
+                                }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = option == selected, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = Neon))
+                            Text(optionLabel(option), modifier = Modifier.padding(start = 16.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }

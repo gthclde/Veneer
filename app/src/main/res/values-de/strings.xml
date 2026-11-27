@@ -167,6 +167,24 @@
     <string name="settings_clear_searches_confirm">Alle bisherigen Suchen entfernen?</string>
     <string name="incognito_chip">Inkognito</string>
     <string name="incognito_off">Inkognito ausschalten</string>
+
+    <!-- Settings: playback, search, language -->
+    <string name="settings_app_language">App-Sprache</string>
+    <string name="settings_playback">Wiedergabe</string>
+    <string name="settings_prefer_original">Originalton bevorzugen</string>
+    <string name="settings_prefer_original_hint">Hat ein Video mehrere Tonspuren (Synchronfassungen), wird die Originalfassung abgespielt.</string>
+    <string name="settings_audio_language">Bevorzugte Tonspur-Sprache</string>
+    <string name="settings_audio_language_hint">Spielt diese Tonspur ab, wenn ein Video sie hat.</string>
+    <string name="settings_audio_language_hint_after_original">Gilt, wenn sich die Originalfassung nicht erkennen lässt.</string>
+    <string name="settings_none">Keine</string>
+    <string name="settings_video_quality">Videoqualität</string>
+    <string name="settings_video_quality_hint">Auch im Player einstellbar. Die Tonqualität wird nie gesenkt.</string>
+    <string name="settings_mobile_quality">Bei mobilen Daten höchstens</string>
+    <string name="settings_mobile_quality_hint">Datensparen: begrenzt die Videoqualität bei getakteten Verbindungen.</string>
+    <string name="settings_no_limit">Keine Grenze</string>
+    <string name="settings_search">Suche</string>
+    <string name="settings_remote_suggestions">Vorschläge von YouTube</string>
+    <string name="settings_remote_suggestions_hint">Sendet beim Tippen den Text an YouTube. Frühere Suchen werden immer vorgeschlagen.</string>
     <plurals name="playlist_add_title">
         <item quantity="one">Zu Playlist hinzufügen</item>
         <item quantity="other">%1$d Videos zu Playlist hinzufügen</item>
