@@ -302,7 +302,7 @@ private fun Results(
                     }
                 }
                 if (results.value.hasMore) {
-                    item(key = "more") { LoadMoreFooter(model.more, loaded = results.value.items.size, onLoad = model::loadMore) }
+                    item(key = "more") { LoadMoreFooter(model.more, next = results.value.continuation, onLoad = model::loadMore) }
                 }
             }
         }
@@ -340,13 +340,14 @@ private fun ChannelRow(channel: RemoteChannel, onClick: () -> Unit) {
  * loads, a retry button when it failed.
  */
 @Composable
-fun LoadMoreFooter(state: Load<Unit>, loaded: Int, onLoad: () -> Unit) {
+fun LoadMoreFooter(state: Load<Unit>, next: String?, onLoad: () -> Unit) {
     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
         if (state == Load.Failed) {
             Button(onClick = onLoad) { Text(stringResource(R.string.retry)) }
         } else {
-            // Keyed on the item count: if a short page leaves the footer in view, it asks again.
-            LaunchedEffect(loaded) { onLoad() }
+            // Keyed on the next-page token: each loaded part brings a new one, so the footer
+            // asks again even when it stays in view (a part with only known items, for one).
+            LaunchedEffect(next) { onLoad() }
             CircularProgressIndicator(color = Neon)
         }
     }

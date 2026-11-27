@@ -167,7 +167,7 @@ private fun ChannelContent(
             )
         }
         if (page.hasMore) {
-            item(key = "more") { LoadMoreFooter(more, loaded = page.videos.size, onLoad = onLoadMore) }
+            item(key = "more") { LoadMoreFooter(more, next = page.continuation, onLoad = onLoadMore) }
         }
     }
 }

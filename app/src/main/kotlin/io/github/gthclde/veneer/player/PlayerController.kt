@@ -84,6 +84,10 @@ class PlayerController(
     private var view: GeckoView? = null
     private var loadJob: Job? = null
     private var fallbackJob: Job? = null
+    private var playWatchdog: Job? = null
+    /** Revivals since playback last ran; reset by playing. */
+    private var revivals = 0
+    private var revivedUid: Long? = null
 
     // Per load of the current item.
     private var metadata: PageEvent.Metadata? = null
@@ -174,10 +178,48 @@ class PlayerController(
     // ---- playback ----
 
     override fun play() {
-        when (_state.value.phase) {
-            Phase.Idle, Phase.Ended -> if (session == null) loadCurrent() else session?.play()
-            else -> session?.play()
+        val current = session
+        val phase = _state.value.phase
+        when {
+            current == null && (phase == Phase.Idle || phase == Phase.Ended) -> loadCurrent()
+            // A long pause in the background can cost the page: Android may kill Gecko's
+            // content process, and YouTube's stream links expire after some hours.
+            current == null || !current.connected -> revive("page gone")
+            else -> {
+                current.play()
+                if (phase == Phase.Paused) watchPlay(current)
+            }
         }
+    }
+
+    /** If pressing play does not start playback soon, the page is reloaded where it was. */
+    private fun watchPlay(target: PlaySession) {
+        playWatchdog?.cancel()
+        playWatchdog = scope.launch {
+            delay(PLAY_WATCHDOG_MS)
+            if (session === target && _state.value.phase == Phase.Paused) revive("play did not start within ${PLAY_WATCHDOG_MS / 1000} s")
+        }
+    }
+
+    /** Loads the current video again in a fresh session, at the position it was paused at. */
+    private fun revive(why: String) {
+        val item = _state.value.queue.current ?: return
+        val position = _state.value.positionSec.toLong()
+        if (item.uid != revivedUid) {
+            revivedUid = item.uid
+            revivals = 0
+        }
+        // A page that dies again and again is not brought back endlessly: show it instead.
+        if (++revivals > MAX_REVIVALS) {
+            showPage("not reviving again ($why)")
+            return
+        }
+        DebugLog.add("reviving ${item.videoId} at ${position}s: $why")
+        _state.update {
+            it.copy(queue = it.queue.updated(item.uid) { q -> q.copy(startSeconds = position, resume = false) })
+        }
+        botRetryDone = false
+        loadCurrent()
     }
 
     override fun pause() {
@@ -248,6 +290,7 @@ class PlayerController(
     private fun loadCurrent() {
         loadJob?.cancel()
         fallbackJob?.cancel()
+        playWatchdog?.cancel()
         val item = _state.value.queue.current
         _state.update {
             it.copy(
@@ -319,6 +362,8 @@ class PlayerController(
             }
             is PageEvent.AdShowing -> _state.update { it.copy(adShowing = event.showing) }
             is PageEvent.ConsentShown -> if (_state.value.phase == Phase.Loading) showPage("consent ${event.kind}")
+            // Playing: come back right away. Paused: the next play reloads (see play()).
+            is PageEvent.Died -> if (_state.value.phase == Phase.Playing || _state.value.phase == Phase.Loading) revive(event.reason)
         }
     }
 
@@ -410,6 +455,10 @@ class PlayerController(
                 progress.paused -> Phase.Paused
                 else -> Phase.Playing
             }
+            if (phase == Phase.Playing) {
+                playWatchdog?.cancel()
+                revivals = 0
+            }
             it.copy(
                 phase = phase,
                 positionSec = progress.positionSec ?: it.positionSec,
@@ -464,6 +513,8 @@ class PlayerController(
 
     companion object {
         private const val FALLBACK_AFTER_MS = 15_000L
+        private const val PLAY_WATCHDOG_MS = 5_000L
+        private const val MAX_REVIVALS = 2
         private const val POSITION_SAVE_INTERVAL_MS = 5_000L
     }
 }

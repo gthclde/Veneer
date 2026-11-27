@@ -70,7 +70,7 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
         val token = page.continuation ?: return page
         val client = page.client ?: return page
         val more = PageParsers.continuation(post("search", token, client))
-        return page.copy(items = (page.items + more.items).distinctBy { with(PageParsers) { it.key } }, continuation = more.continuation.takeIf { more.items.isNotEmpty() })
+        return page.copy(items = (page.items + more.items).distinctBy { with(PageParsers) { it.key } }, continuation = more.continuation.takeIf { more.items.isNotEmpty() && it != token })
     }
 
     /** Older videos of a channel, the next part of its Videos tab. */
@@ -81,7 +81,7 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
         val videos = more.items.filterIsInstance<SearchItem.Video>().map { it.video }
         return page.copy(
             videos = (page.videos + videos).distinctBy { it.id },
-            continuation = more.continuation.takeIf { videos.isNotEmpty() },
+            continuation = more.continuation.takeIf { videos.isNotEmpty() && it != token },
         )
     }
 
