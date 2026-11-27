@@ -13,6 +13,7 @@ on:
     paths:
       - '.github/workflows/smoke.yml'
       - 'app/src/test/kotlin/io/github/gthclde/veneer/smoke/**'
+      - 'app/build.gradle.kts'
 
 concurrency:
   group: smoke

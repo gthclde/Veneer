@@ -146,6 +146,13 @@ androidComponents {
 val smoke = providers.gradleProperty("veneer.smoke").orElse("false")
 tasks.withType<Test>().configureEach {
     systemProperty("veneer.smoke", smoke.get())
+    // In smoke runs, every check's result (and why one was skipped) goes to the log.
+    if (smoke.get() == "true") {
+        testLogging {
+            events("passed", "skipped", "failed")
+            exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        }
+    }
 }
 
 composeCompiler {
