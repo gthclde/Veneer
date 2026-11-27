@@ -73,6 +73,18 @@ data class HistoryEntity(
     @PrimaryKey @ColumnInfo(name = "video_id") val videoId: String,
     @ColumnInfo(name = "last_watched_at") val lastWatchedAt: Long,
     @ColumnInfo(name = "watch_count") val watchCount: Int,
+    /**
+     * When the video was fully watched (played to the end, or marked by hand); null while it
+     * is only started. Added in schema 2.
+     */
+    @ColumnInfo(name = "finished_at") val finishedAt: Long? = null,
+)
+
+/** A video the owner swiped away in the feed ("not interested"); feed only. Schema 2. */
+@Entity(tableName = "feed_hidden")
+data class FeedHiddenEntity(
+    @PrimaryKey @ColumnInfo(name = "video_id") val videoId: String,
+    @ColumnInfo(name = "hidden_at") val hiddenAt: Long,
 )
 
 /** Resume position. Kept apart from history: it has its own setting and its own clear button. */

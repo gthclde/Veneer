@@ -73,6 +73,11 @@ class AppSettings(context: Context) : PrivacySettings {
             )
         }
 
+    /** Leaves fully watched videos out of the feed (issue #15). */
+    var hideWatched: Boolean
+        get() = prefs.getBoolean(KEY_HIDE_WATCHED, false)
+        set(value) = prefs.edit { putBoolean(KEY_HIDE_WATCHED, value) }
+
     companion object {
         const val AUDIO_ORIGINAL = "original"
         private const val KEY_WATCH_HISTORY = "watch_history"
@@ -84,6 +89,7 @@ class AppSettings(context: Context) : PrivacySettings {
         private const val KEY_MOBILE_MAX = "mobile_data_max_quality"
         private const val KEY_SHOW_SHORTS = "show_shorts"
         private const val KEY_THEME = "theme"
+        private const val KEY_HIDE_WATCHED = "hide_watched"
     }
 }
 

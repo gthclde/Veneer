@@ -1,5 +1,6 @@
 package io.github.gthclde.veneer.data
 
+import io.github.gthclde.veneer.data.db.Progress
 import io.github.gthclde.veneer.data.repo.HistoryRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -119,5 +120,52 @@ class HistoryRepositoryTest {
         repo.savePosition("a", 120_000)
         repo.forgetPosition("a")
         assertNull(repo.resumePositionMs("a", null))
+    }
+
+    @Test
+    fun playingToTheEndMarksFinishedAndForgetsThePosition() = runTest {
+        repo.onPlaybackStarted(video("a"))
+        repo.savePosition("a", 60_000)
+        repo.onPlaybackFinished("a")
+
+        val entry = repo.observeHistory().first().single()
+        assertEquals(clock.now, entry.finishedAt)
+        assertEquals(null, entry.positionMs)
+    }
+
+    @Test
+    fun incognitoDoesNotMarkFinishedButAnExplicitMarkDoes() = runTest {
+        settings.incognito = true
+        repo.onPlaybackFinished("a")
+        assertTrue(repo.observeHistory().first().isEmpty())
+
+        repo.markWatched(video("a"))
+        assertEquals(listOf("a"), repo.observeHistory().first().map { it.video.id })
+    }
+
+    @Test
+    fun unwatchedRemovesOnlyWhatTheMarkAdded() = runTest {
+        repo.markWatched(video("never-played"))
+        repo.onPlaybackStarted(video("played"))
+        repo.markWatched(video("played"))
+        repo.savePosition("played", 1_000)
+
+        repo.markUnwatched("never-played")
+        repo.markUnwatched("played")
+
+        val entries = repo.observeHistory().first()
+        assertEquals(listOf("played"), entries.map { it.video.id }, "a played video stays in the history")
+        assertEquals(null, entries.single().finishedAt)
+        assertEquals(null, entries.single().positionMs)
+    }
+
+    @Test
+    fun progressOfListedVideos() = runTest {
+        repo.onPlaybackStarted(video("a"))
+        repo.savePosition("a", 30_000)
+        repo.markWatched(video("b"))
+
+        val progress = repo.observeProgress(listOf("a", "b", "c")).first()
+        assertEquals(mapOf("a" to Progress(30_000, false), "b" to Progress(null, true)), progress)
     }
 }

@@ -103,6 +103,22 @@
     <string name="theme_dark">Dunkel</string>
     <string name="settings_feed">Feed</string>
     <string name="settings_about">Über</string>
+
+    <!-- Watched, hidden, history -->
+    <string name="video_mark_watched">Als gesehen markieren</string>
+    <string name="video_mark_unwatched">Als nicht gesehen markieren</string>
+    <string name="video_hide">Im Feed ausblenden</string>
+    <string name="video_unhide">Im Feed wieder zeigen</string>
+    <string name="feed_hide_watched">Gesehene Videos ausblenden</string>
+    <string name="feed_show_hidden">Ausgeblendete Videos zeigen</string>
+    <string name="tab_history">Verlauf</string>
+    <string name="history_empty">Hier erscheinen Videos, die du abspielst.</string>
+    <string name="history_remove">Aus dem Verlauf entfernen</string>
+    <string name="history_clear">Wiedergabeverlauf löschen</string>
+    <string name="history_clear_confirm">Alle Videos aus dem Wiedergabeverlauf entfernen? Fortsetzungspunkte bleiben erhalten.</string>
+    <string name="history_clear_do">Löschen</string>
+    <string name="swipe_hide">Ausblenden</string>
+    <string name="swipe_watched">Gesehen</string>
     <plurals name="video_views">
         <item quantity="one">%1$s Aufruf</item>
         <item quantity="other">%1$s Aufrufe</item>

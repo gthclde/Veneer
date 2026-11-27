@@ -1,5 +1,6 @@
 package io.github.gthclde.veneer.data.db
 
+import androidx.room3.AutoMigration
 import androidx.room3.ConstructedBy
 import androidx.room3.Database
 import androidx.room3.RoomDatabase
@@ -16,9 +17,12 @@ import androidx.room3.RoomDatabaseConstructor
         PlaylistItemEntity::class,
         SavedPlaylistEntity::class,
         SearchEntity::class,
+        FeedHiddenEntity::class,
     ],
-    version = 1,
+    // 2: watch_history.finished_at, feed_hidden (watched / not interested, issue #15).
+    version = 2,
     exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 @ConstructedBy(VeneerDatabaseConstructor::class)
 abstract class VeneerDatabase : RoomDatabase() {
@@ -30,6 +34,7 @@ abstract class VeneerDatabase : RoomDatabase() {
     abstract fun playlists(): PlaylistDao
     abstract fun savedPlaylists(): SavedPlaylistDao
     abstract fun searches(): SearchDao
+    abstract fun hidden(): FeedHiddenDao
 
     companion object {
         const val FILE_NAME = "veneer.db"

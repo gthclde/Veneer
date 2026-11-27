@@ -110,6 +110,22 @@
     <string name="theme_dark">Dark</string>
     <string name="settings_feed">Feed</string>
     <string name="settings_about">About</string>
+
+    <!-- Watched, hidden, history -->
+    <string name="video_mark_watched">Mark as watched</string>
+    <string name="video_mark_unwatched">Mark as unwatched</string>
+    <string name="video_hide">Hide from feed</string>
+    <string name="video_unhide">Show in feed again</string>
+    <string name="feed_hide_watched">Hide watched videos</string>
+    <string name="feed_show_hidden">Show hidden videos</string>
+    <string name="tab_history">History</string>
+    <string name="history_empty">Videos you play appear here.</string>
+    <string name="history_remove">Remove from history</string>
+    <string name="history_clear">Clear watch history</string>
+    <string name="history_clear_confirm">Remove all videos from the watch history? Resume positions are kept.</string>
+    <string name="history_clear_do">Clear</string>
+    <string name="swipe_hide">Hide</string>
+    <string name="swipe_watched">Watched</string>
     <plurals name="video_views">
         <item quantity="one">%1$s view</item>
         <item quantity="other">%1$s views</item>

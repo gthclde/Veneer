@@ -53,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.github.gthclde.veneer.R
+import io.github.gthclde.veneer.data.repo.HistoryRepository
 import io.github.gthclde.veneer.data.repo.SearchHistoryRepository
 import io.github.gthclde.veneer.data.repo.SubscriptionRepository
 import io.github.gthclde.veneer.diagnostics.DebugLog
@@ -169,6 +170,7 @@ class SearchModel(
 fun SearchScreen(
     model: SearchModel,
     history: SearchHistoryRepository,
+    watchHistory: HistoryRepository,
     player: PlayerController,
     onOpenChannel: (channelId: String, name: String?) -> Unit,
     onBack: () -> Unit,
@@ -230,7 +232,7 @@ fun SearchScreen(
                 focusManager.clearFocus()
             }, modifier = Modifier.weight(1f))
         } else {
-            Results(model, player, onOpenChannel, Modifier.weight(1f))
+            Results(model, watchHistory, player, onOpenChannel, Modifier.weight(1f))
         }
     }
 }
@@ -269,6 +271,7 @@ private fun SuggestionRow(text: String, icon: Int, onPick: () -> Unit, onFill: (
 @Composable
 private fun Results(
     model: SearchModel,
+    watchHistory: HistoryRepository,
     player: PlayerController,
     onOpenChannel: (channelId: String, name: String?) -> Unit,
     modifier: Modifier,
@@ -282,6 +285,8 @@ private fun Results(
                 Centered(modifier) { Text(stringResource(R.string.search_no_results)) }
                 return
             }
+            val ids = remember(results.value) { results.value.items.filterIsInstance<SearchItem.Video>().map { it.video.id } }
+            val progress = rememberProgress(watchHistory, ids)
             LazyColumn(modifier.fillMaxWidth()) {
                 items(results.value.items, key = { it.key }) { item ->
                     when (item) {
@@ -289,9 +294,12 @@ private fun Results(
                         is SearchItem.Video -> {
                             val video = item.video
                             val entity = video.toEntity()
+                            val watched = progress[video.id]?.finished == true
                             VideoRow(
                                 video = entity,
-                                positionMs = null,
+                                positionMs = progress[video.id]?.positionMs,
+                                watched = watched,
+                                actions = listOf(watchedAction(watchHistory, entity, watched)),
                                 details = video.detailsLine(),
                                 onPlay = { player.playNow(listOf(player.queueItem(entity))) },
                                 onPlayNext = { player.playNext(listOf(player.queueItem(entity))) },

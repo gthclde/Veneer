@@ -89,6 +89,25 @@ class SubscriptionRepositoryTest {
     }
 
     @Test
+    fun hiddenAndWatchedVideosCanBeLeftOutOfTheFeed() = runTest {
+        val history = HistoryRepository(db, FakeSettings(), clock)
+        repo.subscribe("A", "Alpha")
+        repo.storeFeed("A", listOf(video("a1", "A", publishedAt = 1), video("a2", "A", publishedAt = 2), video("a3", "A", publishedAt = 3)))
+        repo.hideFromFeed("a3")
+        history.markWatched(video("a2", "A", publishedAt = 2))
+
+        assertEquals(listOf("a2", "a1"), repo.observeFeed().first().map { it.video.id })
+        assertEquals(listOf("a1"), repo.observeFeed(hideWatched = true).first().map { it.video.id })
+        val all = repo.observeFeed(showHidden = true).first()
+        assertEquals(listOf("a3", "a2", "a1"), all.map { it.video.id })
+        assertTrue(all.first().hidden)
+        assertTrue(all[1].watched)
+
+        repo.showInFeed("a3")
+        assertEquals(listOf("a3", "a2", "a1"), repo.observeFeed().first().map { it.video.id })
+    }
+
+    @Test
     fun refreshBookkeeping() = runTest {
         repo.subscribe("A", "Alpha")
         repo.subscribe("B", "Beta")

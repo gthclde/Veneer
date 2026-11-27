@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -38,9 +39,13 @@ import io.github.gthclde.veneer.web.RemoteVideo
 /** Thumbnail of a video, from YouTube's image server (no cookies are sent). */
 fun thumbnailUrl(videoId: String) = "https://i.ytimg.com/vi/$videoId/mqdefault.jpg"
 
+/** One more entry in a video's menu. */
+class RowAction(val label: String, val onClick: () -> Unit)
+
 /**
  * A video in a list: thumbnail with progress, title, channel, age, and a menu. [details]
- * replaces the channel and age line (pages from YouTube bring their own wording).
+ * replaces the channel and age line (pages from YouTube bring their own wording). A
+ * [watched] video shows a full progress bar; [dimmed] marks one hidden from the feed.
  */
 @Composable
 fun VideoRow(
@@ -51,10 +56,17 @@ fun VideoRow(
     onEnqueue: () -> Unit,
     details: String? = null,
     onOpenChannel: (() -> Unit)? = null,
+    watched: Boolean = false,
+    dimmed: Boolean = false,
+    actions: List<RowAction> = emptyList(),
 ) {
     var menu by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onPlay).padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .clickable(onClick = onPlay)
+            .alpha(if (dimmed) 0.45f else 1f)
+            .padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.Top,
     ) {
         Box(Modifier.width(160.dp).aspectRatio(16f / 9f).background(Color.Black)) {
@@ -65,8 +77,12 @@ fun VideoRow(
                 modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
             )
             val duration = video.durationSeconds
-            if (positionMs != null && duration != null && duration > 0) {
-                val fraction = (positionMs / 1000f / duration).coerceIn(0f, 1f)
+            val fraction = when {
+                watched -> 1f
+                positionMs != null && duration != null && duration > 0 -> (positionMs / 1000f / duration).coerceIn(0f, 1f)
+                else -> null
+            }
+            if (fraction != null) {
                 // A light track under the neon bar, so even a little progress stands out.
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.35f)))
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(fraction).height(3.dp).background(NeonOnMedia))
@@ -107,6 +123,9 @@ fun VideoRow(
                 DropdownMenuItem(text = { Text(stringResource(R.string.video_enqueue)) }, onClick = { menu = false; onEnqueue() })
                 if (onOpenChannel != null) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.video_open_channel)) }, onClick = { menu = false; onOpenChannel() })
+                }
+                actions.forEach { action ->
+                    DropdownMenuItem(text = { Text(action.label) }, onClick = { menu = false; action.onClick() })
                 }
             }
         }

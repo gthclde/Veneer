@@ -1,5 +1,6 @@
 package io.github.gthclde.veneer.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -39,6 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.gthclde.veneer.R
 import io.github.gthclde.veneer.data.db.VideoEntity
+import io.github.gthclde.veneer.data.repo.HistoryRepository
 import io.github.gthclde.veneer.data.repo.SubscriptionRepository
 import io.github.gthclde.veneer.feed.FeedRefresher
 import io.github.gthclde.veneer.player.AppSettings
@@ -58,12 +63,17 @@ fun FeedScreen(
     subscriptions: SubscriptionRepository,
     refresher: FeedRefresher,
     settings: AppSettings,
+    history: HistoryRepository,
     onOpenChannel: (channelId: String, name: String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showShorts by remember { mutableStateOf(settings.showShorts) }
+    var hideWatched by remember { mutableStateOf(settings.hideWatched) }
+    var showHidden by rememberSaveable { mutableStateOf(false) }
     var shortsFeed by rememberSaveable { mutableStateOf(false) }
-    val feed by remember(shortsFeed) { subscriptions.observeFeed(shorts = shortsFeed) }.collectAsState(initial = null)
+    val feed by remember(shortsFeed, hideWatched, showHidden) {
+        subscriptions.observeFeed(shorts = shortsFeed, hideWatched = hideWatched, showHidden = showHidden)
+    }.collectAsState(initial = null)
     val channels by subscriptions.observeSubscriptions().collectAsState(initial = null)
     val progress by refresher.progress.collectAsState()
     val scope = rememberCoroutineScope()
@@ -83,16 +93,25 @@ fun FeedScreen(
                 )
             }
             Spacer(Modifier.weight(1f))
-            FeedMenu(showShorts) { on ->
-                showShorts = on
-                settings.showShorts = on
-                if (on) {
-                    // Fetch the channels' Shorts lists now rather than at the next refresh.
-                    scope.launch { refresher.refresh() }
-                } else {
-                    shortsFeed = false
-                }
-            }
+            FeedMenu(
+                switches = listOf(
+                    MenuSwitch(stringResource(R.string.feed_show_shorts), showShorts) { on ->
+                        showShorts = on
+                        settings.showShorts = on
+                        if (on) {
+                            // Fetch the channels' Shorts lists now rather than at the next refresh.
+                            scope.launch { refresher.refresh() }
+                        } else {
+                            shortsFeed = false
+                        }
+                    },
+                    MenuSwitch(stringResource(R.string.feed_hide_watched), hideWatched) { on ->
+                        hideWatched = on
+                        settings.hideWatched = on
+                    },
+                    MenuSwitch(stringResource(R.string.feed_show_hidden), showHidden) { showHidden = it },
+                ),
+            )
         }
         val pullState = rememberPullToRefreshState()
         PullToRefreshBox(
@@ -134,41 +153,115 @@ fun FeedScreen(
                     }
                 }
                 items(items, key = { it.video.id }) { entry ->
-                    VideoRow(
-                        video = entry.video,
-                        positionMs = entry.positionMs,
-                        onPlay = { player.playNow(listOf(player.queueItem(entry.video))) },
-                        onPlayNext = { player.playNext(listOf(player.queueItem(entry.video))) },
-                        onEnqueue = { player.enqueue(listOf(player.queueItem(entry.video))) },
-                        onOpenChannel = entry.video.channelId?.let { id -> { onOpenChannel(id, entry.video.channelName) } },
-                    )
+                    val toggleHidden = {
+                        scope.launch { if (entry.hidden) subscriptions.showInFeed(entry.video.id) else subscriptions.hideFromFeed(entry.video.id) }
+                        Unit
+                    }
+                    val toggleWatched = {
+                        scope.launch { if (entry.watched) history.markUnwatched(entry.video.id) else history.markWatched(entry.video) }
+                        Unit
+                    }
+                    SwipeableRow(
+                        hidden = entry.hidden,
+                        watched = entry.watched,
+                        onSwipeHide = toggleHidden,
+                        onSwipeWatched = toggleWatched,
+                        modifier = Modifier.animateItem(),
+                    ) {
+                        VideoRow(
+                            video = entry.video,
+                            positionMs = entry.positionMs,
+                            onPlay = { player.playNow(listOf(player.queueItem(entry.video))) },
+                            onPlayNext = { player.playNext(listOf(player.queueItem(entry.video))) },
+                            onEnqueue = { player.enqueue(listOf(player.queueItem(entry.video))) },
+                            onOpenChannel = entry.video.channelId?.let { id -> { onOpenChannel(id, entry.video.channelName) } },
+                            watched = entry.watched,
+                            dimmed = entry.hidden,
+                            actions = listOf(
+                                watchedAction(history, entry.video, entry.watched),
+                                RowAction(stringResource(if (entry.hidden) R.string.video_unhide else R.string.video_hide), toggleHidden),
+                            ),
+                        )
+                    }
                 }
             }
         }
     }
 }
 
+private class MenuSwitch(val label: String, val checked: Boolean, val onChange: (Boolean) -> Unit)
+
 @Composable
-private fun FeedMenu(showShorts: Boolean, onShowShortsChange: (Boolean) -> Unit) {
+private fun FeedMenu(switches: List<MenuSwitch>) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
             Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.video_more), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.feed_show_shorts)) },
-                onClick = { onShowShortsChange(!showShorts) },
-                trailingIcon = {
-                    Switch(
-                        checked = showShorts,
-                        onCheckedChange = null,
-                        colors = SwitchDefaults.colors(checkedTrackColor = Neon, checkedThumbColor = MaterialTheme.colorScheme.background),
-                    )
-                },
-            )
+            switches.forEach { item ->
+                DropdownMenuItem(
+                    text = { Text(item.label) },
+                    onClick = { item.onChange(!item.checked) },
+                    trailingIcon = {
+                        Switch(
+                            checked = item.checked,
+                            onCheckedChange = null,
+                            colors = SwitchDefaults.colors(checkedTrackColor = Neon, checkedThumbColor = MaterialTheme.colorScheme.background),
+                        )
+                    },
+                )
+            }
         }
     }
+}
+
+/**
+ * Swipe left: hide from the feed ("not interested"); swipe right: mark as watched (owner's
+ * choice, issue #15). On a hidden or watched row the same swipe undoes it. The row always
+ * springs back; the feed itself drops rows that its filters now leave out.
+ */
+@Composable
+private fun SwipeableRow(
+    hidden: Boolean,
+    watched: Boolean,
+    onSwipeHide: () -> Unit,
+    onSwipeWatched: () -> Unit,
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) {
+    val state = rememberSwipeToDismissBoxState()
+    val scope = rememberCoroutineScope()
+    SwipeToDismissBox(
+        state = state,
+        modifier = modifier,
+        backgroundContent = {
+            val direction = state.dismissDirection
+            val toEnd = direction == SwipeToDismissBoxValue.StartToEnd
+            val label = when (direction) {
+                SwipeToDismissBoxValue.StartToEnd -> stringResource(if (watched) R.string.video_mark_unwatched else R.string.swipe_watched)
+                SwipeToDismissBoxValue.EndToStart -> stringResource(if (hidden) R.string.video_unhide else R.string.swipe_hide)
+                SwipeToDismissBoxValue.Settled -> ""
+            }
+            Box(
+                Modifier.fillMaxSize()
+                    .background(if (toEnd) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest)
+                    .padding(horizontal = 24.dp),
+                contentAlignment = if (toEnd) Alignment.CenterStart else Alignment.CenterEnd,
+            ) {
+                Text(label, style = MaterialTheme.typography.labelLarge, color = if (toEnd) NeonText else MaterialTheme.colorScheme.onSurface)
+            }
+        },
+        onDismiss = { direction ->
+            when (direction) {
+                SwipeToDismissBoxValue.StartToEnd -> onSwipeWatched()
+                SwipeToDismissBoxValue.EndToStart -> onSwipeHide()
+                SwipeToDismissBoxValue.Settled -> Unit
+            }
+            scope.launch { state.reset() }
+        },
+        content = { content() },
+    )
 }
 
 fun PlayerController.queueItem(video: VideoEntity): QueueItem =

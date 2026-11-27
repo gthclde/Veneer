@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import io.github.gthclde.veneer.R
+import io.github.gthclde.veneer.data.repo.HistoryRepository
 import io.github.gthclde.veneer.data.repo.SearchHistoryRepository
 import io.github.gthclde.veneer.data.repo.SubscriptionRepository
 import io.github.gthclde.veneer.feed.FeedRefresher
@@ -120,6 +121,7 @@ fun AppScreen(
     settings: AppSettings,
     subscriptions: SubscriptionRepository,
     searchHistory: SearchHistoryRepository,
+    watchHistory: HistoryRepository,
     refresher: FeedRefresher,
     http: YouTubeHttp,
     navigator: Navigator,
@@ -186,6 +188,7 @@ fun AppScreen(
             settings = settings,
             subscriptions = subscriptions,
             searchHistory = searchHistory,
+            watchHistory = watchHistory,
             refresher = refresher,
             http = http,
             navigator = navigator,
@@ -218,6 +221,7 @@ fun AppScreen(
         // Expanded page behind the video: title and queue.
         if (f < 1f && !landscape) {
             ExpandedPage(
+                watchHistory = watchHistory,
                 player = player,
                 state = state,
                 subscriptions = subscriptions,
@@ -276,6 +280,7 @@ fun AppScreen(
 
 @Composable
 private fun ExpandedPage(
+    watchHistory: HistoryRepository,
     player: PlayerController,
     state: PlayerState,
     subscriptions: SubscriptionRepository,
@@ -285,6 +290,7 @@ private fun ExpandedPage(
     modifier: Modifier,
 ) {
     val details = state.details
+    val relatedProgress = rememberProgress(watchHistory, remember(details) { details?.related.orEmpty().map { it.id } })
     Surface(modifier) {
         LazyColumn(Modifier.fillMaxSize()) {
             item { Spacer(Modifier.height(topSpace)) }
@@ -334,9 +340,12 @@ private fun ExpandedPage(
                 }
                 items(details.related, key = { "related:" + it.id }) { video ->
                     val entity = video.toEntity()
+                    val watched = relatedProgress[video.id]?.finished == true
                     VideoRow(
                         video = entity,
-                        positionMs = null,
+                        positionMs = relatedProgress[video.id]?.positionMs,
+                        watched = watched,
+                        actions = listOf(watchedAction(watchHistory, entity, watched)),
                         details = video.detailsLine(),
                         onPlay = { player.playNow(listOf(player.queueItem(entity))) },
                         onPlayNext = { player.playNext(listOf(player.queueItem(entity))) },
@@ -504,6 +513,7 @@ private fun MainContent(
     settings: AppSettings,
     subscriptions: SubscriptionRepository,
     searchHistory: SearchHistoryRepository,
+    watchHistory: HistoryRepository,
     refresher: FeedRefresher,
     http: YouTubeHttp,
     navigator: Navigator,
@@ -519,21 +529,23 @@ private fun MainContent(
     pageStates.SaveableStateProvider(route.toString()) {
         when (route) {
             Route.Home -> HomeTabs(
+                watchHistory = watchHistory,
                 player, settings, subscriptions, refresher, http,
                 onOpenSearch = { navigator.open(Route.Search) },
                 onOpenSettings = { navigator.open(Route.Settings) },
                 onOpenChannel = openChannel,
                 modifier = modifier,
             )
-            Route.Search -> SearchScreen(search, searchHistory, player, openChannel, onBack = navigator::back, modifier)
+            Route.Search -> SearchScreen(search, searchHistory, watchHistory, player, openChannel, onBack = navigator::back, modifier)
             Route.Settings -> SettingsScreen(settings, refresher, onOpenDiagnostics, onBack = navigator::back, modifier)
-            is Route.Channel -> ChannelScreen(route.channelId, route.name, http, subscriptions, refresher, player, onBack = navigator::back, modifier)
+            is Route.Channel -> ChannelScreen(route.channelId, route.name, http, subscriptions, refresher, watchHistory, player, onBack = navigator::back, modifier)
         }
     }
 }
 
 @Composable
 private fun HomeTabs(
+    watchHistory: HistoryRepository,
     player: PlayerController,
     settings: AppSettings,
     subscriptions: SubscriptionRepository,
@@ -556,6 +568,7 @@ private fun HomeTabs(
             ) {
                 Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.tab_feed)) })
                 Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.tab_subscriptions)) })
+                Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(stringResource(R.string.tab_history)) })
             }
             IconButton(onClick = onOpenSearch) {
                 Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.search_open), tint = MaterialTheme.colorScheme.onSurface)
@@ -565,8 +578,9 @@ private fun HomeTabs(
             }
         }
         when (tab) {
-            0 -> FeedScreen(player, subscriptions, refresher, settings, onOpenChannel, Modifier.weight(1f))
-            else -> SubscriptionsScreen(player, subscriptions, refresher, http, onOpenChannel, Modifier.weight(1f))
+            0 -> FeedScreen(player, subscriptions, refresher, settings, watchHistory, onOpenChannel, Modifier.weight(1f))
+            1 -> SubscriptionsScreen(player, subscriptions, refresher, http, onOpenChannel, Modifier.weight(1f))
+            else -> HistoryScreen(watchHistory, player, onOpenChannel, Modifier.weight(1f))
         }
     }
 }
