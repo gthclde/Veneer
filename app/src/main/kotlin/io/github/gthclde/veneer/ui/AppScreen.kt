@@ -400,7 +400,7 @@ private fun Chapters(chapters: List<Chapter>, positionSec: Double, onSeek: (Long
                     Text(
                         formatTime(chapter.startSeconds.toDouble()),
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (selected) Neon else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (selected) NeonText else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.width(64.dp),
                     )
                     Text(chapter.title, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -425,7 +425,7 @@ private fun QueueRow(player: PlayerController, state: PlayerState, item: QueueIt
             val title = if (current) state.title ?: item.title else item.title
             Text(title.ifEmpty { item.videoId }, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (current) {
-                Text(stringResource(R.string.queue_now_playing), style = MaterialTheme.typography.labelSmall, color = Neon)
+                Text(stringResource(R.string.queue_now_playing), style = MaterialTheme.typography.labelSmall, color = NeonText)
             }
         }
         IconButton(onClick = { player.remove(item.uid) }) {
@@ -518,8 +518,15 @@ private fun MainContent(
     val route = navigator.current
     pageStates.SaveableStateProvider(route.toString()) {
         when (route) {
-            Route.Home -> HomeTabs(player, settings, subscriptions, refresher, http, onOpenSearch = { navigator.open(Route.Search) }, openChannel, onOpenDiagnostics, modifier)
+            Route.Home -> HomeTabs(
+                player, settings, subscriptions, refresher, http,
+                onOpenSearch = { navigator.open(Route.Search) },
+                onOpenSettings = { navigator.open(Route.Settings) },
+                onOpenChannel = openChannel,
+                modifier = modifier,
+            )
             Route.Search -> SearchScreen(search, searchHistory, player, openChannel, onBack = navigator::back, modifier)
+            Route.Settings -> SettingsScreen(settings, refresher, onOpenDiagnostics, onBack = navigator::back, modifier)
             is Route.Channel -> ChannelScreen(route.channelId, route.name, http, subscriptions, refresher, player, onBack = navigator::back, modifier)
         }
     }
@@ -533,8 +540,8 @@ private fun HomeTabs(
     refresher: FeedRefresher,
     http: YouTubeHttp,
     onOpenSearch: () -> Unit,
+    onOpenSettings: () -> Unit,
     onOpenChannel: (channelId: String, name: String?) -> Unit,
-    onOpenDiagnostics: () -> Unit,
     modifier: Modifier,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -553,10 +560,13 @@ private fun HomeTabs(
             IconButton(onClick = onOpenSearch) {
                 Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.search_open), tint = MaterialTheme.colorScheme.onSurface)
             }
+            IconButton(onClick = onOpenSettings) {
+                Icon(painterResource(R.drawable.ic_settings), contentDescription = stringResource(R.string.settings_title), tint = MaterialTheme.colorScheme.onSurface)
+            }
         }
         when (tab) {
             0 -> FeedScreen(player, subscriptions, refresher, settings, onOpenChannel, Modifier.weight(1f))
-            else -> SubscriptionsScreen(player, subscriptions, refresher, http, onOpenChannel, onOpenDiagnostics, Modifier.weight(1f))
+            else -> SubscriptionsScreen(player, subscriptions, refresher, http, onOpenChannel, Modifier.weight(1f))
         }
     }
 }

@@ -139,7 +139,7 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
             val loading = stringResource(R.string.player_loading)
             CircularProgressIndicator(
                 Modifier.align(Alignment.Center).semantics { contentDescription = loading },
-                color = Neon,
+                color = NeonOnMedia,
             )
         }
         if (state.phase == Phase.Ended) {
@@ -222,7 +222,7 @@ private fun SeekBar(player: PlayerController, state: PlayerState, onTouch: () ->
         state = slider,
         onValueChange = { slider.value = it; onTouch() },
         onValueChangeFinished = { player.seekTo((slider.value * 1000).toLong()) },
-        colors = SliderDefaults.colors(thumbColor = Neon, activeTrackColor = Neon, inactiveTrackColor = Color.White.copy(alpha = 0.35f)),
+        colors = SliderDefaults.colors(thumbColor = NeonOnMedia, activeTrackColor = NeonOnMedia, inactiveTrackColor = Color.White.copy(alpha = 0.35f)),
     )
 }
 

@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateListOf
 sealed interface Route {
     data object Home : Route
     data object Search : Route
+    data object Settings : Route
     data class Channel(val channelId: String, val name: String?) : Route
 }
 
@@ -22,7 +23,7 @@ class Navigator {
     fun open(route: Route) {
         if (stack.last() == route) return
         // Opening the search again returns to the open search instead of stacking another one.
-        if (route == Route.Search) stack.remove(Route.Search)
+        if (route == Route.Search || route == Route.Settings) stack.remove(route)
         stack.add(route)
     }
 

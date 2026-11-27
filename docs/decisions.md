@@ -269,6 +269,20 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   track; the old ones were barely visible), the seek bar, the mini player's progress line, the
   selected tab, "now playing", loading and refresh indicators, switches. Selected rows use a
   dark green tint.
+- **2026-11-26 — Light and dark (owner's follow-up):** the app follows the system's dark/light
+  setting instead of always being dark; both modes carry the neon mark. On the light base
+  (`#F7FAF8`) pure neon is nearly invisible, so bars and indicators use a slightly deeper
+  green (`#22D30A`) and small green text a readable `#0D7A00`; marks over video and thumbnails
+  stay pure neon. Buttons are dark on light and light on dark. The launcher icon stays neon on
+  dark in both modes.
+- **2026-11-26 — Theme setting (owner's request):** a first Settings page (gear next to search)
+  with Appearance: as in the system, light or dark. Applied through Android's per-app night
+  mode (`UiModeManager.setApplicationNightMode`), so window background, system bars and
+  dialogs follow too; the activity handles the `uiMode` change itself, so the player and the
+  page stack survive the switch. The page also has "Show Shorts" and the diagnostics link
+  (moved from the bottom of the Subscriptions tab). Step 6 fills in the rest.
+  Also fixed: text outside a card (video titles, channel names in the lists) was drawn black
+  on the dark base, because no default text colour was set for the app's background.
 
 - **2026-11-26 — Search, channel pages and video page (step 4); deviation from the brainstorm.**
   The brainstorm (Q13) has a short-lived Gecko *data session* load search and channel pages.

@@ -69,7 +69,7 @@ fun VideoRow(
                 val fraction = (positionMs / 1000f / duration).coerceIn(0f, 1f)
                 // A light track under the neon bar, so even a little progress stands out.
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.35f)))
-                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(fraction).height(3.dp).background(Neon))
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(fraction).height(3.dp).background(NeonOnMedia))
             }
             val label = when {
                 video.isLive -> stringResource(R.string.video_live)
