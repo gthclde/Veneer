@@ -426,6 +426,12 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   with "load more", channel page with "load more" and suggestions passed; the watch page was
   skipped (bot check). Not covered: the adapter inside Gecko (selectors, player API), which needs a real
   browser session; that remains the owner's device test.
+- **2026-11-27 — First catch of the smoke test:** for a channel's name, YouTube sometimes
+  puts a large "official channel" card (`officialCardViewModel`) on top of the search results
+  instead of the usual channel item, so the searched channel was missing in Veneer's results.
+  The card has a channel-page header (name, picture, handle, subscribers; the ID in its
+  subscribe button) and is now read as a channel; its shelf of videos is left out. Seen from
+  GitHub's machines and, with `gl=DE`, from the build container (fixture from 2026-11-27).
 - **2026-11-27 — Blocks are recognised:** a redirect to Google's unusual-traffic page (or HTTP
   429) now raises a "blocked by YouTube" error before the redirect is followed, so the app
   does not load Google's page and the smoke test can tell a block from a broken page.

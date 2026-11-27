@@ -76,6 +76,7 @@ object PageParsers {
     private fun searchItem(item: JsonElement, channel: RemoteChannel? = null): SearchItem? {
         item["videoRenderer"]?.let { return videoRenderer(it, channel)?.let(SearchItem::Video) }
         item["channelRenderer"]?.let { return channelRenderer(it)?.let(SearchItem::Channel) }
+        item["officialCardViewModel"]?.let { return officialCard(it)?.let(SearchItem::Channel) }
         item["lockupViewModel"]?.let { return lockup(it, channel)?.let(SearchItem::Video) }
         return null
     }
@@ -209,6 +210,28 @@ object PageParsers {
             isShort = false,
             viewsText = part(0),
             publishedText = part(1),
+        )
+    }
+
+    /**
+     * The large "official channel" card YouTube puts on top of the results for a channel's
+     * name (seen from November 2026, side by side with [channelRenderer]); it has a channel
+     * header like the channel page's. Its shelf of the channel's videos is left out.
+     */
+    internal fun officialCard(card: JsonElement): RemoteChannel? {
+        val header = card.at("header", "pageHeaderViewModel") ?: return null
+        val id = card.findFirst("subscribeButtonViewModel")["channelId"].string
+            ?: header.findAll("browseId").mapNotNull { it.string }.firstOrNull { it.startsWith("UC") }
+            ?: return null
+        val parts = header.at("metadata", "contentMetadataViewModel", "metadataRows").array
+            .flatMap { it["metadataParts"].array }.mapNotNull { it["text"].text }
+        return RemoteChannel(
+            id = id,
+            name = header.at("title", "dynamicTextViewModel", "text").text ?: return null,
+            handle = parts.firstOrNull { it.startsWith("@") },
+            avatarUrl = header.at("image", "contentPreviewImageViewModel", "image").bestImageUrl()
+                ?: header.findFirst("avatarViewModel")["image"].bestImageUrl(),
+            subscribersText = parts.firstOrNull { !it.startsWith("@") },
         )
     }
 
