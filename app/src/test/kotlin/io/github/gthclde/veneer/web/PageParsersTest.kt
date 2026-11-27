@@ -179,6 +179,36 @@ class PageParsersTest {
     }
 
     @Test
+    fun `stream state from the watch page`() {
+        fun info(json: String) = PageParsers.liveInfo(YtJson.parser.parseToJsonElement(json))
+        val upcoming = info(
+            """{"playabilityStatus":{"status":"LIVE_STREAM_OFFLINE","liveStreamability":{"liveStreamabilityRenderer":{"offlineSlate":
+              {"liveStreamOfflineSlateRenderer":{"scheduledStartTime":"1795965900"}}}}},
+              "videoDetails":{"isLiveContent":true,"isUpcoming":true},"microformat":{"playerMicroformatRenderer":{}}}""",
+        )!!
+        assertEquals("upcoming", upcoming.status)
+        assertEquals(1_795_965_900_000L, upcoming.startAt)
+
+        val live = info(
+            """{"playabilityStatus":{"status":"OK"},"videoDetails":{"isLiveContent":true,"isLive":true},
+              "microformat":{"playerMicroformatRenderer":{"liveBroadcastDetails":{"isLiveNow":true,"startTimestamp":"2026-11-27T14:00:05+00:00"}}}}""",
+        )!!
+        assertEquals("live", live.status)
+        assertEquals(1_795_788_005_000L, live.startAt)
+
+        val ended = info(
+            """{"playabilityStatus":{"status":"OK"},"videoDetails":{"isLiveContent":true},
+              "microformat":{"playerMicroformatRenderer":{"liveBroadcastDetails":{"isLiveNow":false,
+                "startTimestamp":"2026-11-26T12:30:00-08:00","endTimestamp":"2026-11-26T13:16:31-08:00"}}}}""",
+        )!!
+        assertEquals("ended", ended.status)
+        assertEquals(1_795_725_000_000L, ended.startAt)
+
+        assertEquals("none", info("""{"playabilityStatus":{"status":"OK"},"videoDetails":{"isLiveContent":false}}""")!!.status)
+        assertNull("bot check: unknown", info("""{"playabilityStatus":{"status":"LOGIN_REQUIRED"},"videoDetails":{}}"""))
+    }
+
+    @Test
     fun `official channel card in search results is a channel`() {
         val card = fixture("official-card")
         val page = PageParsers.searchPage(

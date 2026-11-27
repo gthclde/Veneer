@@ -90,4 +90,39 @@ class MigrationTest {
             File(file.path + "-shm").delete()
         }
     }
+
+    @Test
+    fun version2To3AddsStreamFieldsAndKeepsWatchedAndHidden() = runTest {
+        val file = File.createTempFile("veneer-v2", ".db").also { it.delete() }
+        try {
+            createFromSchema(
+                2, file,
+                listOf(
+                    "INSERT INTO videos (id, title, channel_id, channel_name, published_at, is_live, updated_at) VALUES ('a', 'A', 'UC1', 'One', 10, 0, 0)",
+                    "INSERT INTO videos (id, title, channel_id, channel_name, published_at, is_live, updated_at) VALUES ('b', 'B', 'UC1', 'One', 20, 0, 0)",
+                    "INSERT INTO subscriptions (channel_id, name, subscribed_at, refresh_failures) VALUES ('UC1', 'One', 0, 0)",
+                    "INSERT INTO feed_entries (video_id, channel_id, fetched_at) VALUES ('a', 'UC1', 0)",
+                    "INSERT INTO feed_entries (video_id, channel_id, fetched_at) VALUES ('b', 'UC1', 0)",
+                    "INSERT INTO watch_history (video_id, last_watched_at, watch_count, finished_at) VALUES ('a', 5, 1, 6)",
+                    "INSERT INTO feed_hidden (video_id, hidden_at) VALUES ('b', 7)",
+                ),
+            )
+            val db = open(file)
+            try {
+                val subscriptions = SubscriptionRepository(db, FakeClock())
+                val feed = subscriptions.observeFeed(showHidden = true).first().associateBy { it.video.id }
+                assertTrue(feed.getValue("a").watched)
+                assertTrue(feed.getValue("b").hidden)
+                assertNull(feed.getValue("a").video.liveStatus)
+                subscriptions.setLiveStatus("a", "upcoming", 1_000)
+                assertEquals(listOf("a"), subscriptions.observeUpcoming().first().map { it.video.id })
+            } finally {
+                db.close()
+            }
+        } finally {
+            file.delete()
+            File(file.path + "-wal").delete()
+            File(file.path + "-shm").delete()
+        }
+    }
 }

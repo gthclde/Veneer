@@ -1,7 +1,9 @@
 package io.github.gthclde.veneer.web
 
+import io.github.gthclde.veneer.data.db.LiveStatus
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import java.time.OffsetDateTime
 
 /**
  * Reads YouTube's own page data (`ytInitialData`, brainstorm Q10) into plain items.
@@ -128,6 +130,33 @@ object PageParsers {
     fun relatedVideos(items: List<JsonElement>): List<RemoteVideo> = items.mapNotNull { item ->
         item["lockupViewModel"]?.let { lockup(it) } ?: item["compactVideoRenderer"]?.let { videoRenderer(it) }
     }.distinctBy { it.id }
+
+    // ---- Live streams ------------------------------------------------------------------------
+
+    /**
+     * A stream's state from the watch page's player data: the broadcast details (start, live
+     * now, end) and the video flags. Null when the page says nothing usable (a bot check, no
+     * player data): the state stays unknown and is checked again later.
+     */
+    fun liveInfo(player: JsonElement): LiveInfo? {
+        val playability = player.at("playabilityStatus", "status").string
+        if (playability == "LOGIN_REQUIRED") return null
+        val details = player["videoDetails"] ?: return null
+        val broadcast = player.at("microformat", "playerMicroformatRenderer", "liveBroadcastDetails")
+        val start = broadcast["startTimestamp"].string?.let(::epochMillisOf)
+            ?: player.findFirst("scheduledStartTime").string?.toLongOrNull()?.times(1000)
+        val wasStream = broadcast != null || details["isLiveContent"].boolean == true || details["isUpcoming"].boolean == true
+        return when {
+            !wasStream -> LiveInfo(LiveStatus.NONE, null)
+            broadcast["isLiveNow"].boolean == true || details["isLive"].boolean == true -> LiveInfo(LiveStatus.LIVE, start)
+            broadcast["endTimestamp"].string != null -> LiveInfo(LiveStatus.ENDED, start)
+            details["isUpcoming"].boolean == true || playability == "LIVE_STREAM_OFFLINE" -> LiveInfo(LiveStatus.UPCOMING, start)
+            else -> LiveInfo(LiveStatus.ENDED, start)
+        }
+    }
+
+    private fun epochMillisOf(text: String): Long? =
+        runCatching { OffsetDateTime.parse(text).toInstant().toEpochMilli() }.getOrNull()
 
     // ---- Items -------------------------------------------------------------------------------
 

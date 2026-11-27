@@ -7,6 +7,7 @@ import io.github.gthclde.veneer.data.db.VeneerDatabase
 import io.github.gthclde.veneer.data.db.VideoEntity
 import io.github.gthclde.veneer.data.db.FeedHiddenEntity
 import io.github.gthclde.veneer.data.db.FeedItem
+import io.github.gthclde.veneer.data.db.LiveStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -32,6 +33,25 @@ class SubscriptionRepository(
         // The query re-runs whenever a joined table changes, e.g. every few seconds while a
         // resume position is saved; only real changes reach the list.
         db.feed().observeFeed(shorts, hideWatched, showHidden, limit).distinctUntilChanged()
+
+    /** Live streams of subscribed channels on air now, newest start first. */
+    fun observeLiveNow(hideWatched: Boolean = false, showHidden: Boolean = false): Flow<List<FeedItem>> =
+        db.feed().observeStreams(LiveStatus.LIVE, hideWatched, showHidden).distinctUntilChanged()
+
+    /** Scheduled streams of subscribed channels, soonest first. */
+    fun observeUpcoming(hideWatched: Boolean = false, showHidden: Boolean = false): Flow<List<FeedItem>> =
+        db.feed().observeStreams(LiveStatus.UPCOMING, hideWatched, showHidden).distinctUntilChanged()
+
+    /** Stored streams of [channelId] that are upcoming or live, to be checked again. */
+    suspend fun openStreams(channelId: String): List<VideoEntity> = db.videos().openStreams(channelId)
+
+    /** The stream state stored for each of [videoIds] (null: never checked). */
+    suspend fun liveStatuses(videoIds: List<String>): Map<String, String?> =
+        if (videoIds.isEmpty()) emptyMap() else db.videos().getAll(videoIds).associate { it.id to it.liveStatus }
+
+    /** Records what a video's page says about its stream ([LiveStatus]). */
+    suspend fun setLiveStatus(videoId: String, status: String, startAt: Long?) =
+        db.videos().setLiveStatus(videoId, status, startAt, clock.nowMillis())
 
     /** "Not interested": the video leaves the feed; history and watched state are untouched. */
     suspend fun hideFromFeed(videoId: String) = db.hidden().hide(FeedHiddenEntity(videoId, clock.nowMillis()))

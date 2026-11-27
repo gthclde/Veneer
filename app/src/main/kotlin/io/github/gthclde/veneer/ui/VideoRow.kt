@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.github.gthclde.veneer.R
+import io.github.gthclde.veneer.data.db.LiveStatus
 import io.github.gthclde.veneer.data.db.VideoEntity
 import io.github.gthclde.veneer.web.RemoteVideo
 
@@ -89,18 +90,23 @@ fun VideoRow(
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.35f)))
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(fraction).height(3.dp).background(NeonOnMedia))
             }
+            val liveNow = video.liveStatus == LiveStatus.LIVE || (video.liveStatus == null && video.isLive)
             val label = when {
-                video.isLive -> stringResource(R.string.video_live)
+                liveNow -> stringResource(R.string.video_live)
+                video.liveStatus == LiveStatus.UPCOMING -> stringResource(R.string.video_upcoming)
                 video.isShort == true -> stringResource(R.string.video_short)
                 duration != null -> formatTime(duration.toDouble())
                 else -> null
             }
             if (label != null) {
+                // "Live now" in the brand colour; everything else in the usual dark label.
                 Text(
                     label,
-                    color = Color.White,
+                    color = if (liveNow) Color.Black else Color.White,
                     style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).background(Color(0xCC000000)).padding(horizontal = 4.dp),
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp)
+                        .background(if (liveNow) NeonOnMedia else Color(0xCC000000))
+                        .padding(horizontal = 4.dp),
                 )
             }
         }

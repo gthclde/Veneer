@@ -64,6 +64,7 @@ fun SettingsScreen(
     var theme by remember { mutableStateOf(settings.themeMode) }
     var showShorts by remember { mutableStateOf(settings.showShorts) }
     var hideWatched by remember { mutableStateOf(settings.hideWatched) }
+    var showUpcoming by remember { mutableStateOf(settings.showUpcoming) }
     var recordWatches by remember { mutableStateOf(settings.watchHistoryEnabled) }
     var resume by remember { mutableStateOf(settings.resumePlaybackEnabled) }
     var recordSearches by remember { mutableStateOf(settings.searchHistoryEnabled) }
@@ -170,6 +171,10 @@ fun SettingsScreen(
             SwitchRow(stringResource(R.string.feed_hide_watched), hideWatched) {
                 hideWatched = it
                 settings.hideWatched = it
+            }
+            SwitchRow(stringResource(R.string.feed_show_upcoming), showUpcoming) {
+                showUpcoming = it
+                settings.showUpcoming = it
             }
             SectionTitle(R.string.settings_search)
             SwitchRow(stringResource(R.string.settings_remote_suggestions), remoteSuggestions, stringResource(R.string.settings_remote_suggestions_hint)) {

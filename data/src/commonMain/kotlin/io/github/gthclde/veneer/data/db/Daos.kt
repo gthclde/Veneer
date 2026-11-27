@@ -17,6 +17,13 @@ interface VideoDao {
     /** Insert or update in place; never delete-and-reinsert, which would cascade to history. */
     @Upsert
     suspend fun upsert(videos: List<VideoEntity>)
+
+    @Query("UPDATE videos SET live_status = :status, live_start_at = COALESCE(:startAt, live_start_at), is_live = (:status = 'live'), updated_at = :at WHERE id = :id")
+    suspend fun setLiveStatus(id: String, status: String, startAt: Long?, at: Long)
+
+    /** Streams of [channelId] whose state can still change (upcoming or live). */
+    @Query("SELECT * FROM videos WHERE channel_id = :channelId AND live_status IN ('upcoming', 'live')")
+    suspend fun openStreams(channelId: String): List<VideoEntity>
 }
 
 @Dao
@@ -78,13 +85,35 @@ interface FeedDao {
         LEFT JOIN watch_history h ON h.video_id = v.id
         LEFT JOIN feed_hidden x ON x.video_id = v.id
         WHERE COALESCE(v.is_short, 0) = :shorts
+          AND COALESCE(v.live_status, '') NOT IN ('upcoming', 'live')
           AND (:hideWatched = 0 OR h.finished_at IS NULL)
           AND (:showHidden = 1 OR x.video_id IS NULL)
-        ORDER BY v.published_at DESC, v.id
+        ORDER BY CASE WHEN v.live_status = 'ended' THEN COALESCE(v.live_start_at, v.published_at) ELSE v.published_at END DESC, v.id
         LIMIT :limit
         """,
     )
     fun observeFeed(shorts: Boolean, hideWatched: Boolean, showHidden: Boolean, limit: Int): Flow<List<FeedItem>>
+
+    /**
+     * Streams of subscribed channels in one [status]: "live" (newest start first) or
+     * "upcoming" (soonest first). Hidden and watched filters as in [observeFeed].
+     */
+    @Query(
+        """
+        SELECT v.*, p.position_ms, h.finished_at, (x.video_id IS NOT NULL) AS hidden FROM feed_entries f
+        JOIN videos v ON v.id = f.video_id
+        JOIN subscriptions s ON s.channel_id = f.channel_id
+        LEFT JOIN playback_positions p ON p.video_id = v.id
+        LEFT JOIN watch_history h ON h.video_id = v.id
+        LEFT JOIN feed_hidden x ON x.video_id = v.id
+        WHERE v.live_status = :status
+          AND (:hideWatched = 0 OR h.finished_at IS NULL)
+          AND (:showHidden = 1 OR x.video_id IS NULL)
+        ORDER BY CASE WHEN :status = 'upcoming' THEN v.live_start_at END ASC,
+                 CASE WHEN :status <> 'upcoming' THEN v.live_start_at END DESC, v.id
+        """,
+    )
+    fun observeStreams(status: String, hideWatched: Boolean, showHidden: Boolean): Flow<List<FeedItem>>
 
     @Query("DELETE FROM feed_entries WHERE channel_id = :channelId")
     suspend fun deleteForChannel(channelId: String)

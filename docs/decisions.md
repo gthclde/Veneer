@@ -435,6 +435,27 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
 - **2026-11-27 — Blocks are recognised:** a redirect to Google's unusual-traffic page (or HTTP
   429) now raises a "blocked by YouTube" error before the redirect is followed, so the app
   does not load Google's page and the smoke test can tell a block from a broken page.
+- **2026-11-27 — Live streams in the feed (owner's choice: labels and placement).** Before, a
+  scheduled stream sat in the feed under the date it was *scheduled* (RSS dates it so: a
+  stream for 29 Nov showed under 23 Nov), had no label, did not move when it went live, and
+  stayed there after it ended. Now:
+  - *Finding streams:* the channel feed lists every upload, the videos list (`UULF…`) leaves
+    streams out; a non-Short in the first and not in the second is a stream (or premiere).
+  - *Their state* comes from each one's video page (`liveBroadcastDetails`: start, live now,
+    end; `scheduledStartTime` for upcoming ones), checked once for new ones, on every refresh
+    while live, and from an hour before the start for upcoming ones; at most 30 pages per
+    refresh, and none after a bot check. The channel's "Live" tab was looked at first; it
+    only has localised text ("Scheduled for 11/29/26, 7:25 AM"), no times.
+  - *Feed:* "Live now" on top of the Videos feed (neon LIVE label) while something is on air;
+    an ended stream sits in the feed at its actual start. Scheduled streams have their own
+    tab next to Videos and Shorts ("Upcoming (n)", soonest first, with the start time in the
+    device's time zone); owner's choice after trying a group above the feed. The tab can be
+    switched off ("Show upcoming streams" in the feed menu and Settings, default on).
+  - Schema 3 adds `videos.live_status` and `videos.live_start_at` (auto-migration, tested
+    from schema 2). Not covered: long-running 24/7 streams beyond the channel feed's newest
+    15 uploads; they are not in the feed at all.
+- **2026-11-27 — Fixed: "LIVE" on ended streams.** The player stored "was ever a stream"
+  (`isLiveContent`) as "live now"; it now uses `isLive`.
 - **2026-11-26 — Search suggestions** come from YouTube's suggestion service
   (`suggestqueries-clients6.youtube.com`, what the web client uses), 250 ms after typing
   stops; it receives the typed text and the language, no cookies. Earlier searches from the

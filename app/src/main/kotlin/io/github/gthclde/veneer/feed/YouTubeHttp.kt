@@ -1,6 +1,7 @@
 package io.github.gthclde.veneer.feed
 
 import io.github.gthclde.veneer.web.ChannelPage
+import io.github.gthclde.veneer.web.LiveInfo
 import io.github.gthclde.veneer.web.PageParsers
 import io.github.gthclde.veneer.web.SearchItem
 import io.github.gthclde.veneer.web.SearchPage
@@ -62,6 +63,16 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
             val data = PageParsers.initialData(html) ?: throw noPageData("channel page", html)
             (PageParsers.channelPage(data) ?: throw IOException("Channel page not understood"))
                 .copy(client = PageParsers.webClient(html))
+        }
+    }
+
+    /**
+     * What a video's page says about its stream (upcoming, live, ended, or not a stream), or
+     * null when the page gave nothing usable.
+     */
+    suspend fun liveInfo(videoId: String): LiveInfo? = withContext(Dispatchers.IO) {
+        get("https://www.youtube.com/watch?v=$videoId", pageLanguage()) { body ->
+            YtJson.assignedObject(body.string(), "ytInitialPlayerResponse")?.let(PageParsers::liveInfo)
         }
     }
 

@@ -103,6 +103,11 @@ class AppSettings(context: Context) : PrivacySettings {
         get() = prefs.getBoolean(KEY_HIDE_WATCHED, false)
         set(value) = prefs.edit { putBoolean(KEY_HIDE_WATCHED, value) }
 
+    /** Scheduled streams of subscribed channels, in a group above the feed. Default on. */
+    var showUpcoming: Boolean
+        get() = prefs.getBoolean(KEY_SHOW_UPCOMING, true)
+        set(value) = prefs.edit { putBoolean(KEY_SHOW_UPCOMING, value) }
+
     companion object {
         const val AUDIO_ORIGINAL = "original"
         private const val KEY_WATCH_HISTORY = "watch_history"
@@ -116,6 +121,7 @@ class AppSettings(context: Context) : PrivacySettings {
         private const val KEY_SHOW_SHORTS = "show_shorts"
         private const val KEY_THEME = "theme"
         private const val KEY_HIDE_WATCHED = "hide_watched"
+        private const val KEY_SHOW_UPCOMING = "show_upcoming"
     }
 }
 
