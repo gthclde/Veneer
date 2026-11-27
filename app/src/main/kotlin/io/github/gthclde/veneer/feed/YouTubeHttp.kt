@@ -50,7 +50,7 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
     suspend fun search(query: String): SearchPage = withContext(Dispatchers.IO) {
         get("https://www.youtube.com/results?search_query=${query.urlEncoded()}", pageLanguage()) { body ->
             val html = body.string()
-            PageParsers.searchPage(PageParsers.initialData(html) ?: throw IOException("No page data in search results"))
+            PageParsers.searchPage(PageParsers.initialData(html) ?: throw noPageData("search results", html))
                 .copy(client = PageParsers.webClient(html))
         }
     }
@@ -59,7 +59,7 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
     suspend fun channel(channelId: String): ChannelPage = withContext(Dispatchers.IO) {
         get("https://www.youtube.com/channel/$channelId/videos", pageLanguage()) { body ->
             val html = body.string()
-            val data = PageParsers.initialData(html) ?: throw IOException("No page data on channel page")
+            val data = PageParsers.initialData(html) ?: throw noPageData("channel page", html)
             (PageParsers.channelPage(data) ?: throw IOException("Channel page not understood"))
                 .copy(client = PageParsers.webClient(html))
         }
@@ -146,6 +146,23 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
             if (!response.isSuccessful) throw IOException("HTTP ${response.code} for $url")
             return read(response.body)
         }
+    }
+
+    /**
+     * A page without YouTube's page data. Says what came instead (title, size, known
+     * interstitials), so a log or the smoke test shows whether YouTube changed the page or put
+     * a consent or bot-check page in front of it; the latter counts as a block.
+     */
+    private fun noPageData(what: String, html: String): IOException {
+        val title = Regex("""<title[^>]*>([^<]{0,120})""").find(html)?.groupValues?.get(1)?.trim().orEmpty()
+        val markers = listOfNotNull(
+            "consent form".takeIf { "consent.youtube.com" in html || "consent.google." in html },
+            "captcha".takeIf { "recaptcha" in html || "/sorry/" in html },
+            "bot check".takeIf { "confirm you" in html && "bot" in html },
+        )
+        val description = "No page data on $what (title \"$title\", ${html.length} characters" +
+            (if (markers.isEmpty()) "" else ", looks like: ${markers.joinToString()}") + ")"
+        return if ("captcha" in markers || "bot check" in markers) BlockedByYouTubeException(description) else IOException(description)
     }
 
     /**
