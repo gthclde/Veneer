@@ -141,6 +141,11 @@ androidComponents {
     }
 }
 
+composeCompiler {
+    // Room entities and page items are immutable; see the file for why this matters.
+    stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("app/compose-stability.conf"))
+}
+
 kotlin {
     jvmToolchain(21)
     compilerOptions {

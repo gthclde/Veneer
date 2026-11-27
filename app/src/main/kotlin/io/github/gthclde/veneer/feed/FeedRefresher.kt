@@ -108,6 +108,17 @@ class FeedRefresher(
         }
         subscriptions.storeFeed(channelId, videos)
         feed.channelName?.let { subscriptions.rename(channelId, it) }
+        // The RSS feed has no channel picture; subscriptions made from the player or a link
+        // get theirs from the channel page, once.
+        if (subscriptions.lacksAvatar(channelId)) {
+            try {
+                http.channel(channelId).channel.avatarUrl?.let { subscriptions.setAvatar(channelId, it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                DebugLog.add("avatar of $channelId failed: $e")
+            }
+        }
     }.onFailure {
         DebugLog.add("feed of $channelId failed: $it")
         subscriptions.markRefreshFailed(channelId)

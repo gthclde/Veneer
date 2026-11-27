@@ -65,7 +65,8 @@ fun VideoRow(
         Modifier.fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
             .clickable(onClick = onPlay)
-            .alpha(if (dimmed) 0.45f else 1f)
+            // A graphics layer only where needed: cheaper while scrolling.
+            .then(if (dimmed) Modifier.alpha(0.45f) else Modifier)
             .padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.Top,
     ) {
