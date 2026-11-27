@@ -177,4 +177,20 @@ class PageParsersTest {
         assertEquals("3 years ago", video.publishedText)
         assertNull(page.continuation)
     }
+
+    @Test
+    fun `official channel card in search results is a channel`() {
+        val card = fixture("official-card")
+        val page = PageParsers.searchPage(
+            YtJson.parser.parseToJsonElement(
+                """{"contents":{"twoColumnSearchResultsRenderer":{"primaryContents":{"sectionListRenderer":{"contents":[{"itemSectionRenderer":{"contents":[$card]}}]}}}}}""",
+            ),
+        )
+        val channel = (page.items.single() as SearchItem.Channel).channel
+        assertEquals("UCsXVk37bltHxD1rDPwtNM8Q", channel.id)
+        assertEquals("Kurzgesagt – In a Nutshell", channel.name)
+        assertEquals("@kurzgesagt", channel.handle)
+        assertEquals("25.8M subscribers", channel.subscribersText)
+        assertTrue(channel.avatarUrl!!.startsWith("https://"))
+    }
 }
