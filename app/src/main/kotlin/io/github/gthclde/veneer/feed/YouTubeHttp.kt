@@ -117,6 +117,7 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
 
     private fun execute(request: Request): JsonElement =
         this.client.newCall(request).execute().use { response ->
+            checkNotBlocked(response)
             if (!response.isSuccessful) throw IOException("HTTP ${response.code} for ${request.url.encodedPath}")
             YtJson.parser.parseToJsonElement(response.body.string())
         }
@@ -128,6 +129,7 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
             "&hl=${language.urlEncoded()}&q=${typed.urlEncoded()}"
         val request = Request.Builder().url(url).build()
         client.newCall(request).execute().use { response ->
+            checkNotBlocked(response)
             if (!response.isSuccessful) throw IOException("HTTP ${response.code} for suggestions")
             PageParsers.suggestions(response.body.string())
         }
@@ -140,8 +142,20 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
             .header("Accept-Language", language)
             .build()
         client.newCall(request).execute().use { response ->
+            checkNotBlocked(response)
             if (!response.isSuccessful) throw IOException("HTTP ${response.code} for $url")
             return read(response.body)
+        }
+    }
+
+    /**
+     * YouTube answers addresses it distrusts with Google's "unusual traffic" page (a redirect to
+     * google.com/sorry, or HTTP 429). That is a block, not a broken page, and is reported as such.
+     */
+    private fun checkNotBlocked(response: okhttp3.Response) {
+        val url = response.request.url
+        if (response.code == 429 || (url.host.endsWith("google.com") && url.encodedPath.startsWith("/sorry"))) {
+            throw BlockedByYouTubeException("YouTube sent its unusual-traffic page for ${response.request.url.encodedPath}")
         }
     }
 
@@ -161,6 +175,20 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
+            // A redirect to Google's unusual-traffic page is a block: stop there instead of
+            // loading Google's page (and sending it the request).
+            .addNetworkInterceptor { chain ->
+                val response = chain.proceed(chain.request())
+                val location = response.header("Location").orEmpty()
+                if (response.isRedirect && "/sorry/" in location && "google." in location) {
+                    response.close()
+                    throw BlockedByYouTubeException("YouTube sent its unusual-traffic page for ${chain.request().url.encodedPath}")
+                }
+                response
+            }
             .build()
     }
 }
+
+/** YouTube refused the request from this address (bot check); retrying later or elsewhere helps. */
+class BlockedByYouTubeException(message: String) : IOException(message)
