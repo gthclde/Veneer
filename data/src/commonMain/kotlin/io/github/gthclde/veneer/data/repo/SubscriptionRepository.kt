@@ -45,6 +45,10 @@ class SubscriptionRepository(
     /** Stored streams of [channelId] that are upcoming or live, to be checked again. */
     suspend fun openStreams(channelId: String): List<VideoEntity> = db.videos().openStreams(channelId)
 
+    /** Those of [videoIds] that are stored without a duration. */
+    suspend fun withoutDuration(videoIds: List<String>): List<String> =
+        if (videoIds.isEmpty()) emptyList() else db.videos().getAll(videoIds).filter { it.durationSeconds == null }.map { it.id }
+
     /** The stream state stored for each of [videoIds] (null: never checked). */
     suspend fun liveStatuses(videoIds: List<String>): Map<String, String?> =
         if (videoIds.isEmpty()) emptyMap() else db.videos().getAll(videoIds).associate { it.id to it.liveStatus }

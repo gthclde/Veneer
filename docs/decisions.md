@@ -426,6 +426,13 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   with "load more", channel page with "load more" and suggestions passed; the watch page was
   skipped (bot check). Not covered: the adapter inside Gecko (selectors, player API), which needs a real
   browser session; that remains the owner's device test.
+- **2026-11-28 — Video rows (owner's request: durations, smaller titles, more order).** Every
+  list row is now title (13 sp, medium, up to 3 lines), then the channel on its own line, then
+  one line of details (age; views and age; "Watched …"; "Starts …"), each line cut instead of
+  wrapped. Feed durations: the RSS feeds have none, so a refresh loads a channel's video page
+  (newest 30 videos with lengths) when some of its newest videos lack a length, once per
+  video and for at most 25 channels per refresh; the same request fills a missing channel
+  picture. Ended streams get their length from the stream check.
 - **2026-11-27 — First catch of the smoke test:** for a channel's name, YouTube sometimes
   puts a large "official channel" card (`officialCardViewModel`) on top of the search results
   instead of the usual channel item, so the searched channel was missing in Veneer's results.

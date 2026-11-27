@@ -55,12 +55,13 @@ class FeedRefresher(
             val due = subscriptions.dueForRefresh(maxAgeMs)
             _progress.value = RefreshProgress(running = true, total = due.size)
             val streamChecks = AtomicInteger(MAX_STREAM_CHECKS)
+            val channelPages = AtomicInteger(MAX_CHANNEL_PAGES)
             val permits = Semaphore(PARALLEL_REQUESTS)
             coroutineScope {
                 due.map { subscription ->
                     async {
                         permits.withPermit {
-                            val ok = refreshChannel(subscription.channelId, streamChecks)
+                            val ok = refreshChannel(subscription.channelId, streamChecks, channelPages)
                             progressLock.withLock {
                                 val p = _progress.value
                                 _progress.value = p.copy(done = p.done + 1, failed = p.failed + if (ok) 0 else 1)
@@ -78,6 +79,9 @@ class FeedRefresher(
 
     private val progressLock = Mutex()
 
+    /** Videos whose duration was already looked for on their channel page (this app run). */
+    private val triedDurations: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
     /** Starts [refresh] in the app's own scope and returns at once. */
     fun start(maxAgeMs: Long = 0) {
         scope.launch { refresh(maxAgeMs) }
@@ -89,7 +93,11 @@ class FeedRefresher(
     }
 
     /** Refreshes one channel. A cancelled refresh is not counted as a failure. */
-    suspend fun refreshChannel(channelId: String, streamChecks: AtomicInteger = AtomicInteger(MAX_STREAM_CHECKS)): Boolean = runCatchingNotCancelled {
+    suspend fun refreshChannel(
+        channelId: String,
+        streamChecks: AtomicInteger = AtomicInteger(MAX_STREAM_CHECKS),
+        channelPages: AtomicInteger = AtomicInteger(MAX_CHANNEL_PAGES),
+    ): Boolean = runCatchingNotCancelled {
         val feed = http.fetchFeed(channelId)
         val suffix = channelId.removePrefix("UC")
         // The extra lists are a bonus: a channel without long videos has no UULF list, for one.
@@ -120,16 +128,26 @@ class FeedRefresher(
             val candidates = feed.entries.filter { it.isShort != true && it.videoId !in inVideosList }.map { it.videoId }
             checkStreams(channelId, candidates, streamChecks)
         }
-        // The RSS feed has no channel picture; subscriptions made from the player or a link
-        // get theirs from the channel page, once.
-        if (subscriptions.lacksAvatar(channelId)) {
+        // The RSS feeds have neither durations nor channel pictures; the channel's video page
+        // has both (its newest 30 videos cover the 15 of the videos list). It is loaded only when
+        // something is missing, once per video, and for at most MAX_CHANNEL_PAGES channels per
+        // refresh (the first refresh after updating has many).
+        val regular = longForm.orEmpty().filter { it.isShort != true }.map { it.videoId }
+        val needDurations = subscriptions.withoutDuration(regular).filter { triedDurations.add(it) }
+        val needAvatar = subscriptions.lacksAvatar(channelId)
+        if ((needDurations.isNotEmpty() || needAvatar) && channelPages.getAndDecrement() > 0) {
             try {
-                http.channel(channelId).channel.avatarUrl?.let { subscriptions.setAvatar(channelId, it) }
+                val page = http.channel(channelId)
+                subscriptions.fillDurations(page.videos.mapNotNull { v -> v.durationSeconds?.let { v.id to it } }.toMap())
+                if (needAvatar) page.channel.avatarUrl?.let { subscriptions.setAvatar(channelId, it) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                DebugLog.add("avatar of $channelId failed: $e")
+                DebugLog.add("channel page of $channelId failed: $e")
+                needDurations.forEach(triedDurations::remove)
             }
+        } else {
+            needDurations.forEach(triedDurations::remove)
         }
     }.onFailure {
         DebugLog.add("feed of $channelId failed: $it")
@@ -152,6 +170,7 @@ class FeedRefresher(
             try {
                 val info = http.liveInfo(videoId) ?: continue
                 subscriptions.setLiveStatus(videoId, info.status, info.startAt)
+                info.durationSeconds?.let { subscriptions.fillDurations(mapOf(videoId to it)) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: BlockedByYouTubeException) {
@@ -177,5 +196,7 @@ class FeedRefresher(
         const val PARALLEL_REQUESTS = 4
         /** Video pages looked at per refresh for stream states (the first run after updating has many). */
         const val MAX_STREAM_CHECKS = 30
+        /** Channel video pages loaded per refresh for durations and pictures. */
+        const val MAX_CHANNEL_PAGES = 25
     }
 }

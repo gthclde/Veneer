@@ -124,6 +124,7 @@
     <string name="feed_show_hidden">Show hidden videos</string>
     <string name="tab_history">History</string>
     <string name="history_empty">Videos you play appear here.</string>
+    <string name="history_watched_ago">Watched %1$s</string>
     <string name="history_remove">Remove from history</string>
     <string name="history_clear">Clear watch history</string>
     <string name="history_clear_confirm">Remove all videos from the watch history? Resume positions are kept.</string>
@@ -268,7 +269,7 @@
     <string name="feed_upcoming_empty">No scheduled streams from your subscriptions.</string>
     <string name="feed_show_upcoming">Show upcoming streams</string>
     <string name="video_upcoming">Upcoming</string>
-    <string name="stream_starts">starts %1$s</string>
+    <string name="stream_starts">Starts %1$s</string>
     <plurals name="import_skipped">
         <item quantity="one">%1$d entry from other services (SoundCloud, PeerTube, …) left out.</item>
         <item quantity="other">%1$d entries from other services (SoundCloud, PeerTube, …) left out.</item>

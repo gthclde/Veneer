@@ -302,7 +302,7 @@ private fun Results(
                                 positionMs = progress[video.id]?.positionMs,
                                 watched = watched,
                                 actions = listOf(watchedAction(watchHistory, entity, watched), addToPlaylistAction(entity)),
-                                details = video.detailsLine(),
+                                metaLine = video.metaLine(),
                                 onPlay = { player.playNow(listOf(player.queueItem(entity))) },
                                 onPlayNext = { player.playNext(listOf(player.queueItem(entity))) },
                                 onEnqueue = { player.enqueue(listOf(player.queueItem(entity))) },
