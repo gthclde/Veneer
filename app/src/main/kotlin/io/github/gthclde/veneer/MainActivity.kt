@@ -30,6 +30,7 @@ import io.github.gthclde.veneer.feed.ChannelLinks
 import io.github.gthclde.veneer.feed.ChannelRef
 import io.github.gthclde.veneer.player.YouTubeLinks
 import androidx.compose.runtime.CompositionLocalProvider
+import io.github.gthclde.veneer.ui.ImportDialog
 import io.github.gthclde.veneer.ui.LocalPlaylistPicker
 import io.github.gthclde.veneer.ui.Navigator
 import io.github.gthclde.veneer.ui.PlaylistPicker
@@ -56,6 +57,11 @@ class MainActivity : ComponentActivity() {
     private val navigator = Navigator()
     private val playlistPicker = PlaylistPicker()
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+
+    /** Import: the system file picker, then the importer recognises the file by its content. */
+    private val importFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) app.importer.read(uri)
+    }
 
     /** "Save log…": the system file picker (Downloads or anywhere), then the full log is written there. */
     private val saveLog = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
@@ -120,9 +126,11 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             onOpenDiagnostics = { showDiagnostics = true },
+                        onImport = { importFile.launch(arrayOf("application/zip", "application/json", "text/csv", "text/comma-separated-values", "application/octet-stream", "text/plain")) },
                         )
                     }
                     PlaylistPickerDialog(playlistPicker, app.playlists)
+                    ImportDialog(app.importer)
                 }
             }
         }

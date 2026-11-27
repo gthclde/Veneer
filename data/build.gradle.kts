@@ -29,12 +29,12 @@ kotlin {
             api(libs.room.runtime)
             implementation(libs.sqlite.bundled)
             implementation(libs.kotlinx.coroutines.core)
+            // Reads NewPipe's subscription export (JSON) in the importer.
+            implementation(libs.kotlinx.serialization.json)
         }
         jvmTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
-            // Reads the exported schema files in the migration test.
-            implementation(libs.kotlinx.serialization.json)
         }
     }
 }

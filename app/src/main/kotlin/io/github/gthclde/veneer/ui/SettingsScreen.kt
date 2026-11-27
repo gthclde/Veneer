@@ -57,6 +57,7 @@ fun SettingsScreen(
     watchHistory: HistoryRepository,
     searchHistory: SearchHistoryRepository,
     onOpenDiagnostics: () -> Unit,
+    onImport: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier,
 ) {
@@ -198,6 +199,9 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth().clickable { confirm = action }.padding(horizontal = 16.dp, vertical = 12.dp),
                 )
             }
+            SectionTitle(R.string.settings_import)
+            ClickRow(stringResource(R.string.settings_import_newpipe), stringResource(R.string.settings_import_newpipe_hint), onClick = onImport)
+
             SectionTitle(R.string.settings_about)
             Text(
                 stringResource(R.string.open_diagnostics),

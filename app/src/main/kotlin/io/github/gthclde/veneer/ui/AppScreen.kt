@@ -136,6 +136,7 @@ fun AppScreen(
     onPlayerExpandedChange: (Boolean) -> Unit,
     onPlayerBounds: (Rect) -> Unit,
     onOpenDiagnostics: () -> Unit,
+    onImport: () -> Unit,
 ) {
     val state by player.state.collectAsState()
     val playerVisible = !state.queue.isEmpty
@@ -197,6 +198,7 @@ fun AppScreen(
             http = http,
             navigator = navigator,
             onOpenDiagnostics = onOpenDiagnostics,
+            onImport = onImport,
             modifier = Modifier.fillMaxSize()
                 .windowInsetsPadding(keyboard)
                 .padding(bottom = if (playerVisible) MINI_HEIGHT else 0.dp),
@@ -532,6 +534,7 @@ private fun MainContent(
     http: YouTubeHttp,
     navigator: Navigator,
     onOpenDiagnostics: () -> Unit,
+    onImport: () -> Unit,
     modifier: Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -553,7 +556,7 @@ private fun MainContent(
                 modifier = modifier,
             )
             Route.Search -> SearchScreen(search, searchHistory, watchHistory, player, openChannel, onBack = navigator::back, modifier)
-            Route.Settings -> SettingsScreen(settings, player, refresher, watchHistory, searchHistory, onOpenDiagnostics, onBack = navigator::back, modifier)
+            Route.Settings -> SettingsScreen(settings, player, refresher, watchHistory, searchHistory, onOpenDiagnostics, onImport, onBack = navigator::back, modifier)
             is Route.Channel -> ChannelScreen(route.channelId, route.name, http, subscriptions, refresher, watchHistory, player, onBack = navigator::back, modifier)
             is Route.Playlist -> PlaylistScreen(route.playlistId, playlists, watchHistory, player, openChannel, onBack = navigator::back, modifier)
         }
