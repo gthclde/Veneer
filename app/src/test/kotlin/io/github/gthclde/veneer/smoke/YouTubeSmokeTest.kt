@@ -89,7 +89,11 @@ class YouTubeSmokeTest {
         val videos = page.items.filterIsInstance<SearchItem.Video>().map { it.video }
         val channels = page.items.filterIsInstance<SearchItem.Channel>().map { it.channel }
         assertTrue("videos: ${videos.size}", videos.size >= 5)
-        assertTrue("the channel", channels.any { it.id == KURZGESAGT })
+        // Which channels a search shows varies; the full name is tried as well before failing,
+        // and a failure lists what kinds of items YouTube sent (a new item shape shows there).
+        val foundChannel = channels.any { it.id == KURZGESAGT } ||
+            live { http.search("Kurzgesagt – In a Nutshell") }.items.any { it is SearchItem.Channel && it.channel.id == KURZGESAGT }
+        assertTrue("the channel, in search results with: ${searchItemKinds("kurzgesagt")}", foundChannel)
         assertTrue("durations", videos.count { it.durationSeconds != null } >= videos.size / 2)
         assertTrue("channel names", videos.all { !it.channelName.isNullOrBlank() })
         assertTrue("next page", page.hasMore)
@@ -140,6 +144,23 @@ class YouTubeSmokeTest {
                 secondary.findAll("compactVideoRenderer").map { YtJson.parser.parseToJsonElement("""{"compactVideoRenderer":$it}""") },
         )
         assertTrue("related videos: ${related.size}", related.size >= 5)
+    }
+
+    /** Kinds of items in a search page's results, e.g. "videoRenderer×14, lockupViewModel(PLAYLIST)×3". */
+    private fun searchItemKinds(query: String): String {
+        val request = Request.Builder()
+            .url("https://www.youtube.com/results?search_query=" + java.net.URLEncoder.encode(query, Charsets.UTF_8))
+            .header("Cookie", "SOCS=CAI")
+            .header("Accept-Language", "en")
+            .build()
+        val html = http.client.newCall(request).execute().use { it.body.string() }
+        val data = PageParsers.initialData(html) ?: return "no page data"
+        val items = data.at("contents", "twoColumnSearchResultsRenderer", "primaryContents", "sectionListRenderer", "contents").array
+            .flatMap { it.at("itemSectionRenderer", "contents").array }
+        return items.map { item ->
+            val key = (item as? kotlinx.serialization.json.JsonObject)?.keys?.firstOrNull() ?: "?"
+            if (key == "lockupViewModel") "$key(${item[key]["contentType"].string?.removePrefix("LOCKUP_CONTENT_TYPE_")})" else key
+        }.groupingBy { it }.eachCount().entries.joinToString { "${it.key}×${it.value}" }
     }
 
     private fun fetchWatchPage(videoId: String): String {
