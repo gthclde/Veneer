@@ -256,6 +256,8 @@
 
     <!-- Live streams -->
     <string name="feed_live_now">Jetzt live</string>
+    <string name="feed_upcoming_tab">Geplant</string>
+    <string name="feed_upcoming_empty">Keine geplanten Streams deiner Abos.</string>
     <string name="feed_show_upcoming">Geplante Streams zeigen</string>
     <string name="video_upcoming">Geplant</string>
     <string name="stream_starts">beginnt %1$s</string>

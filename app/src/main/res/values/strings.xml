@@ -264,6 +264,8 @@
 
     <!-- Live streams -->
     <string name="feed_live_now">Live now</string>
+    <string name="feed_upcoming_tab">Upcoming</string>
+    <string name="feed_upcoming_empty">No scheduled streams from your subscriptions.</string>
     <string name="feed_show_upcoming">Show upcoming streams</string>
     <string name="video_upcoming">Upcoming</string>
     <string name="stream_starts">starts %1$s</string>
