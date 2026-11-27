@@ -89,7 +89,7 @@ fun SubscriptionsScreen(
             } else {
                 val name = feed.channelName ?: channelId
                 subscriptions.subscribe(channelId, name)
-                refresher.refreshChannel(channelId)
+                refresher.startChannel(channelId)
                 message = resources.getString(R.string.subscriptions_added, name)
                 link.clearText()
             }

@@ -83,6 +83,10 @@
     <string name="diagnostics_title">Diagnostics</string>
     <string name="diagnostics_back">Back</string>
     <string name="diagnostics_versions">Veneer %1$s · uBlock Origin %2$s</string>
+    <string name="diagnostics_copy_log">Copy log</string>
+    <string name="diagnostics_save_log">Save log…</string>
+    <string name="diagnostics_log_saved">Log saved.</string>
+    <string name="diagnostics_log_save_failed">Could not save the log.</string>
     <string name="diagnostics_share_log">Share log</string>
     <string name="diagnostics_clear_log">Clear log</string>
     <string name="diagnostics_stats">Log player stats</string>

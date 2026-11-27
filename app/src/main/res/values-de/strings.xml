@@ -76,6 +76,10 @@
     <string name="diagnostics_title">Diagnose</string>
     <string name="diagnostics_back">Zurück</string>
     <string name="diagnostics_versions">Veneer %1$s · uBlock Origin %2$s</string>
+    <string name="diagnostics_copy_log">Log kopieren</string>
+    <string name="diagnostics_save_log">Log speichern …</string>
+    <string name="diagnostics_log_saved">Log gespeichert.</string>
+    <string name="diagnostics_log_save_failed">Das Log konnte nicht gespeichert werden.</string>
     <string name="diagnostics_share_log">Protokoll teilen</string>
     <string name="diagnostics_clear_log">Protokoll löschen</string>
     <string name="diagnostics_stats">Player-Statistik protokollieren</string>

@@ -345,6 +345,12 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   bars and watched marks; playing an entry continues where it was left; entries can be marked
   watched/unwatched or removed, and the whole history cleared (resume positions stay).
   Search results, channel pages and related videos now show progress and watched marks too.
+- **2026-11-27 — Getting the log out (owner's request):** sharing a file was awkward (no copy,
+  no save to storage). Diagnostics now also has "Copy log" (this app start's log, at most 300
+  lines, as text to paste) and "Save log…" (the system file picker, for example Downloads).
+- **2026-11-27 — Feed refreshes run in the refresher's own scope.** A log showed a refresh
+  cancelled by leaving the screen and counted as a failed feed. Refreshes no longer belong to
+  a screen, and a cancelled one is not counted as a failure.
 - **2026-11-26 — Search suggestions** come from YouTube's suggestion service
   (`suggestqueries-clients6.youtube.com`, what the web client uses), 250 ms after typing
   stops; it receives the typed text and the language, no cookies. Earlier searches from the
