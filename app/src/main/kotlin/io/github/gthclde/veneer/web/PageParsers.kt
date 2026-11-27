@@ -145,13 +145,15 @@ object PageParsers {
         val broadcast = player.at("microformat", "playerMicroformatRenderer", "liveBroadcastDetails")
         val start = broadcast["startTimestamp"].string?.let(::epochMillisOf)
             ?: player.findFirst("scheduledStartTime").string?.toLongOrNull()?.times(1000)
+        // Known for ended streams (and normal videos); live and upcoming ones report 0.
+        val length = details["lengthSeconds"].string?.toLongOrNull()?.takeIf { it > 0 }
         val wasStream = broadcast != null || details["isLiveContent"].boolean == true || details["isUpcoming"].boolean == true
         return when {
-            !wasStream -> LiveInfo(LiveStatus.NONE, null)
+            !wasStream -> LiveInfo(LiveStatus.NONE, null, length)
             broadcast["isLiveNow"].boolean == true || details["isLive"].boolean == true -> LiveInfo(LiveStatus.LIVE, start)
-            broadcast["endTimestamp"].string != null -> LiveInfo(LiveStatus.ENDED, start)
+            broadcast["endTimestamp"].string != null -> LiveInfo(LiveStatus.ENDED, start, length)
             details["isUpcoming"].boolean == true || playability == "LIVE_STREAM_OFFLINE" -> LiveInfo(LiveStatus.UPCOMING, start)
-            else -> LiveInfo(LiveStatus.ENDED, start)
+            else -> LiveInfo(LiveStatus.ENDED, start, length)
         }
     }
 

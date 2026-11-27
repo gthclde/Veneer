@@ -29,7 +29,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.github.gthclde.veneer.R
@@ -56,7 +59,10 @@ fun VideoRow(
     onPlayNext: () -> Unit,
     onEnqueue: () -> Unit,
     modifier: Modifier = Modifier,
-    details: String? = null,
+    /** Second line: the channel (null leaves it out, e.g. on the channel's own page). */
+    channelLine: String? = video.channelName,
+    /** Third line: age, views, start time … as fits the list. */
+    metaLine: String? = video.publishedAt?.let(::relativeAge),
     onOpenChannel: (() -> Unit)? = null,
     watched: Boolean = false,
     dimmed: Boolean = false,
@@ -110,16 +116,29 @@ fun VideoRow(
                 )
             }
         }
+        // Title, then one line each for the channel and the details, so every row reads the
+        // same way and long titles get the room.
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(video.title, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            val line = details ?: listOfNotNull(
-                video.channelName,
-                video.publishedAt?.let {
-                    DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
-                },
-            ).joinToString(" · ")
-            if (line.isNotEmpty()) {
-                Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+            Text(video.title, style = TitleStyle, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (!channelLine.isNullOrBlank()) {
+                Text(
+                    channelLine,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            if (!metaLine.isNullOrBlank()) {
+                Text(
+                    metaLine,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = if (channelLine.isNullOrBlank()) 4.dp else 0.dp),
+                )
             }
         }
         Box {
@@ -152,6 +171,13 @@ fun RemoteVideo.toEntity(): VideoEntity = VideoEntity(
     updatedAt = System.currentTimeMillis(),
 )
 
-/** "Channel · 8.7 million views · 2 weeks ago", leaving out what is unknown or [hideChannel]. */
-fun RemoteVideo.detailsLine(hideChannel: Boolean = false): String =
-    listOfNotNull(channelName.takeUnless { hideChannel }, viewsText, publishedText).joinToString(" · ")
+/** "8.7 million views · 2 weeks ago", leaving out what is unknown. */
+fun RemoteVideo.metaLine(): String? =
+    listOfNotNull(viewsText, publishedText).joinToString(" · ").ifEmpty { null }
+
+/** "4 hours ago", in the device language. */
+fun relativeAge(epochMillis: Long): String =
+    DateUtils.getRelativeTimeSpanString(epochMillis, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+
+/** Video titles: a step smaller than body text and a little heavier, so long titles fit. */
+private val TitleStyle = TextStyle(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium)

@@ -172,7 +172,7 @@ fun FeedScreen(
                     onPlay = { player.playNow(listOf(player.queueItem(entry.video))) },
                     onPlayNext = { player.playNext(listOf(player.queueItem(entry.video))) },
                     onEnqueue = { player.enqueue(listOf(player.queueItem(entry.video))) },
-                    details = details,
+                    metaLine = details ?: entry.video.publishedAt?.let(::relativeAge),
                     onOpenChannel = entry.video.channelId?.let { id -> { onOpenChannel(id, entry.video.channelName) } },
                     watched = entry.watched,
                     dimmed = entry.hidden,
@@ -336,12 +336,11 @@ private fun SectionHeader(title: String) {
     Text(title, style = MaterialTheme.typography.titleSmall, color = NeonText, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
 }
 
-/** "Channel · starts Sat 29 Nov, 16:25" for a scheduled stream, in the device's time zone. */
+/** "Starts Sat 29 Nov, 16:25" for a scheduled stream, in the device's time zone. */
 @Composable
 private fun startsLine(video: VideoEntity): String? {
     val start = video.liveStartAt ?: return null
     val context = LocalContext.current
     val flags = DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL
-    val starts = stringResource(R.string.stream_starts, DateUtils.formatDateTime(context, start, flags))
-    return listOfNotNull(video.channelName, starts).joinToString(" · ")
+    return stringResource(R.string.stream_starts, DateUtils.formatDateTime(context, start, flags))
 }

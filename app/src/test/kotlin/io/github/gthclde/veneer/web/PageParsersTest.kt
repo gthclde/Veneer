@@ -197,12 +197,13 @@ class PageParsersTest {
         assertEquals(1_795_788_005_000L, live.startAt)
 
         val ended = info(
-            """{"playabilityStatus":{"status":"OK"},"videoDetails":{"isLiveContent":true},
+            """{"playabilityStatus":{"status":"OK"},"videoDetails":{"isLiveContent":true,"lengthSeconds":"2791"},
               "microformat":{"playerMicroformatRenderer":{"liveBroadcastDetails":{"isLiveNow":false,
                 "startTimestamp":"2026-11-26T12:30:00-08:00","endTimestamp":"2026-11-26T13:16:31-08:00"}}}}""",
         )!!
         assertEquals("ended", ended.status)
         assertEquals(1_795_725_000_000L, ended.startAt)
+        assertEquals(2791L, ended.durationSeconds)
 
         assertEquals("none", info("""{"playabilityStatus":{"status":"OK"},"videoDetails":{"isLiveContent":false}}""")!!.status)
         assertNull("bot check: unknown", info("""{"playabilityStatus":{"status":"LOGIN_REQUIRED"},"videoDetails":{}}"""))

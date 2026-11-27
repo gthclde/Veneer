@@ -117,6 +117,7 @@
     <string name="feed_show_hidden">Ausgeblendete Videos zeigen</string>
     <string name="tab_history">Verlauf</string>
     <string name="history_empty">Hier erscheinen Videos, die du abspielst.</string>
+    <string name="history_watched_ago">Gesehen %1$s</string>
     <string name="history_remove">Aus dem Verlauf entfernen</string>
     <string name="history_clear">Wiedergabeverlauf löschen</string>
     <string name="history_clear_confirm">Alle Videos aus dem Wiedergabeverlauf entfernen? Fortsetzungspunkte bleiben erhalten.</string>
@@ -260,7 +261,7 @@
     <string name="feed_upcoming_empty">Keine geplanten Streams deiner Abos.</string>
     <string name="feed_show_upcoming">Geplante Streams zeigen</string>
     <string name="video_upcoming">Geplant</string>
-    <string name="stream_starts">beginnt %1$s</string>
+    <string name="stream_starts">Beginnt %1$s</string>
     <plurals name="import_skipped">
         <item quantity="one">%1$d Eintrag anderer Dienste (SoundCloud, PeerTube, …) ausgelassen.</item>
         <item quantity="other">%1$d Einträge anderer Dienste (SoundCloud, PeerTube, …) ausgelassen.</item>

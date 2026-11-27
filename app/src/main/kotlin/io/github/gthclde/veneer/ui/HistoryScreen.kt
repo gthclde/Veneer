@@ -83,7 +83,7 @@ fun HistoryScreen(
                     video = video,
                     positionMs = entry.positionMs,
                     watched = watched,
-                    details = listOfNotNull(video.channelName, ago).joinToString(" · "),
+                    metaLine = stringResource(R.string.history_watched_ago, ago),
                     // Opened directly, so it continues where it was left (playNow marks it).
                     onPlay = { player.playNow(listOf(player.queueItem(video))) },
                     onPlayNext = { player.playNext(listOf(player.queueItem(video))) },
