@@ -10,6 +10,7 @@ import io.github.gthclde.veneer.web.at
 import io.github.gthclde.veneer.web.findAll
 import io.github.gthclde.veneer.web.get
 import io.github.gthclde.veneer.web.string
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import okhttp3.Request
 import org.junit.Assert.assertEquals
@@ -18,6 +19,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.AssumptionViolatedException
 import org.junit.Before
 import org.junit.Test
+import java.io.IOException
 
 /**
  * Nightly check against live YouTube (Phase 2 step 8): does YouTube still serve what Veneer
@@ -36,9 +38,23 @@ class YouTubeSmokeTest {
         assumeTrue("smoke tests run only with -Pveneer.smoke=true", System.getProperty("veneer.smoke") == "true")
     }
 
-    /** A refused request is "inconclusive", not "broken". */
+    /**
+     * A refused request is "inconclusive", not "broken". Any other network error is retried
+     * once after a pause: YouTube now and then answers a single request oddly (seen once: a
+     * channel page without its page data), which says nothing about a lasting change.
+     */
     private fun <T> live(block: suspend () -> T): T = try {
-        runBlocking { block() }
+        runBlocking {
+            try {
+                block()
+            } catch (e: BlockedByYouTubeException) {
+                throw e
+            } catch (e: IOException) {
+                System.err.println("smoke: retrying once after: $e")
+                delay(10_000)
+                block()
+            }
+        }
     } catch (e: BlockedByYouTubeException) {
         throw AssumptionViolatedException("blocked by YouTube: ${e.message}")
     }

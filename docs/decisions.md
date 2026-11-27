@@ -420,7 +420,11 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   normal builds and run with `-Pveneer.smoke=true`. A failure opens or updates an issue
   labelled `smoke-test`. YouTube often refuses data-centre addresses (seen from the build
   container on the watch page); such a refusal marks the check *skipped* with a warning, not
-  failed. Not covered: the adapter inside Gecko (selectors, player API), which needs a real
+  failed. Other network errors are retried once after 10 s (one run saw a channel page
+  without page data that was fine on the next run), and an error says what page came instead
+  (title, size, consent or bot-check markers). First runs on GitHub: feed, lists, search
+  with "load more", channel page with "load more" and suggestions passed; the watch page was
+  skipped (bot check). Not covered: the adapter inside Gecko (selectors, player API), which needs a real
   browser session; that remains the owner's device test.
 - **2026-11-27 — Blocks are recognised:** a redirect to Google's unusual-traffic page (or HTTP
   429) now raises a "blocked by YouTube" error before the redirect is followed, so the app
