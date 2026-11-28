@@ -8,6 +8,22 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import io.github.gthclde.veneer.data.repo.PrivacySettings
 
+/** The tabs of the start page, in their default order. */
+enum class HomeTab {
+    Feed, Subscriptions, History, Playlists;
+
+    companion object {
+        /**
+         * The stored order ("History,Feed,…"): unknown names are dropped and tabs missing from
+         * it (added in a later version) follow in the default order.
+         */
+        fun parseOrder(stored: String?): List<HomeTab> {
+            val known = stored.orEmpty().split(',').mapNotNull { name -> entries.firstOrNull { it.name == name } }.distinct()
+            return known + entries.filter { it !in known }
+        }
+    }
+}
+
 /**
  * The app's settings, stored on the device. Defaults follow the brainstorm (Q14: history,
  * resume and search history on, incognito off) and the owner's audio requirement (original
@@ -35,6 +51,16 @@ class AppSettings(context: Context) : PrivacySettings {
      * Compose state, so the incognito marker appears and goes at once.
      */
     override var incognito by mutableStateOf(false)
+
+    private var tabOrderState by mutableStateOf(HomeTab.parseOrder(prefs.getString(KEY_TAB_ORDER, null)))
+
+    /** The start page's tabs in the user's order; the first one is shown at the start. */
+    var tabOrder: List<HomeTab>
+        get() = tabOrderState
+        set(value) {
+            tabOrderState = value
+            prefs.edit { putString(KEY_TAB_ORDER, value.joinToString(",") { it.name }) }
+        }
 
     /** Plays a video's original audio track when it has several (dubs); owner's rule, default on. */
     var preferOriginalAudio: Boolean
@@ -120,6 +146,7 @@ class AppSettings(context: Context) : PrivacySettings {
 
     companion object {
         const val AUDIO_ORIGINAL = "original"
+        private const val KEY_TAB_ORDER = "tab_order"
         private const val KEY_WATCH_HISTORY = "watch_history"
         private const val KEY_RESUME = "resume_playback"
         private const val KEY_SEARCH_HISTORY = "search_history"
