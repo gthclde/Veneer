@@ -5,8 +5,15 @@ Writes, next to this file: veneer-logo.svg (the logo), alternatives/*.svg and op
 four side by side), and the launcher icon's vector drawable in the app. Needs the "shapely"
 package. Run it from anywhere: python3 docs/logo/generate.py
 
-Every mark is centred by its smallest enclosing circle, so its outermost corners are equally
-far from a round icon's edge, and scaled so that this circle has the radius MARK_RADIUS.
+A mark is centred the way the eye reads it, and then scaled so that its farthest point is
+MARK_RADIUS from the icon's centre:
+- the logo by the smallest circle around it: its three corners are equally far from a round
+  icon's edge;
+- the two "V" marks by their bounding box: the same space above the top edge as below the tip
+  (a circle around a "V" leaves it hanging low);
+- the stack by the circle around its front triangle: the triangles behind read as its shadow,
+  so the front one has to sit in the middle. Those dim corners may reach SAFE_RADIUS, or the
+  front triangle would come out small.
 """
 import math
 from pathlib import Path
@@ -21,6 +28,7 @@ BACKGROUND = "#0B0F0D"
 SIZE = 108            # the adaptive icon's canvas; launchers show the inner 72
 CENTRE = SIZE / 2
 MARK_RADIUS = 29.5    # the adaptive icon's safe zone has the radius 33
+SAFE_RADIUS = 32.5    # for marks whose farthest points are only dim "shadow" corners
 HERE = Path(__file__).resolve().parent
 DRAWABLE = HERE.parents[1] / "app/src/main/res/drawable/ic_launcher_foreground.xml"
 
@@ -80,11 +88,26 @@ def stack():
     return parts
 
 
-def centred(parts):
-    """Moves and scales the mark so that its enclosing circle sits in the icon's centre."""
-    circle = shapely.minimum_bounding_circle(unary_union([shape for shape, _ in parts]))
-    cx, cy = circle.centroid.x, circle.centroid.y
-    scale = MARK_RADIUS / shapely.minimum_bounding_radius(circle)
+def circle_centre(shape):
+    """The centre of the smallest circle around the shape."""
+    centre = shapely.minimum_bounding_circle(shape).centroid
+    return centre.x, centre.y
+
+
+def box_centre(shape):
+    left, top, right, bottom = shape.bounds
+    return (left + right) / 2, (top + bottom) / 2
+
+
+def centred(parts, centre_of=circle_centre, anchor=None, radius=MARK_RADIUS):
+    """
+    Moves the mark so that the centre of [anchor] (default: the whole mark) sits in the icon's
+    centre, and scales it so that its farthest point is [radius] away from there.
+    """
+    whole = unary_union([shape for shape, _ in parts])
+    cx, cy = centre_of(anchor if anchor is not None else whole)
+    farthest = max(math.hypot(x - cx, y - cy) for polygon in getattr(whole, "geoms", [whole]) for x, y in polygon.exterior.coords)
+    scale = radius / farthest
     placed = []
     for shape, alpha in parts:
         shape = affinity.translate(shape, CENTRE - cx, CENTRE - cy)
@@ -138,10 +161,11 @@ def drawable(parts):
 
 def main():
     logo = centred(layers())
+    stacked = stack()
     alternatives = {
-        "v": ("V", centred(v_mark(33, 77, 22, 13))),
-        "v-with-play": ("V with play", centred(v_with_play())),
-        "stack": ("Stack", centred(stack())),
+        "v": ("V", centred(v_mark(33, 77, 22, 13), box_centre)),
+        "v-with-play": ("V with play", centred(v_with_play(), box_centre)),
+        "stack": ("Stack", centred(stacked, anchor=stacked[-1][0], radius=SAFE_RADIUS)),
     }
     (HERE / "veneer-logo.svg").write_text(svg_icon(logo))
     (HERE / "alternatives").mkdir(exist_ok=True)

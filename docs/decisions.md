@@ -479,9 +479,11 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   foreground and as the monochrome layer for themed icons (the layers differ only in alpha),
   and it stays inside the adaptive icon's safe zone. The owner chose it over three
   alternatives (a "V" of two bands, a "V" with a small play triangle, three stacked play
-  triangles), which are kept in `docs/logo/alternatives/`. All marks are centred by their
-  smallest enclosing circle, so the corners are equally far from a round icon's edge (the
+  triangles), which are kept in `docs/logo/alternatives/`. The logo is centred by its
+  smallest enclosing circle, so its corners are equally far from a round icon's edge (the
   first draft was centred by its bounding box and sat left of the centre; owner's report).
+  The alternatives are centred as the eye reads them (owner's report): the "V" marks by their
+  bounding box, the stack by its front triangle.
   `docs/logo/generate.py` draws everything and writes the launcher drawable.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that

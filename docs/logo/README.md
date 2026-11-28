@@ -23,7 +23,13 @@ python3 docs/logo/generate.py
 `options.png` is a picture of `options.svg` and is not written by the script; make it again
 with any SVG renderer after a change.
 
-Every mark is centred by its smallest enclosing circle: the outermost corners are equally far
-from a round icon's edge. That circle has the radius 29.5 on the 108-unit canvas of Android's
-adaptive icons, inside the safe zone (radius 33). Centring by the bounding box, as in the
-first draft, puts a triangle visibly off centre.
+A mark is centred the way the eye reads it, on the 108-unit canvas of Android's adaptive
+icons (safe zone: radius 33):
+
+- **The logo** by the smallest circle around it, so its three corners are equally far from a
+  round icon's edge. That circle has the radius 29.5. Centring by the bounding box, as in the
+  first draft, puts a triangle visibly left of the centre.
+- **The two "V" marks** by their bounding box: the same space above the top edge as below the
+  tip. A circle around a "V" leaves it hanging low, with too much room at the top.
+- **The stack** by the circle around its front triangle. The triangles behind read as its
+  shadow, so the front one has to sit in the middle; the dim corners reach out to 32.5.
