@@ -489,6 +489,15 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   another. The rules used (shapes whose centres agree, visual weight instead of the bounding
   box, overshoot for pointed ends, an even rhythm) and the sources are in `docs/logo/README.md`.
   `docs/logo/generate.py` draws everything and writes the launcher drawable.
+- **2026-11-28 — R8 on for release builds (owner: "go with R8 and APK size").** Release
+  builds are shrunk (`isMinifyEnabled`, `isShrinkResources`): dex 39 MB -> 7 MB, the arm64
+  APK 240 MB -> 207 MB. Names are kept (`-dontobfuscate`) and so are file names and line
+  numbers, so stack traces in the in-app log stay readable; renaming would save about another
+  3 MB. No rules of Veneer's own were needed: it uses no reflection, and the libraries bring
+  theirs. Checked in the build output: GeckoView keeps its whole API and every class its
+  engine calls over JNI; Room's and WorkManager's generated databases and the workers are
+  kept. Debug builds (pull-request APKs) stay unshrunk, so R8 problems show only in release
+  builds and on the device.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
@@ -574,8 +583,8 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
 
 ## Open items
 
-- **APK size.** See "APK size breakdown" below. Open choices: when to switch on R8, and
-  whether to compress native libraries.
+- **APK size.** See "APK size breakdown" below. Open choice: whether release builds compress
+  the native libraries.
 - Going public: either this repo is flipped to public or a fresh repo is created; the owner
   decides later. Until then, assume everything here (history, tags, releases) may become public.
 - Licence: undecided. No NewPipe code is copied.
@@ -599,13 +608,13 @@ without building GeckoView ourselves.
 
 What can be saved:
 
-- **R8 shrinking (measured):** release dex drops from 34.4 MB to 3.5 MB; the arm64 release APK
-  from 229 MB to 198 MB. Not switched on yet because nothing has been tested on a device with
-  it. Debug builds (the pull-request APKs) stay unshrunk either way.
-- **Compressing native libraries (estimated, not built):** the libraries compress from 176 MB
-  to about 76 MB, so a shrunk release APK would be roughly 100 MB to download. Android then
-  extracts them at install, so storage used on the phone goes up to roughly 275 MB instead
-  of about 200 MB.
+- **R8 shrinking (on since 0.17.0, measured 2026-11-28 on 0.16.0):** release dex 39 MB ->
+  7 MB without renaming; the arm64 release APK 240 MB -> 207 MB. Debug builds (the
+  pull-request APKs) stay unshrunk.
+- **Compressing native libraries (measured 2026-11-28, with R8):** the arm64 release APK is
+  105 MB instead of 207 MB to download. Android then extracts the 179 MB of libraries at
+  install, so the app takes about 284 MB on the phone instead of about 207 MB. Debug builds
+  already do this.
 - **Crash reporter libraries, 9.5 MB:** unused, but whether Gecko starts without them is
   untested. Candidate for a later spike.
 - A custom GeckoView build could drop unused engine features. It is a heavy build and is the
