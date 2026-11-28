@@ -70,6 +70,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -320,6 +321,14 @@ private fun ExpandedPage(
                         val current = state.queue.current
                         if (current != null) {
                             val picker = LocalPlaylistPicker.current
+                            val context = LocalContext.current
+                            IconButton(onClick = { shareVideo(context, current.videoId, state.title ?: current.title) }) {
+                                Icon(painterResource(R.drawable.ic_share), contentDescription = stringResource(R.string.video_share), tint = MaterialTheme.colorScheme.onSurface)
+                            }
+                            // At the current position, to compare with YouTube's own page.
+                            IconButton(onClick = { player.pause(); openInBrowser(context, current.videoId, state.positionSec.toLong()) }) {
+                                Icon(painterResource(R.drawable.ic_open_in_browser), contentDescription = stringResource(R.string.video_open_browser), tint = MaterialTheme.colorScheme.onSurface)
+                            }
                             IconButton(onClick = { picker.open(listOf(current.toEntity().copy(channelId = channelId))) }) {
                                 Icon(painterResource(R.drawable.ic_playlist_add), contentDescription = stringResource(R.string.playlist_add_to), tint = MaterialTheme.colorScheme.onSurface)
                             }

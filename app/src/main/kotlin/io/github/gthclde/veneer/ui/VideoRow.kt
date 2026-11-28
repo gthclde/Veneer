@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -69,6 +70,7 @@ fun VideoRow(
     actions: List<RowAction> = emptyList(),
 ) {
     var menu by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     Row(
         modifier.fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
@@ -154,6 +156,7 @@ fun VideoRow(
                 actions.forEach { action ->
                     DropdownMenuItem(text = { Text(action.label) }, onClick = { menu = false; action.onClick() })
                 }
+                DropdownMenuItem(text = { Text(stringResource(R.string.video_share)) }, onClick = { menu = false; shareVideo(context, video.id, video.title) })
             }
         }
     }
