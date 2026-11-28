@@ -462,6 +462,13 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   menu lists only the steps YouTube offers for the video. YouTube lowers the quality by itself
   when frames are dropped (its "performance cap", kept per codec); the menu says so when the
   played step differs from the choice, and the log has dropped and total frames.
+- **2026-11-28 — Share (owner).** The video page has a share button: Android's share sheet
+  with `https://www.youtube.com/watch?v=…`, which also offers "Copy"; Veneer itself is left
+  out of the list. Its menu offers the plain link or the link at the current position
+  (`&t=…s`). Every video menu in the lists has "Share" too. An "Open in browser" button was
+  tried in 0.14.0-local.1 (an intent selector for the browser category, because Veneer also
+  opens YouTube links) and did not open the browser on the owner's phone; the owner dropped it,
+  as sharing to the browser does the same.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

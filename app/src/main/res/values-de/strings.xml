@@ -72,6 +72,9 @@
     <string name="load_failed">Die Seite konnte nicht geladen werden. Prüfe deine Verbindung.</string>
     <string name="retry">Erneut versuchen</string>
     <string name="video_open_channel">Kanal öffnen</string>
+    <string name="video_share">Teilen</string>
+    <string name="video_share_link">Link teilen</string>
+    <string name="video_share_link_at">Link ab %1$s teilen</string>
     <string name="details_show_more">Mehr anzeigen</string>
     <string name="details_show_less">Weniger anzeigen</string>
     <string name="details_chapters">Kapitel</string>
