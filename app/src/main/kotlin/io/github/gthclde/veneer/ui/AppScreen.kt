@@ -103,6 +103,9 @@ import java.text.NumberFormat
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.math.roundToInt
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 
 private val MINI_HEIGHT = 64.dp
 
@@ -321,14 +324,7 @@ private fun ExpandedPage(
                         val current = state.queue.current
                         if (current != null) {
                             val picker = LocalPlaylistPicker.current
-                            val context = LocalContext.current
-                            IconButton(onClick = { shareVideo(context, current.videoId, state.title ?: current.title) }) {
-                                Icon(painterResource(R.drawable.ic_share), contentDescription = stringResource(R.string.video_share), tint = MaterialTheme.colorScheme.onSurface)
-                            }
-                            // At the current position, to compare with YouTube's own page.
-                            IconButton(onClick = { player.pause(); openInBrowser(context, current.videoId, state.positionSec.toLong()) }) {
-                                Icon(painterResource(R.drawable.ic_open_in_browser), contentDescription = stringResource(R.string.video_open_browser), tint = MaterialTheme.colorScheme.onSurface)
-                            }
+                            ShareButton(current.videoId, state.title ?: current.title, positionSec = { state.positionSec.toLong() })
                             IconButton(onClick = { picker.open(listOf(current.toEntity().copy(channelId = channelId))) }) {
                                 Icon(painterResource(R.drawable.ic_playlist_add), contentDescription = stringResource(R.string.playlist_add_to), tint = MaterialTheme.colorScheme.onSurface)
                             }
@@ -383,6 +379,35 @@ private fun ExpandedPage(
 }
 
 /** "1,234,567 views · 12 Nov 2026" */
+/**
+ * Share the playing video: the plain link, or the link with the current position ("&t=95s").
+ * The position is read when the menu opens, so the offered time does not run on while the
+ * menu is open.
+ */
+@Composable
+private fun ShareButton(videoId: String, title: String?, positionSec: () -> Long) {
+    val context = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    var at by remember { mutableLongStateOf(0L) }
+    Box {
+        IconButton(onClick = { at = positionSec(); open = true }) {
+            Icon(painterResource(R.drawable.ic_share), contentDescription = stringResource(R.string.video_share), tint = MaterialTheme.colorScheme.onSurface)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.video_share_link)) },
+                onClick = { open = false; shareVideo(context, videoId, title) },
+            )
+            if (at > 0) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.video_share_link_at, formatTime(at.toDouble()))) },
+                    onClick = { open = false; shareVideo(context, videoId, title, atSeconds = at) },
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun VideoFacts(details: VideoDetails) {
     val parts = listOfNotNull(
