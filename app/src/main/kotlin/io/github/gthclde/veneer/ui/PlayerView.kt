@@ -1,5 +1,22 @@
 package io.github.gthclde.veneer.ui
 
+import io.github.gthclde.veneer.player.Storyboard
+import io.github.gthclde.veneer.player.CaptionTrack
+import coil3.toBitmap
+import coil3.request.SuccessResult
+import coil3.request.ImageRequest
+import coil3.request.CachePolicy
+import coil3.SingletonImageLoader
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.Canvas
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -111,10 +128,11 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
     var visible by remember { mutableStateOf(true) }
     var lastTouch by remember { mutableLongStateOf(0L) }
     var menuOpen by remember { mutableStateOf(false) }
+    var captionsMenuOpen by remember { mutableStateOf(false) }
     var qualityMenuOpen by remember { mutableStateOf(false) }
     // Hide after a while of no touch, but never while a menu is open.
-    LaunchedEffect(visible, state.isPlaying, lastTouch, menuOpen, qualityMenuOpen) {
-        if (visible && state.isPlaying && !menuOpen && !qualityMenuOpen) {
+    LaunchedEffect(visible, state.isPlaying, lastTouch, menuOpen, qualityMenuOpen, captionsMenuOpen) {
+        if (visible && state.isPlaying && !menuOpen && !qualityMenuOpen && !captionsMenuOpen) {
             delay(CONTROLS_HIDE_MS)
             visible = false
         }
@@ -186,6 +204,16 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.weight(1f),
                 )
+                val tracks = state.details?.captions.orEmpty()
+                if (tracks.isNotEmpty()) {
+                    CaptionsButton(
+                        player = player,
+                        tracks = tracks,
+                        current = state.captions,
+                        open = captionsMenuOpen,
+                        onOpenChange = { captionsMenuOpen = it; lastTouch = System.nanoTime() },
+                    )
+                }
                 QualityButton(
                     player = player,
                     quality = state.quality,
@@ -218,12 +246,94 @@ private fun SeekBar(player: PlayerController, state: PlayerState, onTouch: () ->
     LaunchedEffect(position) {
         if (!slider.isDragging) slider.value = position
     }
-    Slider(
-        state = slider,
-        onValueChange = { slider.value = it; onTouch() },
-        onValueChangeFinished = { player.seekTo((slider.value * 1000).toLong()) },
-        colors = SliderDefaults.colors(thumbColor = NeonOnMedia, activeTrackColor = NeonOnMedia, inactiveTrackColor = Color.White.copy(alpha = 0.35f)),
-    )
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        Slider(
+            state = slider,
+            onValueChange = { slider.value = it; onTouch() },
+            onValueChangeFinished = { player.seekTo((slider.value * 1000).toLong()) },
+            colors = SliderDefaults.colors(thumbColor = NeonOnMedia, activeTrackColor = NeonOnMedia, inactiveTrackColor = Color.White.copy(alpha = 0.35f)),
+        )
+        // While dragging: the frame at that point (issue #9) and its time, above the thumb.
+        if (slider.isDragging) {
+            val fraction = (slider.value / duration).coerceIn(0f, 1f)
+            val width = PREVIEW_WIDTH
+            val x = (maxWidth * fraction - width / 2).coerceIn(0.dp, (maxWidth - width).coerceAtLeast(0.dp))
+            SeekPreview(
+                storyboard = state.details?.storyboard,
+                positionMs = (slider.value * 1000).toLong(),
+                durationMs = (duration * 1000).toLong(),
+                modifier = Modifier.offset(x = x).align(Alignment.BottomStart).padding(bottom = 44.dp),
+            )
+        }
+    }
+}
+
+private val PREVIEW_WIDTH = 160.dp
+
+/** One storyboard frame, cut out of its sprite sheet, with the time below it. */
+@Composable
+private fun SeekPreview(storyboard: Storyboard?, positionMs: Long, durationMs: Long, modifier: Modifier) {
+    val frame = remember(storyboard, positionMs / 500) { storyboard?.frame(positionMs, durationMs) }
+    val context = LocalContext.current
+    var sheet by remember { mutableStateOf<Pair<String, ImageBitmap>?>(null) }
+    LaunchedEffect(frame?.url) {
+        val url = frame?.url ?: return@LaunchedEffect
+        if (sheet?.first == url) return@LaunchedEffect
+        // Plain image requests without cookies; kept in memory only, not on disk.
+        val request = ImageRequest.Builder(context).data(url).diskCachePolicy(CachePolicy.DISABLED).build()
+        val image = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image ?: return@LaunchedEffect
+        sheet = url to image.toBitmap().asImageBitmap()
+    }
+    Column(modifier.width(PREVIEW_WIDTH), horizontalAlignment = Alignment.CenterHorizontally) {
+        val bitmap = sheet?.takeIf { it.first == frame?.url }?.second
+        if (frame != null && bitmap != null) {
+            val level = frame.level
+            // Tile size from the sheet itself (sheets may come in another resolution; the last
+            // one of a video is shorter).
+            val tileW = bitmap.width / level.columns
+            val tileH = tileW * level.height / level.width
+            Canvas(Modifier.fillMaxWidth().aspectRatio(level.width.toFloat() / level.height).background(Color.Black)) {
+                drawImage(
+                    bitmap,
+                    srcOffset = IntOffset(frame.column * tileW, frame.row * tileH),
+                    srcSize = IntSize(tileW, tileH.coerceAtMost(bitmap.height - frame.row * tileH).coerceAtLeast(1)),
+                    dstSize = IntSize(size.width.toInt(), size.height.toInt()),
+                )
+            }
+        }
+        Text(
+            formatTime(positionMs / 1000.0),
+            color = Color.White,
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.padding(top = 2.dp).background(Color(0xCC000000)).padding(horizontal = 6.dp, vertical = 2.dp),
+        )
+    }
+}
+
+/** Subtitles: off, or one of the video's tracks; neon while on. */
+@Composable
+private fun CaptionsButton(player: PlayerController, tracks: List<CaptionTrack>, current: CaptionTrack?, open: Boolean, onOpenChange: (Boolean) -> Unit) {
+    Box {
+        IconButton(onClick = { onOpenChange(true) }) {
+            Icon(
+                painterResource(R.drawable.ic_closed_caption),
+                contentDescription = stringResource(R.string.player_subtitles),
+                tint = if (current != null) NeonOnMedia else Color.White,
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { onOpenChange(false) }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.player_subtitles_off)) },
+                onClick = { player.setCaptions(null); onOpenChange(false) },
+            )
+            tracks.forEach { track ->
+                DropdownMenuItem(
+                    text = { Text(track.name) },
+                    onClick = { player.setCaptions(track); onOpenChange(false) },
+                )
+            }
+        }
+    }
 }
 
 @Composable

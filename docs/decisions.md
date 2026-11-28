@@ -426,6 +426,21 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   with "load more", channel page with "load more" and suggestions passed; the watch page was
   skipped (bot check). Not covered: the adapter inside Gecko (selectors, player API), which needs a real
   browser session; that remains the owner's device test.
+- **2026-11-28 — Subtitles (issue #8, pulled forward from 1.1 by the owner).** YouTube's player
+  draws them (its caption area is on the isolation allow-list), so they scale with the mini
+  player and full screen. The adapter lists the tracks from the player data and switches them
+  with the player API (`loadModule`/`unloadModule("captions")`, `setOption("captions", "track")`,
+  retried while the track list fills). Player: a CC button (neon while on) with Off and the
+  video's tracks; Settings: a subtitle language turned on for every video that has it (tracks
+  made by people first, generated ones if allowed; default off).
+- **2026-11-28 — Seek-bar previews (issue #9).** While the seek bar is dragged, the frame at that
+  point and its time appear above the thumb. Frames come from YouTube's storyboards (the
+  player data's `storyboards.playerStoryboardSpecRenderer.spec`: sprite sheets on
+  `i.ytimg.com`); the level up to 180 px wide is used, and the tile is cut out of the sheet
+  using the sheet's own size, so other resolutions and the shorter last sheet work. Sheets are
+  loaded without cookies and kept in memory only. Live streams have no storyboard: time only.
+  Neither could be checked against a real watch page from the build container (bot check);
+  the parsers are tested with data in YouTube's format.
 - **2026-11-28 — Video rows (owner's request: durations, smaller titles, more order).** Every
   list row is now title (13 sp, medium, up to 3 lines), then the channel on its own line, then
   one line of details (age; views and age; "Watched …"; "Starts …"), each line cut instead of

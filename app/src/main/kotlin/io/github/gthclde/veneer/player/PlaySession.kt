@@ -128,6 +128,12 @@ class PlaySession(
     fun seekBy(seconds: Double) = command("seekBy") { put("by", seconds) }
     fun setRate(rate: Float) = command("speed") { put("rate", rate.toDouble()) }
     fun setQuality(quality: String) = command("quality") { put("q", quality) }
+
+    /** Subtitles in [lang] ("asr" [kind] for generated ones), or off with null. */
+    fun setCaptions(lang: String?, kind: String?) = command("captions") {
+        put("lang", lang ?: JSONObject.NULL)
+        put("kind", kind ?: JSONObject.NULL)
+    }
     fun requestStats() = command("stats")
 
     /** Player only (normal) or the whole page (fallback for states the adapter does not know). */
@@ -156,7 +162,7 @@ class PlaySession(
                 "left-watch-page" -> PageEvent.LeftVideo("YouTube left the watch page")
                 else -> null
             }
-            "stats", "audio", "error" -> {
+            "stats", "audio", "error", "captions" -> {
                 DebugLog.add("${msg.optString("type")}: $msg")
                 null
             }
