@@ -498,6 +498,10 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   engine calls over JNI; Room's and WorkManager's generated databases and the workers are
   kept. Debug builds (pull-request APKs) stay unshrunk, so R8 problems show only in release
   builds and on the device.
+- **2026-11-28 — Native libraries compressed in release builds too (owner's choice).** The
+  arm64 release APK is 105 MB to download instead of 207 MB; every update, above all every new
+  Gecko, is a full download from GitHub (later F-Droid). Android extracts the libraries at
+  install, so the app takes about 284 MB on the phone instead of about 207 MB.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
@@ -583,8 +587,6 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
 
 ## Open items
 
-- **APK size.** See "APK size breakdown" below. Open choice: whether release builds compress
-  the native libraries.
 - Going public: either this repo is flipped to public or a fresh repo is created; the owner
   decides later. Until then, assume everything here (history, tags, releases) may become public.
 - Licence: undecided. No NewPipe code is copied.
@@ -613,8 +615,8 @@ What can be saved:
   pull-request APKs) stay unshrunk.
 - **Compressing native libraries (measured 2026-11-28, with R8):** the arm64 release APK is
   105 MB instead of 207 MB to download. Android then extracts the 179 MB of libraries at
-  install, so the app takes about 284 MB on the phone instead of about 207 MB. Debug builds
-  already do this.
+  install, so the app takes about 284 MB on the phone instead of about 207 MB. On in all
+  builds since 0.17.0.
 - **Crash reporter libraries, 9.5 MB:** unused, but whether Gecko starts without them is
   untested. Candidate for a later spike.
 - A custom GeckoView build could drop unused engine features. It is a heavy build and is the
