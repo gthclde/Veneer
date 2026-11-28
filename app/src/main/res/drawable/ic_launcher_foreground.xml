@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Veneer's mark: a play triangle made of three stacked layers (plies of veneer), the top one
+<!-- Veneer's logo: a play triangle made of three stacked layers (plies of veneer), the top one
      in the full brand neon. Also the monochrome layer for themed icons: the layers differ only
-     in alpha. Generated geometry; the mark stays inside the adaptive icon's safe zone. -->
+     in alpha. Written by docs/logo/generate.py; the mark is centred by its enclosing circle. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -10,13 +10,16 @@
     <path
         android:fillColor="#39FF14"
         android:fillAlpha="1.0"
-        android:pathData="M38.82,29.53 L38.20,29.34 L37.55,29.25 L36.89,29.28 L36.25,29.40 L35.64,29.63 L35.07,29.96 L34.56,30.37 L34.13,30.86 L33.77,31.41 L33.52,32.01 L33.36,32.65 L33.31,33.30 L33.31,44.75 L64.71,63.27 L74.51,57.49 L75.04,57.12 L75.51,56.67 L75.89,56.15 L76.19,55.57 L76.39,54.96 L76.49,54.32 L76.49,53.68 L76.39,53.04 L76.19,52.43 L75.89,51.85 L75.51,51.33 L75.04,50.88 L74.51,50.51 L39.41,29.81 Z" />
+        android:fillType="evenOdd"
+        android:pathData="M43.50,27.99 L42.96,27.80 L42.41,27.69 L41.84,27.65 L41.28,27.68 L40.72,27.79 L40.18,27.96 L39.67,28.21 L39.20,28.53 L38.77,28.90 L38.40,29.32 L38.08,29.79 L37.83,30.30 L37.65,30.84 L37.54,31.39 L37.50,31.96 L37.50,44.16 L70.93,63.87 L81.38,57.71 L81.84,57.40 L82.26,57.03 L82.62,56.61 L82.93,56.14 L83.18,55.64 L83.36,55.11 L83.46,54.56 L83.50,54.00 L83.46,53.44 L83.36,52.89 L83.18,52.36 L82.93,51.86 L82.62,51.39 L82.26,50.97 L81.84,50.60 L81.38,50.29 L44.00,28.24 Z" />
     <path
         android:fillColor="#39FF14"
         android:fillAlpha="0.62"
-        android:pathData="M33.31,59.49 L52.21,70.64 L61.69,65.05 L33.31,48.31 Z" />
+        android:fillType="evenOdd"
+        android:pathData="M37.50,59.84 L57.63,71.72 L67.73,65.77 L37.50,47.94 Z" />
     <path
         android:fillColor="#39FF14"
         android:fillAlpha="0.34"
-        android:pathData="M33.31,74.70 L33.36,75.35 L33.52,75.99 L33.77,76.59 L34.13,77.14 L34.56,77.63 L35.07,78.04 L35.64,78.37 L36.25,78.60 L36.89,78.72 L37.55,78.75 L38.20,78.66 L38.82,78.47 L39.41,78.19 L49.20,72.42 L33.31,63.04 Z" />
+        android:fillType="evenOdd"
+        android:pathData="M37.50,76.04 L37.54,76.61 L37.65,77.16 L37.83,77.70 L38.08,78.21 L38.40,78.68 L38.77,79.10 L39.20,79.47 L39.67,79.79 L40.18,80.04 L40.72,80.21 L41.28,80.32 L41.84,80.35 L42.41,80.31 L42.96,80.20 L43.50,80.01 L44.00,79.76 L54.43,73.61 L37.50,63.63 Z" />
 </vector>
