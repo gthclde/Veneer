@@ -473,6 +473,12 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   along the row; it swaps places with a neighbour once it has passed that neighbour's middle
   (`TabDrag`, tested). The order is stored in the settings (`tab_order`), and the first tab is
   the one shown when the app starts. Tabs added in later versions follow at the end.
+- **2026-11-28 — New logo (owner: the placeholder looked "scuffed").** Drawn from scratch: a
+  play triangle made of three stacked layers (plies of veneer), the top one in the full brand
+  neon, the two below dimmer, on the same dark background. One vector serves as the launcher
+  foreground and as the monochrome layer for themed icons (the layers differ only in alpha),
+  and it stays inside the adaptive icon's safe zone. Alternatives shown to the owner: a "V"
+  of two bands, a "V" with a small play triangle, and three stacked play triangles.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

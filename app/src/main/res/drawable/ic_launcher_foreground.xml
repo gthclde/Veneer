@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Placeholder mark: a play triangle behind a thin sheet, in the brand neon green. -->
+<!-- Veneer's mark: a play triangle made of three stacked layers (plies of veneer), the top one
+     in the full brand neon. Also the monochrome layer for themed icons: the layers differ only
+     in alpha. Generated geometry; the mark stays inside the adaptive icon's safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -7,10 +9,14 @@
     android:viewportHeight="108">
     <path
         android:fillColor="#39FF14"
-        android:pathData="M44,38 L72,54 L44,70 Z" />
+        android:fillAlpha="1.0"
+        android:pathData="M38.82,29.53 L38.20,29.34 L37.55,29.25 L36.89,29.28 L36.25,29.40 L35.64,29.63 L35.07,29.96 L34.56,30.37 L34.13,30.86 L33.77,31.41 L33.52,32.01 L33.36,32.65 L33.31,33.30 L33.31,44.75 L64.71,63.27 L74.51,57.49 L75.04,57.12 L75.51,56.67 L75.89,56.15 L76.19,55.57 L76.39,54.96 L76.49,54.32 L76.49,53.68 L76.39,53.04 L76.19,52.43 L75.89,51.85 L75.51,51.33 L75.04,50.88 L74.51,50.51 L39.41,29.81 Z" />
     <path
-        android:fillColor="#00000000"
-        android:strokeColor="#39FF14"
-        android:strokeWidth="3"
-        android:pathData="M34,32 h40 a4,4 0 0 1 4,4 v36 a4,4 0 0 1 -4,4 h-40 a4,4 0 0 1 -4,-4 v-36 a4,4 0 0 1 4,-4 z" />
+        android:fillColor="#39FF14"
+        android:fillAlpha="0.62"
+        android:pathData="M33.31,59.49 L52.21,70.64 L61.69,65.05 L33.31,48.31 Z" />
+    <path
+        android:fillColor="#39FF14"
+        android:fillAlpha="0.34"
+        android:pathData="M33.31,74.70 L33.36,75.35 L33.52,75.99 L33.77,76.59 L34.13,77.14 L34.56,77.63 L35.07,78.04 L35.64,78.37 L36.25,78.60 L36.89,78.72 L37.55,78.75 L38.20,78.66 L38.82,78.47 L39.41,78.19 L49.20,72.42 L33.31,63.04 Z" />
 </vector>
