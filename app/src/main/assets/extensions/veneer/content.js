@@ -150,6 +150,12 @@ function readMeta() {
     meta.audioTracks = [...new Map(meta.audioFormats.filter((f) => f.track).map((f) => [f.track.id, { ...f.track, content: f.content }])).values()];
     meta.videoFormatCount = formats.filter((f) => (f.mimeType || "").startsWith("video/")).length;
     meta.adPlacements = (pr.adPlacements || []).length + (pr.adSlots || []).length;
+    // Subtitles: the tracks YouTube offers (kind "asr" = generated automatically).
+    meta.captions = (pr.captions?.playerCaptionsTracklistRenderer?.captionTracks || []).map((t) => ({
+      languageCode: t.languageCode, name: text(t.name), kind: t.kind || null, vssId: t.vssId || null,
+    }));
+    // Seek-bar previews: YouTube's storyboard description (sprite sheets of small frames).
+    meta.storyboard = pr.storyboards?.playerStoryboardSpecRenderer?.spec || null;
   }
   if (data) {
     const chapters = findAll(data, "macroMarkersListItemRenderer");
@@ -244,8 +250,32 @@ port.onMessage.addListener((msg) => {
     case "isolate": setIsolation(msg.on); break;
     case "stats": send("stats", { stats: readStats() }); break;
     case "meta": send("meta", { meta: readMeta() }); break;
+    case "captions": setCaptions(msg.lang || null, msg.kind || null, 0); break;
   }
 });
+
+// Subtitles through YouTube's player: its captions module draws them inside the video (the
+// caption area is on the isolation allow-list). The track list is filled only once the module
+// is loaded, so a choice is tried again a few times.
+function setCaptions(lang, kind, attempt) {
+  if (!player()) return;
+  if (!lang) {
+    api("unloadModule", "captions");
+    send("captions", { on: false });
+    return;
+  }
+  api("loadModule", "captions");
+  const list = pageJson(api("getOption", "captions", "tracklist")) || [];
+  const track = list.find((t) => t.languageCode === lang && (t.kind || null) === kind)
+    || list.find((t) => t.languageCode === lang);
+  if (!track) {
+    if (attempt < 5) setTimeout(() => setCaptions(lang, kind, attempt + 1), 400);
+    else send("captions", { on: false, wanted: lang, result: "no such track", available: list.map((t) => t.languageCode) });
+    return;
+  }
+  api("setOption", "captions", "track", cloneInto(track, page));
+  send("captions", { on: true, lang: track.languageCode, kind: track.kind || null });
+}
 
 send("hello", { url: location.href, ua: navigator.userAgent, w: window.innerWidth, h: window.innerHeight, launch });
 if (location.hostname.startsWith("consent.")) send("consent", { kind: "redirect", url: location.href });

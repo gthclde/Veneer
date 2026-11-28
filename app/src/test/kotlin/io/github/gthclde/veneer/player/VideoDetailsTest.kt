@@ -40,4 +40,15 @@ class VideoDetailsTest {
     fun `no player data means no details`() {
         assertNull(parse("""{"hasPlayerResponse":false}"""))
     }
+
+    @Test
+    fun `subtitle tracks and storyboard`() {
+        val details = parse(
+            """{"hasPlayerResponse":true,"captions":[{"languageCode":"en","name":"English","kind":null},
+              {"languageCode":"de","name":"German (auto-generated)","kind":"asr"},{"name":"broken"}],
+              "storyboard":"https://i.ytimg.com/sb/x/storyboard3_L${'$'}L/${'$'}N.jpg?sqp=a|48#27#100#10#10#0#default#rs${'$'}A"}""",
+        )!!
+        assertEquals(listOf(CaptionTrack("en", "English", false), CaptionTrack("de", "German (auto-generated)", true)), details.captions)
+        assertEquals(1, details.storyboard!!.levels.size)
+    }
 }

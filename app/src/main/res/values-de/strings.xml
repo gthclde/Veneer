@@ -28,6 +28,8 @@
     <string name="blocked_unavailable">Dieses Video kann nicht abgespielt werden.</string>
     <string name="blocked_reason">YouTube meldet: %1$s</string>
 
+    <string name="player_subtitles">Untertitel</string>
+    <string name="player_subtitles_off">Aus</string>
     <string name="player_quality_auto">Auto</string>
     <string name="player_fullscreen">Vollbild</string>
     <string name="player_exit_fullscreen">Vollbild beenden</string>
@@ -178,6 +180,10 @@
     <string name="settings_audio_language_hint">Spielt diese Tonspur ab, wenn ein Video sie hat.</string>
     <string name="settings_audio_language_hint_after_original">Gilt, wenn sich die Originalfassung nicht erkennen lässt.</string>
     <string name="settings_none">Keine</string>
+    <string name="settings_subtitles">Untertitel</string>
+    <string name="settings_subtitles_hint">Werden bei jedem Video eingeschaltet, das sie in dieser Sprache hat. Die CC-Taste im Player ändert sie für ein Video.</string>
+    <string name="settings_subtitles_auto">Auch automatische Untertitel</string>
+    <string name="settings_subtitles_auto_hint">YouTubes automatisch erzeugte Untertitel nutzen, wenn es keine anderen in dieser Sprache gibt.</string>
     <string name="settings_video_quality">Videoqualität</string>
     <string name="settings_video_quality_hint">Auch im Player einstellbar. Die Tonqualität wird nie gesenkt.</string>
     <string name="settings_mobile_quality">Bei mobilen Daten höchstens</string>

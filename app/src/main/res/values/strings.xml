@@ -30,6 +30,8 @@
     <string name="blocked_unavailable">This video cannot be played.</string>
     <string name="blocked_reason">YouTube says: %1$s</string>
 
+    <string name="player_subtitles">Subtitles</string>
+    <string name="player_subtitles_off">Off</string>
     <string name="player_quality_auto">Auto</string>
     <string name="player_fullscreen">Full screen</string>
     <string name="player_exit_fullscreen">Exit full screen</string>
@@ -186,6 +188,10 @@
     <string name="settings_audio_language_hint">Plays this track when a video has it.</string>
     <string name="settings_audio_language_hint_after_original">Used when the original track cannot be told apart.</string>
     <string name="settings_none">None</string>
+    <string name="settings_subtitles">Subtitles</string>
+    <string name="settings_subtitles_hint">Turned on for every video that has them in this language. The CC button in the player changes them for one video.</string>
+    <string name="settings_subtitles_auto">Also generated subtitles</string>
+    <string name="settings_subtitles_auto_hint">Use YouTube\'s automatic subtitles when no others exist in this language.</string>
     <string name="settings_video_quality">Video quality</string>
     <string name="settings_video_quality_hint">Also set from the player. Audio quality is never lowered.</string>
     <string name="settings_mobile_quality">On mobile data, at most</string>
