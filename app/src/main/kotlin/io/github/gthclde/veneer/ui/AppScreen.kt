@@ -57,7 +57,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -106,6 +105,17 @@ import kotlin.math.roundToInt
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.annotation.StringRes
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import io.github.gthclde.veneer.player.HomeTab
 
 private val MINI_HEIGHT = 64.dp
 
@@ -597,6 +607,14 @@ private fun MainContent(
     }
 }
 
+private val HomeTab.label: Int
+    @StringRes get() = when (this) {
+        HomeTab.Feed -> R.string.tab_feed
+        HomeTab.Subscriptions -> R.string.tab_subscriptions
+        HomeTab.History -> R.string.tab_history
+        HomeTab.Playlists -> R.string.tab_playlists
+    }
+
 @Composable
 private fun HomeTabs(
     watchHistory: HistoryRepository,
@@ -612,22 +630,60 @@ private fun HomeTabs(
     onOpenChannel: (channelId: String, name: String?) -> Unit,
     modifier: Modifier,
 ) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    // The first tab in the user's order is the start tab. Hold a tab and drag it to move it.
+    var order by remember { mutableStateOf(settings.tabOrder) }
+    var tab by rememberSaveable { mutableStateOf(settings.tabOrder.first()) }
+    var dragging by remember { mutableStateOf<HomeTab?>(null) }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+    val widths = remember { mutableMapOf<HomeTab, Int>() }
+    val haptics = LocalHapticFeedback.current
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // Scrollable: four tabs plus two icons do not fit a phone's width at a fixed size.
             PrimaryScrollableTabRow(
-                selectedTabIndex = tab,
+                selectedTabIndex = order.indexOf(tab),
                 edgePadding = 0.dp,
                 indicator = {
-                    TabRowDefaults.PrimaryIndicator(Modifier.tabIndicatorOffset(tab, matchContentSize = true), width = Dp.Unspecified, color = Neon)
+                    TabRowDefaults.PrimaryIndicator(Modifier.tabIndicatorOffset(order.indexOf(tab), matchContentSize = true), width = Dp.Unspecified, color = Neon)
                 },
                 modifier = Modifier.weight(1f),
             ) {
-                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.tab_feed)) })
-                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.tab_subscriptions)) })
-                Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(stringResource(R.string.tab_history)) })
-                Tab(selected = tab == 3, onClick = { tab = 3 }, text = { Text(stringResource(R.string.tab_playlists)) })
+                order.forEach { entry ->
+                    // Keyed, so a tab keeps its drag gesture while it changes places.
+                    key(entry) {
+                        val endDrag = {
+                            dragging = null
+                            dragOffset = 0f
+                            settings.tabOrder = order
+                        }
+                        Tab(
+                            selected = tab == entry,
+                            onClick = { tab = entry },
+                            text = { Text(stringResource(entry.label)) },
+                            modifier = Modifier
+                                .onSizeChanged { widths[entry] = it.width }
+                                .zIndex(if (dragging == entry) 1f else 0f)
+                                .graphicsLayer { translationX = if (dragging == entry) dragOffset else 0f }
+                                .pointerInput(entry) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = {
+                                            dragging = entry
+                                            dragOffset = 0f
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        },
+                                        onDrag = { change, amount ->
+                                            change.consume()
+                                            val drag = TabDrag(order, dragOffset).moved(entry, amount.x) { widths[it]?.toFloat() ?: 0f }
+                                            order = drag.order
+                                            dragOffset = drag.offset
+                                        },
+                                        onDragEnd = endDrag,
+                                        onDragCancel = endDrag,
+                                    )
+                                },
+                        )
+                    }
+                }
             }
             if (settings.incognito) {
                 // Visible while nothing is recorded; a tap ends it.
@@ -647,10 +703,10 @@ private fun HomeTabs(
             }
         }
         when (tab) {
-            0 -> FeedScreen(player, subscriptions, refresher, settings, watchHistory, onOpenChannel, Modifier.weight(1f))
-            1 -> SubscriptionsScreen(player, subscriptions, refresher, http, onOpenChannel, Modifier.weight(1f))
-            2 -> HistoryScreen(watchHistory, player, onOpenChannel, Modifier.weight(1f))
-            else -> PlaylistsScreen(playlists, onOpenPlaylist, Modifier.weight(1f))
+            HomeTab.Feed -> FeedScreen(player, subscriptions, refresher, settings, watchHistory, onOpenChannel, Modifier.weight(1f))
+            HomeTab.Subscriptions -> SubscriptionsScreen(player, subscriptions, refresher, http, onOpenChannel, Modifier.weight(1f))
+            HomeTab.History -> HistoryScreen(watchHistory, player, onOpenChannel, Modifier.weight(1f))
+            HomeTab.Playlists -> PlaylistsScreen(playlists, onOpenPlaylist, Modifier.weight(1f))
         }
     }
 }

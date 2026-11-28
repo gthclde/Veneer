@@ -469,6 +469,10 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   tried in 0.14.0-local.1 (an intent selector for the browser category, because Veneer also
   opens YouTube links) and did not open the browser on the owner's phone; the owner dropped it,
   as sharing to the browser does the same.
+- **2026-11-28 — The start page's tabs can be rearranged (owner).** Hold a tab and drag it
+  along the row; it swaps places with a neighbour once it has passed that neighbour's middle
+  (`TabDrag`, tested). The order is stored in the settings (`tab_order`), and the first tab is
+  the one shown when the app starts. Tabs added in later versions follow at the end.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
