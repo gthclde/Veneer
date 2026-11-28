@@ -426,6 +426,17 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   with "load more", channel page with "load more" and suggestions passed; the watch page was
   skipped (bot check). Not covered: the adapter inside Gecko (selectors, player API), which needs a real
   browser session; that remains the owner's device test.
+- **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
+  went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
+  thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
+  edges and excluded from Android's back gesture (`systemGestureExclusion`). Gradients at the
+  top and bottom replace the grey wash; previous / play / next sit on translucent circles; the
+  time sits above the bar with subtitles, quality, speed and full screen.
+- **2026-11-28 — End of the queue (owner: the screen did not turn off after the last video,
+  especially in full screen).** Veneer itself keeps no screen-on flag; the page did, through
+  Gecko, while it stayed open. At the end of the queue the page's session is now closed (Replay
+  loads the video again) and full screen is left (a phone still held sideways stays out of full
+  screen until turned upright and back, as after the button).
 - **2026-11-28 — Subtitles (issue #8, pulled forward from 1.1 by the owner).** YouTube's player
   draws them (its caption area is on the isolation allow-list), so they scale with the mini
   player and full screen. The adapter lists the tracks from the player data and switches them

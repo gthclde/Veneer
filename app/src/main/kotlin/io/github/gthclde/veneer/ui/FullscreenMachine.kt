@@ -34,6 +34,8 @@ enum class ScreenOrientation { FollowSystem, Portrait, Landscape }
  * - The button toggles full screen. If that contradicts how the phone is held, the button wins
  *   until the phone is held to match; from then on holding the phone decides again.
  * - Collapsing the player always leaves full screen; expanding it follows how the phone is held.
+ * - The end of the queue leaves full screen (owner's report: it kept the screen from turning
+ *   off); a phone still held sideways counts as a contradiction, as after the button.
  */
 data class ScreenMode(
     val playerExpanded: Boolean = false,
@@ -48,6 +50,7 @@ data class ScreenMode(
         data object ButtonPressed : Event
         data class PlayerExpanded(val expanded: Boolean) : Event
         data class AutoRotateChanged(val enabled: Boolean) : Event
+        data object PlaybackEnded : Event
     }
 
     val orientation: ScreenOrientation
@@ -80,5 +83,6 @@ data class ScreenMode(
             copy(playerExpanded = false, fullscreen = false, buttonOverride = false)
         }
         is Event.AutoRotateChanged -> copy(autoRotate = event.enabled)
+        Event.PlaybackEnded -> if (!fullscreen) this else copy(fullscreen = false, buttonOverride = !matchesHold(false))
     }
 }

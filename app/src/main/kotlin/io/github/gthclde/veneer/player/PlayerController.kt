@@ -503,6 +503,12 @@ class PlayerController(
         } else {
             _state.update { it.copy(phase = Phase.Ended) }
             publish()
+            // End of the queue: close the page. An open page keeps Gecko's hold on the screen
+            // (owner's report: the screen did not turn off after the last video), and it costs
+            // battery for nothing. Replay loads the video again (see play()).
+            fallbackJob?.cancel()
+            playWatchdog?.cancel()
+            scope.launch { closeSession() }
         }
     }
 
