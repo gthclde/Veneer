@@ -271,18 +271,28 @@ port.onMessage.addListener((msg) => {
     case "isolate": setIsolation(msg.on); break;
     case "stats": send("stats", { stats: readStats() }); break;
     case "meta": send("meta", { meta: readMeta() }); break;
-    case "captions": setCaptions(msg.lang || null, msg.kind || null, 0); break;
+    case "captions": captionsToken++; setCaptions(msg.lang || null, msg.kind || null, 0, captionsToken); break;
   }
 });
 
 // Subtitles through YouTube's player: its captions module draws them inside the video (the
 // caption area is on the isolation allow-list). The track list is filled only once the module
 // is loaded, so a choice is tried again a few times.
-function setCaptions(lang, kind, attempt) {
-  if (!player()) return;
+// Every new choice gets a new token; checks and retries of an earlier choice stop when they
+// see it (they used to switch subtitles back on after "Off").
+let captionsToken = 0;
+function setCaptions(lang, kind, attempt, token) {
+  if (token !== captionsToken || !player()) return;
   if (!lang) {
+    api("setOption", "captions", "track", cloneInto({}, page));
     api("unloadModule", "captions");
-    send("captions", { on: false });
+    setTimeout(() => {
+      if (token !== captionsToken) return;
+      const now = pageJson(api("getOption", "captions", "track")) || {};
+      const off = !now.languageCode;
+      send("captions", { on: false, showing: now.languageCode || null, ok: off, attempt });
+      if (!off && attempt < 5) setCaptions(null, null, attempt + 1, token);
+    }, 600);
     return;
   }
   api("loadModule", "captions");
@@ -290,7 +300,7 @@ function setCaptions(lang, kind, attempt) {
   const track = list.find((t) => t.languageCode === lang && (t.kind || null) === kind)
     || list.find((t) => t.languageCode === lang);
   if (!track) {
-    if (attempt < 5) setTimeout(() => setCaptions(lang, kind, attempt + 1), 400);
+    if (attempt < 5) setTimeout(() => setCaptions(lang, kind, attempt + 1, token), 400);
     else send("captions", { on: false, wanted: lang, result: "no such track", available: list.map((t) => t.languageCode) });
     return;
   }
@@ -298,6 +308,7 @@ function setCaptions(lang, kind, attempt) {
   // Checked afterwards: switching between languages sometimes keeps the old track. Then the
   // track is cleared first and set again with only its language (and kind).
   setTimeout(() => {
+    if (token !== captionsToken) return;
     const now = pageJson(api("getOption", "captions", "track")) || {};
     const ok = now.languageCode === track.languageCode;
     send("captions", { on: true, lang: track.languageCode, kind: track.kind || null, showing: now.languageCode || null, ok, attempt });
@@ -306,7 +317,7 @@ function setCaptions(lang, kind, attempt) {
       const minimal = { languageCode: track.languageCode };
       if (track.kind) minimal.kind = track.kind;
       api("setOption", "captions", "track", cloneInto(minimal, page));
-      setTimeout(() => setCaptions(lang, kind, attempt + 1), 300);
+      setTimeout(() => setCaptions(lang, kind, attempt + 1, token), 300);
     }
   }, 600);
 }

@@ -434,6 +434,11 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   one stays. The player's quality button shows what YouTube actually plays, and its menu says
   when the mobile-data cap (data saver) holds the quality down. The log shows the chosen
   quality, the cap and the result. The cause on the owner's phone is not known yet.
+- **2026-11-28 — Subtitles came back after "Off" (owner).** The checks and retries of an
+  earlier subtitle choice kept running and could switch a track on again after "Off". Every
+  choice now carries a number; checks of an older choice stop. "Off" clears the track, unloads
+  YouTube's subtitle module and checks after 0.6 s that no track is shown, repeating up to
+  five times. The log line `captions: {on: false, showing, ok, attempt}` shows the result.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
