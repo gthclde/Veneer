@@ -30,6 +30,7 @@
     <string name="blocked_unavailable">This video cannot be played.</string>
     <string name="blocked_reason">YouTube says: %1$s</string>
 
+    <string name="player_quality_capped">On mobile data at most %1$s (data saver in Settings)</string>
     <string name="player_subtitles">Subtitles</string>
     <string name="player_subtitles_off">Off</string>
     <string name="player_quality_auto">Auto</string>

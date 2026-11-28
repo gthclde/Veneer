@@ -28,6 +28,7 @@
     <string name="blocked_unavailable">Dieses Video kann nicht abgespielt werden.</string>
     <string name="blocked_reason">YouTube meldet: %1$s</string>
 
+    <string name="player_quality_capped">Bei mobilen Daten höchstens %1$s (Datensparen in den Einstellungen)</string>
     <string name="player_subtitles">Untertitel</string>
     <string name="player_subtitles_off">Aus</string>
     <string name="player_quality_auto">Auto</string>

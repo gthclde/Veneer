@@ -34,6 +34,9 @@ sealed interface PageEvent {
 
     /** The page is gone (Gecko's content process crashed or was killed by Android). */
     data class Died(val reason: String) : PageEvent
+
+    /** What YouTube actually plays after a quality request ("720p"), as read back from the player. */
+    data class QualityPlaying(val label: String?) : PageEvent
 }
 
 /**
@@ -161,6 +164,10 @@ class PlaySession(
                 "blocked" -> PageEvent.LeftVideo("YouTube moved to ${msg.optString("to")}")
                 "left-watch-page" -> PageEvent.LeftVideo("YouTube left the watch page")
                 else -> null
+            }
+            "quality" -> {
+                DebugLog.add("quality: $msg")
+                if (msg.has("actual")) PageEvent.QualityPlaying(msg.stringOrNull("label") ?: VideoQuality.labelOf(msg.stringOrNull("actual"))) else null
             }
             "stats", "audio", "error", "captions" -> {
                 DebugLog.add("${msg.optString("type")}: $msg")

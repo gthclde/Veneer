@@ -198,20 +198,41 @@ function readStats() {
   return stats;
 }
 
+// Quality: asked for through YouTube's player API, then checked: what YouTube plays is read
+// back and reported (the app shows it). If YouTube did not take the request, it is asked again
+// with the older call as well.
+let qualityToken = 0;
 function setQuality(q) {
   const p = player();
   if (!p) return send("quality", { ok: false, error: "no player" });
-  try {
-    // "auto" hands the choice back to YouTube's own adaptive logic.
-    if (q === "auto") {
-      if (typeof p.setPlaybackQualityRange === "function") p.setPlaybackQualityRange("auto");
-      if (typeof p.setPlaybackQuality === "function") p.setPlaybackQuality("auto");
-    } else if (typeof p.setPlaybackQualityRange === "function") p.setPlaybackQualityRange(q, q);
-    else p.setPlaybackQuality(q);
-    send("quality", { ok: true, requested: q });
-  } catch (e) {
-    send("quality", { ok: false, error: String(e) });
-  }
+  const token = ++qualityToken;
+  const request = (both) => {
+    try {
+      // "auto" hands the choice back to YouTube's own adaptive logic.
+      if (q === "auto") {
+        api("setPlaybackQualityRange", "auto");
+        api("setPlaybackQuality", "auto");
+      } else {
+        api("setPlaybackQualityRange", q, q);
+        if (both || typeof p.setPlaybackQualityRange !== "function") api("setPlaybackQuality", q);
+      }
+    } catch (e) {
+      send("quality", { ok: false, error: String(e) });
+    }
+  };
+  request(false);
+  const check = (attempt) => setTimeout(() => {
+    if (token !== qualityToken) return;
+    const actual = api("getPlaybackQuality");
+    const available = pageJson(api("getAvailableQualityLevels")) || [];
+    const reached = q === "auto" || actual === q || (available.length && !available.includes(q));
+    send("quality", { requested: q, actual, label: api("getPlaybackQualityLabel") || null, available, attempt, reached });
+    if (!reached && attempt < 3) {
+      request(true);
+      check(attempt + 1);
+    }
+  }, 2500);
+  check(1);
 }
 
 // YouTube's player API where it exists: after the end of a video it ignores play() on the
@@ -274,7 +295,20 @@ function setCaptions(lang, kind, attempt) {
     return;
   }
   api("setOption", "captions", "track", cloneInto(track, page));
-  send("captions", { on: true, lang: track.languageCode, kind: track.kind || null });
+  // Checked afterwards: switching between languages sometimes keeps the old track. Then the
+  // track is cleared first and set again with only its language (and kind).
+  setTimeout(() => {
+    const now = pageJson(api("getOption", "captions", "track")) || {};
+    const ok = now.languageCode === track.languageCode;
+    send("captions", { on: true, lang: track.languageCode, kind: track.kind || null, showing: now.languageCode || null, ok, attempt });
+    if (!ok && attempt < 5) {
+      api("setOption", "captions", "track", cloneInto({}, page));
+      const minimal = { languageCode: track.languageCode };
+      if (track.kind) minimal.kind = track.kind;
+      api("setOption", "captions", "track", cloneInto(minimal, page));
+      setTimeout(() => setCaptions(lang, kind, attempt + 1), 300);
+    }
+  }, 600);
 }
 
 send("hello", { url: location.href, ua: navigator.userAgent, w: window.innerWidth, h: window.innerHeight, launch });

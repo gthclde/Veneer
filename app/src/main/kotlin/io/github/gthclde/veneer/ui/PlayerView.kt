@@ -229,6 +229,8 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
                 QualityButton(
                     player = player,
                     quality = state.quality,
+                    playing = state.playingQuality,
+                    cap = state.qualityCap,
                     open = qualityMenuOpen,
                     onOpenChange = { qualityMenuOpen = it; lastTouch = System.nanoTime() },
                 )
@@ -394,12 +396,27 @@ private fun SpeedButton(player: PlayerController, rate: Float, open: Boolean, on
 }
 
 @Composable
-private fun QualityButton(player: PlayerController, quality: VideoQuality?, open: Boolean, onOpenChange: (Boolean) -> Unit) {
+private fun QualityButton(
+    player: PlayerController,
+    quality: VideoQuality?,
+    playing: String?,
+    cap: VideoQuality?,
+    open: Boolean,
+    onOpenChange: (Boolean) -> Unit,
+) {
     Box {
         TextButton(onClick = { onOpenChange(true) }) {
-            Text(quality?.label ?: stringResource(R.string.player_quality_auto), color = Color.White)
+            // What YouTube plays, once known; the choice until then.
+            Text(playing ?: quality?.label ?: stringResource(R.string.player_quality_auto), color = Color.White)
         }
         DropdownMenu(expanded = open, onDismissRequest = { onOpenChange(false) }) {
+            if (cap != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.player_quality_capped, cap.label), style = MaterialTheme.typography.bodySmall) },
+                    onClick = {},
+                    enabled = false,
+                )
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.player_quality_auto)) },
                 onClick = { player.setQuality(null); onOpenChange(false) },

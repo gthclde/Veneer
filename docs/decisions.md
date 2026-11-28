@@ -426,6 +426,14 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   with "load more", channel page with "load more" and suggestions passed; the watch page was
   skipped (bot check). Not covered: the adapter inside Gecko (selectors, player API), which needs a real
   browser session; that remains the owner's device test.
+- **2026-11-28 — Quality and subtitle changes are checked (owner: quality changes had no
+  effect, subtitle language could not be switched).** Both commands now read back what
+  YouTube does: quality via `getPlaybackQuality`/`getPlaybackQualityLabel` after 2.5 s,
+  repeated with the older `setPlaybackQuality` call up to three times; subtitles via
+  `getOption("captions", "track")`, with the track cleared and set again by language if the old
+  one stays. The player's quality button shows what YouTube actually plays, and its menu says
+  when the mobile-data cap (data saver) holds the quality down. The log shows the chosen
+  quality, the cap and the result. The cause on the owner's phone is not known yet.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

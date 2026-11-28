@@ -56,6 +56,10 @@ data class PlayerState(
     val details: VideoDetails? = null,
     /** The subtitles shown, null when off. */
     val captions: CaptionTrack? = null,
+    /** What YouTube actually plays ("720p"), read back after a quality request. */
+    val playingQuality: String? = null,
+    /** The mobile-data cap in force right now (data saver), or null. */
+    val qualityCap: VideoQuality? = null,
 ) {
     val isPlaying get() = phase == Phase.Playing
 }
@@ -281,12 +285,14 @@ class PlayerController(
     }
 
     private fun applyQuality(force: Boolean = false) {
-        val target = VideoQuality.effective(settings.videoQuality, inBackground, settings.mobileDataMaxQuality.takeIf { isMetered() })
+        val cap = settings.mobileDataMaxQuality.takeIf { isMetered() }
+        _state.update { it.copy(qualityCap = cap) }
+        val target = VideoQuality.effective(settings.videoQuality, inBackground, cap)
         if (!force && target == appliedQuality) return
         val active = session ?: return
         active.setQuality(target?.youtubeName ?: "auto")
         appliedQuality = target
-        DebugLog.add("quality ${target?.label ?: "auto"} (background=$inBackground)")
+        DebugLog.add("quality ${target?.label ?: "auto"} (chosen ${settings.videoQuality?.label ?: "auto"}, mobile-data cap ${cap?.label ?: "none"}, background=$inBackground)")
     }
     fun requestStats() = session?.requestStats()
 
@@ -324,6 +330,7 @@ class PlayerController(
                 blockedBy = null,
                 details = null,
                 captions = null,
+                playingQuality = null,
             )
         }
         publish()
@@ -384,6 +391,7 @@ class PlayerController(
             is PageEvent.AdShowing -> _state.update { it.copy(adShowing = event.showing) }
             is PageEvent.ConsentShown -> if (_state.value.phase == Phase.Loading) showPage("consent ${event.kind}")
             // Playing: come back right away. Paused: the next play reloads (see play()).
+            is PageEvent.QualityPlaying -> _state.update { it.copy(playingQuality = event.label) }
             is PageEvent.Died -> if (_state.value.phase == Phase.Playing || _state.value.phase == Phase.Loading) revive(event.reason)
         }
     }
