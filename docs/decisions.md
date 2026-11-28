@@ -482,8 +482,12 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   triangles), which are kept in `docs/logo/alternatives/`. The logo is centred by its
   smallest enclosing circle, so its corners are equally far from a round icon's edge (the
   first draft was centred by its bounding box and sat left of the centre; owner's report).
-  The alternatives are centred as the eye reads them (owner's report): the "V" marks by their
-  bounding box, the stack by its front triangle.
+  Reworked once more (owner: the top slice was far too large, and the alternatives still felt
+  off in a circle): the logo's three layers now have the same thickness (the top one had 40 %
+  of the height and 61 % of the area) on an exactly equilateral triangle; the "V" marks are one
+  strip folded into a mirror-symmetric "V"; the stack's triangles sit straight behind one
+  another. The rules used (shapes whose centres agree, visual weight instead of the bounding
+  box, overshoot for pointed ends, an even rhythm) and the sources are in `docs/logo/README.md`.
   `docs/logo/generate.py` draws everything and writes the launcher drawable.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
