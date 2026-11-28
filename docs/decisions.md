@@ -426,6 +426,53 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   with "load more", channel page with "load more" and suggestions passed; the watch page was
   skipped (bot check). Not covered: the adapter inside Gecko (selectors, player API), which needs a real
   browser session; that remains the owner's device test.
+- **2026-11-28 — Quality and subtitle changes are checked (owner: quality changes had no
+  effect, subtitle language could not be switched).** Both commands now read back what
+  YouTube does: quality via `getPlaybackQuality`/`getPlaybackQualityLabel` after 2.5 s,
+  repeated with the older `setPlaybackQuality` call up to three times; subtitles via
+  `getOption("captions", "track")`, with the track cleared and set again by language if the old
+  one stays. The player's quality button shows what YouTube actually plays, and its menu says
+  when the mobile-data cap (data saver) holds the quality down. The log shows the chosen
+  quality, the cap and the result. The cause on the owner's phone is not known yet.
+- **2026-11-28 — Subtitles came back after "Off" (owner).** The checks and retries of an
+  earlier subtitle choice kept running and could switch a track on again after "Off". Every
+  choice now carries a number; checks of an older choice stop. "Off" clears the track, unloads
+  YouTube's subtitle module and checks after 0.6 s that no track is shown, repeating up to
+  five times. The log line `captions: {on: false, showing, ok, attempt}` shows the result.
+- **2026-11-28 — Subtitles and quality reworked after reading YouTube's player code (owner, on
+  0.13.1-local.3: subtitles on by default for some videos, the language did not switch, after
+  "Off" they never came back; 1080p played as 720p, "Auto" looked stuck).** The player code
+  (`base.js` and `captions.js` of player b485e332) showed the causes:
+  - the track list leaves out generated tracks unless asked with `{includeAsr: true}`, so most
+    languages were "not found" and YouTube's own English stayed;
+  - `unloadModule("captions")` (used for "Off") leaves the module without a track list; after
+    it no track can be set, which is why subtitles never came back;
+  - YouTube turns subtitles on by itself for some videos (audio language differs from the page
+    language, uploader settings, "captions initial state").
+  Now the app tells the adapter what it wants at every start (the choice for this video, else
+  the language from Settings, else off), and the adapter's poll loop compares that with
+  `getOption("captions", "track")` and corrects it the way YouTube's own menu does
+  (`setOption("captions", "track", track or {})`), with `toggleSubtitles`/`toggleSubtitlesOn`
+  and `loadModule` as fallbacks, never `unloadModule`. If YouTube later changes the track by
+  itself, that is corrected up to three times. The subtitles button shows what YouTube really
+  shows.
+  Quality: `setPlaybackQuality(q)` equals `setPlaybackQualityRange(q, q)`, and "auto" really
+  hands the choice back; "stuck" was the button, which showed only the playing step. It now
+  adds a small "AUTO" while YouTube chooses, the menus mark the current choice, and the quality
+  menu lists only the steps YouTube offers for the video. YouTube lowers the quality by itself
+  when frames are dropped (its "performance cap", kept per codec); the menu says so when the
+  played step differs from the choice, and the log has dropped and total frames.
+- **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
+  went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
+  thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
+  edges and excluded from Android's back gesture (`systemGestureExclusion`). Gradients at the
+  top and bottom replace the grey wash; previous / play / next sit on translucent circles; the
+  time sits above the bar with subtitles, quality, speed and full screen.
+- **2026-11-28 — End of the queue (owner: the screen did not turn off after the last video,
+  especially in full screen).** Veneer itself keeps no screen-on flag; the page did, through
+  Gecko, while it stayed open. At the end of the queue the page's session is now closed (Replay
+  loads the video again) and full screen is left (a phone still held sideways stays out of full
+  screen until turned upright and back, as after the button).
 - **2026-11-28 — Subtitles (issue #8, pulled forward from 1.1 by the owner).** YouTube's player
   draws them (its caption area is on the isolation allow-list), so they scale with the mini
   player and full screen. The adapter lists the tracks from the player data and switches them

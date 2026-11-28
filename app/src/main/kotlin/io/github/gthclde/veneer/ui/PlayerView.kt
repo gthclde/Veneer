@@ -1,5 +1,16 @@
 package io.github.gthclde.veneer.ui
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.animation.core.animateDpAsState
 import io.github.gthclde.veneer.player.Storyboard
 import io.github.gthclde.veneer.player.CaptionTrack
 import coil3.toBitmap
@@ -77,6 +88,11 @@ import org.mozilla.geckoview.GeckoView
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.min
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.Spacer
 
 private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 private const val CONTROLS_HIDE_MS = 3_000L
@@ -175,34 +191,35 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
             )
         }
         if (!visible) return@Box
-        Box(Modifier.fillMaxSize().background(Color(0x66000000)))
+        // Soft shades behind the controls instead of a grey wash over the whole picture.
+        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().fillMaxHeight(0.3f).background(Brush.verticalGradient(listOf(Color(0x66000000), Color.Transparent))))
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.45f).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000)))))
         Row(
             Modifier.align(Alignment.Center),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(28.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ControlButton(R.drawable.ic_skip_previous, R.string.player_previous, enabled = state.queue.hasPrevious) { player.previous() }
+            RoundButton(R.drawable.ic_skip_previous, R.string.player_previous, size = 44, enabled = state.queue.hasPrevious) { player.previous() }
             if (state.phase != Phase.Loading) {
-                ControlButton(
+                RoundButton(
                     if (state.isPlaying) R.drawable.ic_pause else R.drawable.ic_play,
                     when {
                         state.isPlaying -> R.string.player_pause
                         state.phase == Phase.Ended -> R.string.player_replay
                         else -> R.string.player_play
                     },
-                    size = 56,
+                    size = 64,
                 ) { player.togglePlay(); lastTouch = System.nanoTime() }
             }
-            ControlButton(R.drawable.ic_skip_next, R.string.player_next, enabled = state.queue.hasNext) { player.next() }
+            RoundButton(R.drawable.ic_skip_next, R.string.player_next, size = 44, enabled = state.queue.hasNext) { player.next() }
         }
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp)) {
-            SeekBar(player, state) { lastTouch = System.nanoTime() }
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(R.string.player_time, formatTime(state.positionSec), formatTime(state.durationSec)),
                     color = Color.White,
                     style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).padding(start = 4.dp),
                 )
                 val tracks = state.details?.captions.orEmpty()
                 if (tracks.isNotEmpty()) {
@@ -217,6 +234,10 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
                 QualityButton(
                     player = player,
                     quality = state.quality,
+                    playing = state.playingQuality,
+                    level = state.playingLevel,
+                    available = state.availableQualities,
+                    cap = state.qualityCap,
                     open = qualityMenuOpen,
                     onOpenChange = { qualityMenuOpen = it; lastTouch = System.nanoTime() },
                 )
@@ -229,40 +250,68 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
                 ControlButton(
                     if (fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
                     if (fullscreen) R.string.player_exit_fullscreen else R.string.player_fullscreen,
-                    size = 28,
+                    size = 24,
                     onClick = onToggleFullscreen,
                 )
             }
+            SeekBar(player, state) { lastTouch = System.nanoTime() }
         }
     }
 }
 
+/**
+ * A slim seek bar: a thin neon line that thickens while dragged, with a dot for the thumb.
+ * Tap or drag anywhere on it. Its area is excluded from Android's back gesture (owner's
+ * report: grabbing it at the very start went "back" instead), and it is set in from the edges.
+ */
 @Composable
 private fun SeekBar(player: PlayerController, state: PlayerState, onTouch: () -> Unit) {
     val duration = state.durationSec.toFloat()
     if (duration <= 0f) return
-    val slider = remember(duration) { SliderState(0f, 0, 0f..duration) }
-    val position = state.positionSec.toFloat().coerceIn(0f, duration)
-    LaunchedEffect(position) {
-        if (!slider.isDragging) slider.value = position
-    }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        Slider(
-            state = slider,
-            onValueChange = { slider.value = it; onTouch() },
-            onValueChangeFinished = { player.seekTo((slider.value * 1000).toLong()) },
-            colors = SliderDefaults.colors(thumbColor = NeonOnMedia, activeTrackColor = NeonOnMedia, inactiveTrackColor = Color.White.copy(alpha = 0.35f)),
+    var dragFraction by remember { mutableStateOf<Float?>(null) }
+    val fraction = dragFraction ?: (state.positionSec.toFloat() / duration).coerceIn(0f, 1f)
+    val dragging = dragFraction != null
+    val trackHeight by animateDpAsState(if (dragging) 5.dp else 3.dp, label = "track")
+    val thumbSize by animateDpAsState(if (dragging) 16.dp else 10.dp, label = "thumb")
+    BoxWithConstraints(
+        Modifier.fillMaxWidth()
+            .height(36.dp)
+            .systemGestureExclusion()
+            .pointerInput(duration) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    down.consume()
+                    dragFraction = (down.position.x / size.width).coerceIn(0f, 1f)
+                    onTouch()
+                    horizontalDrag(down.id) { change ->
+                        change.consume()
+                        dragFraction = (change.position.x / size.width).coerceIn(0f, 1f)
+                        onTouch()
+                    }
+                    dragFraction?.let { player.seekTo((it * duration * 1000).toLong()) }
+                    dragFraction = null
+                }
+            },
+    ) {
+        val track = Modifier.align(Alignment.CenterStart).height(trackHeight).clip(RoundedCornerShape(50))
+        Box(track.fillMaxWidth().background(Color.White.copy(alpha = 0.3f)))
+        Box(track.fillMaxWidth(fraction).background(NeonOnMedia))
+        Box(
+            Modifier.align(Alignment.CenterStart)
+                .offset { IntOffset((maxWidth * fraction - thumbSize / 2).roundToPx(), 0) }
+                .size(thumbSize)
+                .clip(CircleShape)
+                .background(NeonOnMedia),
         )
         // While dragging: the frame at that point (issue #9) and its time, above the thumb.
-        if (slider.isDragging) {
-            val fraction = (slider.value / duration).coerceIn(0f, 1f)
+        if (dragging) {
             val width = PREVIEW_WIDTH
             val x = (maxWidth * fraction - width / 2).coerceIn(0.dp, (maxWidth - width).coerceAtLeast(0.dp))
             SeekPreview(
                 storyboard = state.details?.storyboard,
-                positionMs = (slider.value * 1000).toLong(),
+                positionMs = (fraction * duration * 1000).toLong(),
                 durationMs = (duration * 1000).toLong(),
-                modifier = Modifier.offset(x = x).align(Alignment.BottomStart).padding(bottom = 44.dp),
+                modifier = Modifier.align(Alignment.BottomStart).offset(x = x).padding(bottom = 64.dp),
             )
         }
     }
@@ -322,15 +371,12 @@ private fun CaptionsButton(player: PlayerController, tracks: List<CaptionTrack>,
             )
         }
         DropdownMenu(expanded = open, onDismissRequest = { onOpenChange(false) }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.player_subtitles_off)) },
-                onClick = { player.setCaptions(null); onOpenChange(false) },
-            )
+            ChoiceItem(stringResource(R.string.player_subtitles_off), selected = current == null) {
+                player.setCaptions(null); onOpenChange(false)
+            }
             tracks.forEach { track ->
-                DropdownMenuItem(
-                    text = { Text(track.name) },
-                    onClick = { player.setCaptions(track); onOpenChange(false) },
-                )
+                val selected = current != null && current.languageCode == track.languageCode && current.autoGenerated == track.autoGenerated
+                ChoiceItem(track.name, selected) { player.setCaptions(track); onOpenChange(false) }
             }
         }
     }
@@ -344,30 +390,96 @@ private fun SpeedButton(player: PlayerController, rate: Float, open: Boolean, on
         }
         DropdownMenu(expanded = open, onDismissRequest = { onOpenChange(false) }) {
             SPEEDS.forEach { speed ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.player_speed_value, formatRate(speed))) },
-                    onClick = { player.setRate(speed); onOpenChange(false) },
-                )
+                ChoiceItem(stringResource(R.string.player_speed_value, formatRate(speed)), selected = speed == rate) {
+                    player.setRate(speed); onOpenChange(false)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun QualityButton(player: PlayerController, quality: VideoQuality?, open: Boolean, onOpenChange: (Boolean) -> Unit) {
+private fun QualityButton(
+    player: PlayerController,
+    quality: VideoQuality?,
+    playing: String?,
+    level: VideoQuality?,
+    available: List<VideoQuality>,
+    cap: VideoQuality?,
+    open: Boolean,
+    onOpenChange: (Boolean) -> Unit,
+) {
+    val auto = stringResource(R.string.player_quality_auto)
     Box {
         TextButton(onClick = { onOpenChange(true) }) {
-            Text(quality?.label ?: stringResource(R.string.player_quality_auto), color = Color.White)
+            // What YouTube plays, once known, with a small "AUTO" while YouTube chooses; the
+            // choice until then.
+            Text(
+                buildAnnotatedString {
+                    append(playing ?: quality?.label ?: auto)
+                    if (quality == null && playing != null) {
+                        withStyle(SpanStyle(fontSize = 9.sp, color = NeonOnMedia)) { append(" " + auto.uppercase()) }
+                    }
+                },
+                color = Color.White,
+            )
         }
         DropdownMenu(expanded = open, onDismissRequest = { onOpenChange(false) }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.player_quality_auto)) },
-                onClick = { player.setQuality(null); onOpenChange(false) },
-            )
-            VideoQuality.menu.forEach { option ->
-                DropdownMenuItem(text = { Text(option.label) }, onClick = { player.setQuality(option); onOpenChange(false) })
+            val note = when {
+                cap != null -> stringResource(R.string.player_quality_capped, cap.label)
+                quality != null && available.isNotEmpty() && quality !in available ->
+                    stringResource(R.string.player_quality_not_offered, quality.label)
+                quality != null && level != null && level != quality ->
+                    stringResource(R.string.player_quality_lowered, level.label)
+                else -> null
+            }
+            if (note != null) {
+                DropdownMenuItem(
+                    text = { Text(note, style = MaterialTheme.typography.bodySmall) },
+                    onClick = {},
+                    enabled = false,
+                )
+            }
+            ChoiceItem(auto, selected = quality == null) { player.setQuality(null); onOpenChange(false) }
+            // The steps YouTube offers for this video, once known.
+            val options = if (available.isEmpty()) VideoQuality.menu else VideoQuality.entries.filter { it in available }
+            options.forEach { option ->
+                ChoiceItem(option.label, selected = option == quality) { player.setQuality(option); onOpenChange(false) }
             }
         }
+    }
+}
+
+/** A menu entry; the current one is marked with a tick in the brand colour. */
+@Composable
+private fun ChoiceItem(label: String, selected: Boolean, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(label, color = if (selected) NeonText else Color.Unspecified) },
+        onClick = onClick,
+        leadingIcon = {
+            if (selected) {
+                Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = NeonText, modifier = Modifier.size(18.dp))
+            } else {
+                Spacer(Modifier.size(18.dp))
+            }
+        },
+    )
+}
+
+/** The big centre buttons: an icon on a translucent round backing. */
+@Composable
+private fun RoundButton(@DrawableRes icon: Int, @StringRes label: Int, size: Int, enabled: Boolean = true, onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.size(size.dp).clip(CircleShape).background(Color(0x59000000)),
+    ) {
+        Icon(
+            painterResource(icon),
+            contentDescription = stringResource(label),
+            tint = if (enabled) Color.White else Color(0x59FFFFFF),
+            modifier = Modifier.size((size * 0.6f).dp),
+        )
     }
 }
 

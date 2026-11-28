@@ -28,6 +28,7 @@ import io.github.gthclde.veneer.diagnostics.DebugLog
 import io.github.gthclde.veneer.playback.PlaybackService
 import io.github.gthclde.veneer.feed.ChannelLinks
 import io.github.gthclde.veneer.feed.ChannelRef
+import io.github.gthclde.veneer.player.Phase
 import io.github.gthclde.veneer.player.YouTubeLinks
 import androidx.compose.runtime.CompositionLocalProvider
 import io.github.gthclde.veneer.ui.ImportDialog
@@ -87,6 +88,12 @@ class MainActivity : ComponentActivity() {
             player.state.map { it.isPlaying }.distinctUntilChanged().collectLatest { playing ->
                 autoEnterPip = playing
                 setPictureInPictureParams(pipParams())
+            }
+        }
+        lifecycleScope.launch {
+            // End of the queue leaves full screen.
+            player.state.map { it.phase == Phase.Ended }.distinctUntilChanged().collect { ended ->
+                if (ended) fullscreenController.dispatch(ScreenMode.Event.PlaybackEnded)
             }
         }
         if (savedInstanceState == null) handleLink(intent)

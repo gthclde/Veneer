@@ -90,4 +90,20 @@ class FullscreenMachineTest {
         assertNull("diagonal keeps the previous hold", Hold.fromDegrees(45))
         assertNull(Hold.fromDegrees(-1))
     }
+
+    @Test
+    fun `end of the queue leaves full screen until the phone is turned upright and back`() {
+        val sideways = ScreenMode()
+            .reduce(ScreenMode.Event.PlayerExpanded(true))
+            .reduce(ScreenMode.Event.PhoneHeld(Hold.Landscape))
+        assertTrue(sideways.fullscreen)
+        val ended = sideways.reduce(ScreenMode.Event.PlaybackEnded)
+        assertFalse(ended.fullscreen)
+        // Still held sideways: stays out of full screen.
+        assertFalse(ended.reduce(ScreenMode.Event.PhoneHeld(Hold.Landscape)).fullscreen)
+        // Upright, then sideways again: full screen as usual.
+        assertTrue(ended.reduce(ScreenMode.Event.PhoneHeld(Hold.Portrait)).reduce(ScreenMode.Event.PhoneHeld(Hold.Landscape)).fullscreen)
+        // Not in full screen: nothing changes.
+        assertEquals(ScreenMode(), ScreenMode().reduce(ScreenMode.Event.PlaybackEnded))
+    }
 }

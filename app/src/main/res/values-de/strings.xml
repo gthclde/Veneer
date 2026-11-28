@@ -28,9 +28,12 @@
     <string name="blocked_unavailable">Dieses Video kann nicht abgespielt werden.</string>
     <string name="blocked_reason">YouTube meldet: %1$s</string>
 
+    <string name="player_quality_capped">Bei mobilen Daten höchstens %1$s (Datensparen in den Einstellungen)</string>
     <string name="player_subtitles">Untertitel</string>
     <string name="player_subtitles_off">Aus</string>
     <string name="player_quality_auto">Auto</string>
+    <string name="player_quality_not_offered">YouTube bietet %1$s für dieses Video hier nicht an</string>
+    <string name="player_quality_lowered">YouTube spielt %1$s. YouTube senkt die Qualität selbst, zum Beispiel wenn Bilder ausfallen.</string>
     <string name="player_fullscreen">Vollbild</string>
     <string name="player_exit_fullscreen">Vollbild beenden</string>
     <string name="player_expand">Player öffnen</string>

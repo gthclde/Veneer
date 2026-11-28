@@ -34,6 +34,15 @@ sealed interface PageEvent {
 
     /** The page is gone (Gecko's content process crashed or was killed by Android). */
     data class Died(val reason: String) : PageEvent
+
+    /**
+     * What YouTube actually plays ("720p", [level] its step) and which steps it offers for this
+     * video on this phone, read back from the player at the start and after a quality request.
+     */
+    data class QualityPlaying(val label: String?, val level: VideoQuality?, val available: List<VideoQuality>) : PageEvent
+
+    /** The subtitles YouTube really shows ([lang] null: none), whenever that changes. */
+    data class CaptionsShowing(val lang: String?, val kind: String?, val name: String?) : PageEvent
 }
 
 /**
@@ -161,6 +170,24 @@ class PlaySession(
                 "blocked" -> PageEvent.LeftVideo("YouTube moved to ${msg.optString("to")}")
                 "left-watch-page" -> PageEvent.LeftVideo("YouTube left the watch page")
                 else -> null
+            }
+            "quality" -> {
+                DebugLog.add("quality: $msg")
+                if (msg.has("actual")) {
+                    val actual = msg.stringOrNull("actual")
+                    val names = msg.optJSONArray("available")?.let { list -> (0 until list.length()).map { list.optString(it) } }.orEmpty()
+                    PageEvent.QualityPlaying(
+                        label = msg.stringOrNull("label") ?: VideoQuality.labelOf(actual),
+                        level = VideoQuality.fromYoutubeName(actual),
+                        available = names.mapNotNull(VideoQuality::fromYoutubeName),
+                    )
+                } else {
+                    null
+                }
+            }
+            "captionsShowing" -> {
+                DebugLog.add("captions showing: $msg")
+                PageEvent.CaptionsShowing(msg.stringOrNull("lang"), msg.stringOrNull("kind"), msg.stringOrNull("name"))
             }
             "stats", "audio", "error", "captions" -> {
                 DebugLog.add("${msg.optString("type")}: $msg")

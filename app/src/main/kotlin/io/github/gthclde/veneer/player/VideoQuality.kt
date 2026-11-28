@@ -20,6 +20,12 @@ enum class VideoQuality(val youtubeName: String, val height: Int) {
 
         fun fromName(name: String?): VideoQuality? = entries.firstOrNull { it.name == name }
 
+        /** The step for YouTube's name ("hd720"); null for "auto" and unknown names. */
+        fun fromYoutubeName(name: String?): VideoQuality? = entries.firstOrNull { it.youtubeName == name }
+
+        /** "720p" for YouTube's "hd720", or null when unknown. */
+        fun labelOf(youtubeName: String?): String? = entries.firstOrNull { it.youtubeName == youtubeName }?.label
+
         /**
          * The quality to ask YouTube for, or null for YouTube's automatic choice:
          * - in the background only the lowest (video is not visible, audio stays the same, Q9),
