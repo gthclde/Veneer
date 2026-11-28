@@ -473,6 +473,22 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   along the row; it swaps places with a neighbour once it has passed that neighbour's middle
   (`TabDrag`, tested). The order is stored in the settings (`tab_order`), and the first tab is
   the one shown when the app starts. Tabs added in later versions follow at the end.
+- **2026-11-28 — New logo (owner: the placeholder looked "scuffed").** Drawn from scratch: a
+  play triangle made of three stacked layers (plies of veneer), the top one in the full brand
+  neon, the two below dimmer, on the same dark background. One vector serves as the launcher
+  foreground and as the monochrome layer for themed icons (the layers differ only in alpha),
+  and it stays inside the adaptive icon's safe zone. The owner chose it over three
+  alternatives (a "V" of two bands, a "V" with a small play triangle, three stacked play
+  triangles), which are kept in `docs/logo/alternatives/`. The logo is centred by its
+  smallest enclosing circle, so its corners are equally far from a round icon's edge (the
+  first draft was centred by its bounding box and sat left of the centre; owner's report).
+  Reworked once more (owner: the top slice was far too large, and the alternatives still felt
+  off in a circle): the logo's three layers now have the same thickness (the top one had 40 %
+  of the height and 61 % of the area) on an exactly equilateral triangle; the "V" marks are one
+  strip folded into a mirror-symmetric "V"; the stack's triangles sit straight behind one
+  another. The rules used (shapes whose centres agree, visual weight instead of the bounding
+  box, overshoot for pointed ends, an even rhythm) and the sources are in `docs/logo/README.md`.
+  `docs/logo/generate.py` draws everything and writes the launcher drawable.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
