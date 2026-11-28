@@ -93,6 +93,11 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.systemGestures
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 
 private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 private const val CONTROLS_HIDE_MS = 3_000L
@@ -213,7 +218,7 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
             }
             RoundButton(R.drawable.ic_skip_next, R.string.player_next, size = 44, enabled = state.queue.hasNext) { player.next() }
         }
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 4.dp)) {
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(if (fullscreen) Modifier.awayFromGestureEdges() else Modifier.padding(horizontal = 12.dp).padding(bottom = 4.dp))) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(R.string.player_time, formatTime(state.positionSec), formatTime(state.durationSec)),
@@ -448,6 +453,28 @@ private fun QualityButton(
             }
         }
     }
+}
+
+/**
+ * Full screen: keeps the time, the buttons and the seek bar out of Android's gesture zones, so
+ * a drag on the bar is not taken for "back" (sides) or "home / switch apps" (bottom). The zones'
+ * sizes come from the system (they follow the back-gesture sensitivity setting); the camera
+ * cutout counts too in landscape. With minimums, as some modes report no zones.
+ */
+@Composable
+private fun Modifier.awayFromGestureEdges(): Modifier {
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val gestures = WindowInsets.systemGestures
+    val cutout = WindowInsets.displayCutout
+    val start = with(density) { maxOf(gestures.getLeft(this, direction), cutout.getLeft(this, direction)).toDp() }
+    val end = with(density) { maxOf(gestures.getRight(this, direction), cutout.getRight(this, direction)).toDp() }
+    val bottom = with(density) { maxOf(gestures.getBottom(this), cutout.getBottom(this)).toDp() }
+    return padding(
+        start = maxOf(start, 16.dp) + 8.dp,
+        end = maxOf(end, 16.dp) + 8.dp,
+        bottom = maxOf(bottom, 24.dp) + 12.dp,
+    )
 }
 
 /** A menu entry; the current one is marked with a tick in the brand colour. */
