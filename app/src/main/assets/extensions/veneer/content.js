@@ -200,7 +200,20 @@ function readStats() {
 
 // Quality: asked for through YouTube's player API, then checked: what YouTube plays is read
 // back and reported (the app shows it). If YouTube did not take the request, it is asked again
-// with the older call as well.
+// with the older call as well. From YouTube's player code: setPlaybackQuality(q) is the same
+// as setPlaybackQualityRange(q, q), "auto" hands the choice back to YouTube, and YouTube lowers
+// the quality by itself when frames are dropped (its "performance cap").
+function qualityReport() {
+  const q = video()?.getVideoPlaybackQuality?.();
+  return {
+    actual: api("getPlaybackQuality"),
+    label: api("getPlaybackQualityLabel") || null,
+    available: pageJson(api("getAvailableQualityLevels")) || [],
+    preference: api("getUserPlaybackQualityPreference") || null,
+    dropped: q ? q.droppedVideoFrames : null,
+    frames: q ? q.totalVideoFrames : null,
+  };
+}
 let qualityToken = 0;
 function setQuality(q) {
   const p = player();
@@ -223,10 +236,9 @@ function setQuality(q) {
   request(false);
   const check = (attempt) => setTimeout(() => {
     if (token !== qualityToken) return;
-    const actual = api("getPlaybackQuality");
-    const available = pageJson(api("getAvailableQualityLevels")) || [];
-    const reached = q === "auto" || actual === q || (available.length && !available.includes(q));
-    send("quality", { requested: q, actual, label: api("getPlaybackQualityLabel") || null, available, attempt, reached });
+    const report = qualityReport();
+    const reached = q === "auto" || report.actual === q || (report.available.length > 0 && !report.available.includes(q));
+    send("quality", { requested: q, ...report, attempt, reached });
     if (!reached && attempt < 3) {
       request(true);
       check(attempt + 1);
@@ -271,61 +283,112 @@ port.onMessage.addListener((msg) => {
     case "isolate": setIsolation(msg.on); break;
     case "stats": send("stats", { stats: readStats() }); break;
     case "meta": send("meta", { meta: readMeta() }); break;
-    case "captions": captionsToken++; setCaptions(msg.lang || null, msg.kind || null, 0, captionsToken); break;
+    case "captions": wantCaptions(msg.lang || null, msg.kind || null); break;
   }
 });
 
 // Subtitles through YouTube's player: its captions module draws them inside the video (the
-// caption area is on the isolation allow-list). The track list is filled only once the module
-// is loaded, so a choice is tried again a few times.
-// Every new choice gets a new token; checks and retries of an earlier choice stop when they
-// see it (they used to switch subtitles back on after "Off").
-let captionsToken = 0;
-function setCaptions(lang, kind, attempt, token) {
-  if (token !== captionsToken || !player()) return;
-  if (!lang) {
-    api("setOption", "captions", "track", cloneInto({}, page));
-    api("unloadModule", "captions");
-    setTimeout(() => {
-      if (token !== captionsToken) return;
-      const now = pageJson(api("getOption", "captions", "track")) || {};
-      const off = !now.languageCode;
-      send("captions", { on: false, showing: now.languageCode || null, ok: off, attempt });
-      if (!off && attempt < 5) setCaptions(null, null, attempt + 1, token);
-    }, 600);
+// caption area is on the isolation allow-list). The app says what it wants (a language and
+// kind, or off); a check in the poll loop compares that with what YouTube shows and corrects
+// it, and tells the app what is really shown. Learned from YouTube's player code:
+// - the track list leaves out generated ("asr") tracks unless asked with {includeAsr: true};
+// - setOption("captions", "track", {}) is what YouTube's own "Off" does;
+// - unloadModule("captions") leaves the module without a track list, after which no track can
+//   be set any more, so it is never used;
+// - YouTube turns subtitles on by itself for some videos (audio language differs from the page
+//   language, uploader settings), so the app's choice is applied at every start.
+let captionsWanted;        // undefined: no choice yet; null: off; { lang, kind }
+let captionsTries = 0;     // corrections for the current choice
+let captionsSettled = true;
+let captionsFixes = 0;     // later corrections, when YouTube changed the track by itself
+let captionsLastCheck = 0;
+let captionsReported = "";
+
+function captionsTracks() {
+  return pageJson(api("getOption", "captions", "tracklist", cloneInto({ includeAsr: true }, page))) || [];
+}
+function captionsShowing() {
+  const t = pageJson(api("getOption", "captions", "track")) || {};
+  return t.languageCode ? { lang: t.languageCode, kind: t.kind || null, name: t.displayName || null } : null;
+}
+function captionsMatch(now) {
+  if (captionsWanted === null) return now === null;
+  return now !== null && now.lang === captionsWanted.lang && (now.kind || null) === (captionsWanted.kind || null);
+}
+function wantCaptions(lang, kind) {
+  captionsWanted = lang ? { lang, kind: kind || null } : null;
+  captionsTries = 0;
+  captionsFixes = 0;
+  captionsSettled = false;
+  captionsLastCheck = 0;
+  checkCaptions();
+}
+function reportCaptions(now) {
+  const key = JSON.stringify(now);
+  if (key === captionsReported) return;
+  captionsReported = key;
+  send("captionsShowing", { lang: now?.lang || null, kind: now?.kind || null, name: now?.name || null });
+}
+function checkCaptions() {
+  if (captionsWanted === undefined || !player()) return;
+  const t = Date.now();
+  if (t - captionsLastCheck < (captionsSettled ? 2000 : 500)) return;
+  captionsLastCheck = t;
+  const now = captionsShowing();
+  const base = { wanted: captionsWanted, showing: now, on: api("isSubtitlesOn") === true };
+  if (captionsMatch(now)) {
+    if (!captionsSettled) send("captions", { ...base, ok: true, tries: captionsTries });
+    captionsSettled = true;
+    reportCaptions(now);
     return;
   }
-  api("loadModule", "captions");
-  const list = pageJson(api("getOption", "captions", "tracklist")) || [];
-  const track = list.find((t) => t.languageCode === lang && (t.kind || null) === kind)
-    || list.find((t) => t.languageCode === lang);
+  if (captionsSettled) {
+    // YouTube changed the track by itself (late module start, a new audio track). Corrected a
+    // few times per choice, then left alone so the two never fight.
+    if (captionsFixes >= 3) { reportCaptions(now); return; }
+    captionsFixes++;
+    captionsTries = 0;
+    captionsSettled = false;
+    send("captions", { ...base, result: "changed by YouTube", fix: captionsFixes });
+  }
+  if (captionsTries >= 10) {
+    captionsSettled = true;
+    send("captions", { ...base, ok: false, result: "gave up", available: captionsTracks().map((x) => x.languageCode + (x.kind ? "/" + x.kind : "")) });
+    reportCaptions(now);
+    return;
+  }
+  captionsTries++;
+  if (captionsWanted === null) {
+    api("setOption", "captions", "track", cloneInto({}, page));
+    // YouTube's own subtitles button, as a second way, if the track is still there.
+    if (captionsTries >= 3 && api("isSubtitlesOn") === true) api("toggleSubtitles");
+    return;
+  }
+  const list = captionsTracks();
+  if (!list.length) {
+    // No track list yet: the module has not loaded its data. Loading it, or YouTube's own
+    // "subtitles on", fetches it.
+    if (captionsTries % 2 === 1) api("loadModule", "captions");
+    else api("toggleSubtitlesOn");
+    return;
+  }
+  const w = captionsWanted;
+  const track = list.find((x) => x.languageCode === w.lang && (x.kind || null) === w.kind)
+    || list.find((x) => x.languageCode === w.lang);
   if (!track) {
-    if (attempt < 5) setTimeout(() => setCaptions(lang, kind, attempt + 1, token), 400);
-    else send("captions", { on: false, wanted: lang, result: "no such track", available: list.map((t) => t.languageCode) });
+    captionsSettled = true;
+    send("captions", { ...base, ok: false, result: "no such track", available: list.map((x) => x.languageCode + (x.kind ? "/" + x.kind : "")) });
+    reportCaptions(now);
     return;
   }
   api("setOption", "captions", "track", cloneInto(track, page));
-  // Checked afterwards: switching between languages sometimes keeps the old track. Then the
-  // track is cleared first and set again with only its language (and kind).
-  setTimeout(() => {
-    if (token !== captionsToken) return;
-    const now = pageJson(api("getOption", "captions", "track")) || {};
-    const ok = now.languageCode === track.languageCode;
-    send("captions", { on: true, lang: track.languageCode, kind: track.kind || null, showing: now.languageCode || null, ok, attempt });
-    if (!ok && attempt < 5) {
-      api("setOption", "captions", "track", cloneInto({}, page));
-      const minimal = { languageCode: track.languageCode };
-      if (track.kind) minimal.kind = track.kind;
-      api("setOption", "captions", "track", cloneInto(minimal, page));
-      setTimeout(() => setCaptions(lang, kind, attempt + 1, token), 300);
-    }
-  }, 600);
 }
 
 send("hello", { url: location.href, ua: navigator.userAgent, w: window.innerWidth, h: window.innerHeight, launch });
 if (location.hostname.startsWith("consent.")) send("consent", { kind: "redirect", url: location.href });
 
 let hookedVideo = null;
+let qualityReported = false;
 let endReported = false;
 function reportEnded(source) {
   if (endReported) return;
@@ -342,7 +405,14 @@ function hookVideo(v) {
   hookedVideo = v;
   v.addEventListener("resize", () => send("resize", { w: v.videoWidth, h: v.videoHeight, pos: v.currentTime }));
   v.addEventListener("ended", () => reportEnded("element"));
-  v.addEventListener("playing", () => { endReported = false; });
+  v.addEventListener("playing", () => {
+    endReported = false;
+    // Once per page, what YouTube plays and offers, for the app's quality menu.
+    if (!qualityReported) {
+      qualityReported = true;
+      setTimeout(() => send("quality", { requested: null, ...qualityReport() }), 1500);
+    }
+  });
   for (const ev of ["playing", "pause", "waiting", "ratechange", "error", "loadedmetadata", "seeked"]) {
     v.addEventListener(ev, () => send("video", {
       ev, pos: v.currentTime, dur: v.duration, rate: v.playbackRate, paused: v.paused, ad: adShowing,
@@ -455,6 +525,7 @@ function poll() {
   if (v) hookVideo(v);
   guardAutonav(v);
   applyAudioPreference(v);
+  checkCaptions();
   // On some videos YouTube's player ends without the element firing "ended".
   if (api("getPlayerState") === ENDED) reportEnded("player");
   if (expectedVideoId && location.pathname !== "/watch" && !leftWatch) {

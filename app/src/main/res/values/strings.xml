@@ -34,6 +34,8 @@
     <string name="player_subtitles">Subtitles</string>
     <string name="player_subtitles_off">Off</string>
     <string name="player_quality_auto">Auto</string>
+    <string name="player_quality_not_offered">YouTube does not offer %1$s for this video here</string>
+    <string name="player_quality_lowered">YouTube plays %1$s. It lowers the quality by itself, for example when frames are dropped.</string>
     <string name="player_fullscreen">Full screen</string>
     <string name="player_exit_fullscreen">Exit full screen</string>
     <string name="player_expand">Open player</string>
