@@ -54,7 +54,11 @@ android {
             if (hasSigningKey) signingConfig = signingConfigs.getByName("veneer")
         }
         release {
-            isMinifyEnabled = false
+            // R8: removes unused code and resources (dex 39 MB -> 7 MB). Debug builds, the
+            // pull-request APKs, stay unshrunk. Rules: app/proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName(if (hasSigningKey) "veneer" else "debug")
         }
     }
@@ -134,10 +138,11 @@ val fetchUblock = tasks.register<FetchUblock>("fetchUblock") {
 androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(fetchUblock, FetchUblock::outputDir)
-        // Test builds compress Gecko's native libraries: about half the download (CI artifact
-        // storage is small), at the cost of extracting them at install. Releases keep them
-        // uncompressed, loaded straight from the APK.
-        if (variant.buildType == "debug") variant.packaging.jniLibs.useLegacyPackaging.set(true)
+        // Gecko's native libraries are compressed in every build: the arm64 release APK is
+        // 105 MB to download instead of 207 MB, and every Gecko update is a full download.
+        // Android extracts them at install, so the app takes about 284 MB on the phone
+        // instead of about 207 MB (owner's choice, docs/decisions.md).
+        variant.packaging.jniLibs.useLegacyPackaging.set(true)
     }
 }
 
