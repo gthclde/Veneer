@@ -95,7 +95,8 @@ class YouTubeSmokeTest {
             live { http.search("Kurzgesagt – In a Nutshell") }.items.any { it is SearchItem.Channel && it.channel.id == KURZGESAGT }
         assertTrue("the channel, in search results with: ${searchItemKinds("kurzgesagt")}", foundChannel)
         assertTrue("durations", videos.count { it.durationSeconds != null } >= videos.size / 2)
-        assertTrue("channel names", videos.all { !it.channelName.isNullOrBlank() })
+        val unnamed = videos.filter { it.channelName.isNullOrBlank() }
+        assertTrue("channel names missing for ${unnamed.size} of ${videos.size}: ${unnamed.take(3).map { it.id }}", unnamed.isEmpty())
         assertTrue("next page", page.hasMore)
 
         val more = live { http.searchMore(page) }
@@ -131,7 +132,7 @@ class YouTubeSmokeTest {
         val player = YtJson.assignedObject(html, "ytInitialPlayerResponse") ?: error("no ytInitialPlayerResponse")
         val status = player.at("playabilityStatus", "status").string
         if (status == "LOGIN_REQUIRED") throw AssumptionViolatedException("bot check on the watch page: ${player.at("playabilityStatus", "reason").string}")
-        assertEquals("playable", "OK", status)
+        assertEquals("playable (YouTube's reason: ${player.at("playabilityStatus", "reason").string})", "OK", status)
         assertTrue("title", !player.at("videoDetails", "title").string.isNullOrBlank())
         val mimeTypes = player.at("streamingData", "adaptiveFormats").array.mapNotNull { it["mimeType"].string }
         assertTrue("audio formats", mimeTypes.any { it.startsWith("audio/") })
