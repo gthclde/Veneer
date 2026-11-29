@@ -492,6 +492,13 @@ class PlayerController(
 
     private fun onStarted(source: PlaySession) {
         fallbackJob?.cancel()
+        // The page was shown as a fallback (it did not start in time, or a dialog came up) and
+        // the video plays after all: back to the player alone. Without this, a slow start
+        // after a long pause left the whole YouTube page on screen (owner's report).
+        if (!source.isIsolated) {
+            DebugLog.add("playing: showing the player alone again")
+            source.setIsolated(true)
+        }
         _state.update { it.copy(phase = Phase.Playing) }
         publish()
         if (historyRecorded) return

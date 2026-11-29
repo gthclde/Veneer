@@ -502,6 +502,19 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   arm64 release APK is 105 MB to download instead of 207 MB; every update, above all every new
   Gecko, is a full download from GitHub (later F-Droid). Android extracts the libraries at
   install, so the app takes about 284 MB on the phone instead of about 207 MB.
+- **2026-11-28 — Back to the player alone when a shown page starts playing (owner: after a
+  long pause the video no longer filled the player; the whole YouTube page was visible).**
+  When nothing plays within 15 s, or a dialog comes up, the app shows the whole page so it can
+  be dealt with. After a long pause Android has often ended Gecko's content process, so
+  resuming reloads the page from cold and can pass those 15 s; when the video then started,
+  the app went back to "playing" but left the page shown. Now any start of playback shows the
+  player alone again (log: "playing: showing the player alone again").
+- **2026-11-28 — Full-screen controls away from the gesture zones (owner: the seek bar sat
+  too close to the edges; the bottom edge starts "switch apps").** In full screen the time,
+  buttons and seek bar keep out of Android's gesture zones as the system reports them
+  (`WindowInsets.systemGestures`, which follow the back-gesture sensitivity, and the camera
+  cutout), plus 8 dp at the sides and 12 dp at the bottom; at least 16 dp at the sides and
+  24 dp at the bottom where a mode reports no zones.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

@@ -145,6 +145,9 @@ class PlaySession(
     }
     fun requestStats() = command("stats")
 
+    /** Whether only the player is shown (the normal case), not the whole page. */
+    val isIsolated: Boolean get() = isolated
+
     /** Player only (normal) or the whole page (fallback for states the adapter does not know). */
     fun setIsolated(on: Boolean) {
         isolated = on
