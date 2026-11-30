@@ -166,6 +166,8 @@ class PlaySession(
     private fun handle(msg: JSONObject) {
         val event: PageEvent? = when (msg.optString("type")) {
             "hello" -> {
+                // WebAuthn should be off (GeckoHost); if a page can still reach it, say so.
+                if (msg.optBoolean("webauthn")) DebugLog.add("warning: WebAuthn is available to the page")
                 command("isolate") { put("on", isolated) }
                 null
             }

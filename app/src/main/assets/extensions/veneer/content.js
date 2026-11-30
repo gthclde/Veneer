@@ -420,7 +420,8 @@ function checkCaptions() {
   api("setOption", "captions", "track", cloneInto(track, page));
 }
 
-send("hello", { url: location.href, ua: navigator.userAgent, w: window.innerWidth, h: window.innerHeight, launch });
+// webauthn: whether the page can reach WebAuthn; the app switches it off (see GeckoHost).
+send("hello", { url: location.href, ua: navigator.userAgent, w: window.innerWidth, h: window.innerHeight, launch, webauthn: typeof page.PublicKeyCredential !== "undefined" });
 if (location.hostname.startsWith("consent.")) send("consent", { kind: "redirect", url: location.href });
 
 let hookedVideo = null;

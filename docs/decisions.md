@@ -536,6 +536,18 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   go (`PlaylistRepository.move`). The order logic is the start page tabs' (`DragOrder`, was
   `TabDrag`), with heights instead of widths. "Move up" / "Move down" stay in the menu for
   screen readers.
+- **2026-11-30 — Google Play Services removed from the APK (found while checking GeckoView
+  161).** Mozilla's GeckoView release on Maven declares `play-services-fido` (with
+  play-services-base, -basement and -tasks) as a runtime dependency, for WebAuthn. Every Veneer
+  APK so far contained it: 621 Google classes in the 0.17.2 release dex, against the owner's
+  rule (no Google Play Services, F-Droid compatible). Now `com.google.android.gms` and
+  `com.google.firebase` are excluded from every configuration of the app, so no dependency can
+  bring them in again, and R8 is told the missing classes are expected. Checked with `dexdump`:
+  no `com.google.android.gms` class is in the APK; the only references left are in GeckoView's
+  `WebAuthnTokenManager`. That code is never reached: WebAuthn is switched off with the Gecko
+  preference `security.webauth.webauthn = false`, from a config file Gecko reads at start
+  (`configFilePath`, honoured in release builds). The adapter logs a warning if a page can still
+  see WebAuthn.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
