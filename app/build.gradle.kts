@@ -110,7 +110,20 @@ abstract class FetchUblock : DefaultTask() {
 
     @TaskAction
     fun fetch() {
-        val bytes = URI(url.get()).toURL().openStream().use { it.readBytes() }
+        // GitHub's download servers fail now and then (a release build once died on an
+        // "HTTP 618"); a few tries with a pause keep one bad answer from failing the build.
+        var bytes: ByteArray? = null
+        for (attempt in 1..4) {
+            try {
+                bytes = URI(url.get()).toURL().openStream().use { it.readBytes() }
+                break
+            } catch (e: java.io.IOException) {
+                if (attempt == 4) throw e
+                logger.warn("uBlock Origin download failed (try $attempt of 4): ${e.message}")
+                Thread.sleep(5_000L * attempt)
+            }
+        }
+        checkNotNull(bytes)
         val actual = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
         check(actual == sha256.get()) { "uBlock Origin checksum mismatch: expected ${sha256.get()}, got $actual" }
         val target = outputDir.get().asFile.resolve("extensions/ublock")

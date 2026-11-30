@@ -553,6 +553,10 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   same as 160's (Kotlin 2.4.21, Media3 1.11.1, AndroidX core 1.19.1, play-services-fido 21.3.1,
   which stays excluded). No change to Veneer's code was needed, and nothing Veneer uses is
   deprecated (the build fails on any warning). arm64 release APK: 105.9 MB.
+- **2026-11-30 — uBlock Origin download retried.** The release build for 0.17.2 failed because
+  GitHub's download server answered "HTTP 618" for the uBO release file; the job was run again.
+  The download (`fetchUblock`) now tries up to four times, with 5, 10 and 15 s pauses, before
+  the build fails. The checksum check is unchanged.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
