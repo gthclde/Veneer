@@ -66,7 +66,9 @@ class PageParsersTest {
         assertTrue(page.description!!.startsWith("Animation videos explaining things"))
         assertNotNull(page.bannerUrl)
         assertEquals(30, page.videos.size)
-        assertNotNull(page.continuation)
+        // The grid's own "load more" token, not one of the sort chips' (Latest, Popular,
+        // Oldest), which come after it in the page data.
+        assertTrue(page.continuation!!.startsWith("4qmFsgK5CxIYVUNzWFZrMzdibHRIeEQxckRQd3ROTThRGpwL"))
 
         val first = page.videos.first()
         assertEquals("fEjvSbI_PT4", first.id)
