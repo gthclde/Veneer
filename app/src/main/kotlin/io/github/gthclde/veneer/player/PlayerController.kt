@@ -312,6 +312,9 @@ class PlayerController(
     fun onAppVisibilityChanged(visible: Boolean) {
         inBackground = !visible
         applyQuality()
+        // Back from the background, the page was once found scrolled, the video shifted down
+        // (owner's report); full screen and back fixed it. Reset it and log where it was.
+        if (visible) session?.resetViewport("back in the foreground")
     }
 
     private fun applyQuality(force: Boolean = false) {
