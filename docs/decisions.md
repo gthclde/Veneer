@@ -530,6 +530,12 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   return to the foreground the app scrolls Gecko's view to the top
   (`PanZoomController.scrollToTop`) and has the adapter log where the player sits
   (`viewport: {reason, shifted, before, after}`), so the next occurrence names the cause.
+- **2026-11-30 — Playlists: drag to reorder.** Every entry on a playlist page has a handle
+  (☰) at its start; dragging it moves the entry, the others slide out of its way, and near the
+  top or bottom edge the list scrolls by itself. The new place is saved when the entry is let
+  go (`PlaylistRepository.move`). The order logic is the start page tabs' (`DragOrder`, was
+  `TabDrag`), with heights instead of widths. "Move up" / "Move down" stay in the menu for
+  screen readers.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

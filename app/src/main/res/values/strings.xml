@@ -156,6 +156,7 @@
     <string name="playlists_empty">No playlists yet. Create one here, or use “Add to playlist” in a video’s menu.</string>
     <string name="playlist_move_up">Move up</string>
     <string name="playlist_move_down">Move down</string>
+    <string name="playlist_drag">Drag to move</string>
     <string name="playlist_remove">Remove from playlist</string>
     <string name="queue_save">Save as playlist</string>
     <plurals name="video_views">
