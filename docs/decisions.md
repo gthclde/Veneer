@@ -515,6 +515,12 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   (`WindowInsets.systemGestures`, which follow the back-gesture sensitivity, and the camera
   cutout), plus 8 dp at the sides and 12 dp at the bottom; at least 16 dp at the sides and
   24 dp at the bottom where a mode reports no zones.
+- **2026-11-30 — Channel pages: "load more" continued with the oldest videos (owner: after a
+  few dozen videos the list jumped years back, hundreds of videos missing).** The channel
+  page's data has the grid's own "load more" token and, after it, one token per sort chip
+  (Latest, Popular, Oldest). The parser took the last token of all, which is "Oldest". It now
+  takes the grid's continuation item. The parser test checks the token itself (it only checked
+  that there was one); without the fix it fails.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
