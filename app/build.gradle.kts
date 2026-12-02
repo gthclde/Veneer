@@ -173,6 +173,15 @@ kotlin {
     }
 }
 
+// No Google Play Services or Firebase in any build (owner's rule; F-Droid). GeckoView's Maven
+// release depends on play-services-fido for WebAuthn (passkey sign-in on websites), which
+// Veneer never uses; without this, all of play-services-base/-basement/-tasks ended up in the
+// APK. Excluding the groups everywhere also keeps any later dependency from bringing them in.
+configurations.configureEach {
+    exclude(group = "com.google.android.gms")
+    exclude(group = "com.google.firebase")
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

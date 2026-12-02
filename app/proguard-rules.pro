@@ -8,3 +8,7 @@
 
 # Keep file names and line numbers in stack traces, for the same reason.
 -keepattributes SourceFile,LineNumberTable
+
+# GeckoView refers to Google Play Services' FIDO API for WebAuthn; the library is excluded from
+# the build (app/build.gradle.kts) and that code path is never reached in Veneer.
+-dontwarn com.google.android.gms.**

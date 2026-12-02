@@ -19,6 +19,24 @@ import org.mozilla.geckoview.WebExtensionController
 import java.util.concurrent.atomic.AtomicLong
 
 /**
+ * Gecko preferences that GeckoRuntimeSettings has no setter for, written to a file Gecko reads
+ * at start (a path set explicitly is read in release builds too; it also stops debug builds
+ * from reading a config file from /data/local/tmp).
+ * - WebAuthn (passkey sign-in on websites) off: GeckoView's implementation calls Google Play
+ *   Services' FIDO library, which is excluded from the build (owner's rule; F-Droid), so a page
+ *   asking for a passkey must not reach it. Veneer never signs in anywhere.
+ */
+private fun geckoPrefsFile(context: Context): String {
+    val file = java.io.File(context.filesDir, "gecko-prefs.yaml")
+    val text = """
+        |prefs:
+        |  security.webauth.webauthn: false
+        |""".trimMargin()
+    if (!file.exists() || file.readText() != text) file.writeText(text)
+    return file.absolutePath
+}
+
+/**
  * The one GeckoRuntime of the process, with the two built-in extensions: uBlock Origin and the
  * Veneer adapter (all YouTube-specific CSS, JS and parsing, brainstorm Q12).
  */
@@ -26,6 +44,7 @@ class GeckoHost(context: Context) {
     val runtime: GeckoRuntime = GeckoRuntime.create(
         context,
         GeckoRuntimeSettings.Builder()
+            .configFilePath(geckoPrefsFile(context))
             .consoleOutput(false)
             .aboutConfigEnabled(false)
             .remoteDebuggingEnabled(false)
