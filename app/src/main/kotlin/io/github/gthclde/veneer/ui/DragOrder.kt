@@ -1,16 +1,18 @@
 package io.github.gthclde.veneer.ui
 
 /**
- * A tab being dragged along the tab row: the [order] so far and how far the tab is from its
- * place in that order, in pixels.
+ * An entry being dragged along a row or a list (the start page's tabs, a playlist): the
+ * [order] so far and how far the entry is from its place in that order, in pixels, along the
+ * row or down the list.
  */
-internal data class TabDrag<T>(val order: List<T>, val offset: Float) {
+internal data class DragOrder<T>(val order: List<T>, val offset: Float) {
     /**
      * Drags [item] on by [by] pixels. Once it has passed the middle of a neighbour, the two
-     * swap places and the offset is counted from the new place. At the ends of the row the tab
-     * does not leave the row.
+     * swap places and the offset is counted from the new place. At the ends it does not leave
+     * the row or list. [width] is each entry's size along the drag (a tab's width, a row's
+     * height).
      */
-    fun moved(item: T, by: Float, width: (T) -> Float): TabDrag<T> {
+    fun moved(item: T, by: Float, width: (T) -> Float): DragOrder<T> {
         var order = order
         var offset = offset + by
         while (true) {
@@ -27,7 +29,7 @@ internal data class TabDrag<T>(val order: List<T>, val offset: Float) {
                     order = order.swapped(at, at - 1)
                     offset += width(previous)
                 }
-                else -> return TabDrag(order, offset.coerceIn(if (previous == null) 0f else -Float.MAX_VALUE, if (next == null) 0f else Float.MAX_VALUE))
+                else -> return DragOrder(order, offset.coerceIn(if (previous == null) 0f else -Float.MAX_VALUE, if (next == null) 0f else Float.MAX_VALUE))
             }
         }
     }

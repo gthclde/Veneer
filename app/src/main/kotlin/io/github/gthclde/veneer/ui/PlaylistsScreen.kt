@@ -51,6 +51,20 @@ import io.github.gthclde.veneer.data.repo.HistoryRepository
 import io.github.gthclde.veneer.data.repo.PlaylistRepository
 import io.github.gthclde.veneer.player.PlayerController
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.zIndex
 
 /** The local playlists, by name; tap one to open it. */
 @Composable
@@ -171,31 +185,127 @@ fun PlaylistScreen(
                 modifier = Modifier.padding(24.dp),
             )
         }
-        LazyColumn(Modifier.weight(1f)) {
-            items(entries, key = { it.itemId }, contentType = { "video" }) { entry ->
+        // Drag to reorder: hold an entry's handle and move it; the new place is saved when it is
+        // let go. While dragging (and until the saved order comes back from the database) the
+        // list shows the dragged order.
+        val currentEntries by rememberUpdatedState(entries)
+        var order by remember { mutableStateOf(emptyList<Long>()) }
+        var dragging by remember { mutableStateOf<Long?>(null) }
+        var settling by remember { mutableStateOf(false) }
+        var dragOffset by remember { mutableFloatStateOf(0f) }
+        val heights = remember { mutableMapOf<Long, Int>() }
+        val listState = rememberLazyListState()
+        val haptics = LocalHapticFeedback.current
+        val edge = with(LocalDensity.current) { 64.dp.toPx() }
+        LaunchedEffect(entries) {
+            val ids = entries.map { it.itemId }
+            if (settling && (ids == order || ids.toSet() != order.toSet())) settling = false
+        }
+        fun dragBy(id: Long, by: Float) {
+            val moved = DragOrder(order, dragOffset).moved(id, by) { heights[it]?.toFloat() ?: 0f }
+            order = moved.order
+            dragOffset = moved.offset
+        }
+        // Near the top or bottom edge the list scrolls by itself, and the entry stays under the finger.
+        LaunchedEffect(dragging) {
+            val id = dragging ?: return@LaunchedEffect
+            while (dragging == id) {
+                val info = listState.layoutInfo
+                val item = info.visibleItemsInfo.firstOrNull { it.key == id }
+                if (item != null) {
+                    val top = item.offset + dragOffset
+                    val delta = when {
+                        top < info.viewportStartOffset + edge && listState.canScrollBackward -> -AUTO_SCROLL_PX
+                        top + item.size > info.viewportEndOffset - edge && listState.canScrollForward -> AUTO_SCROLL_PX
+                        else -> 0f
+                    }
+                    if (delta != 0f) {
+                        val used = listState.scrollBy(delta)
+                        if (used != 0f) dragBy(id, used)
+                    }
+                }
+                withFrameNanos { }
+            }
+        }
+        fun endDrag() {
+            val id = dragging ?: return
+            val from = currentEntries.indexOfFirst { it.itemId == id }
+            val to = order.indexOf(id)
+            dragging = null
+            dragOffset = 0f
+            if (from >= 0 && to >= 0 && from != to) {
+                settling = true
+                scope.launch { playlists.move(playlistId, from, to) }
+            }
+        }
+        val byId = entries.associateBy { it.itemId }
+        val shown = if (dragging != null || settling) order.mapNotNull(byId::get) else entries
+        LazyColumn(Modifier.weight(1f), state = listState) {
+            items(shown, key = { it.itemId }, contentType = { "video" }) { entry ->
                 val video = entry.video
                 val watched = entry.finishedAt != null
                 val last = entries.lastIndex
-                VideoRow(
-                    video = video,
-                    positionMs = entry.positionMs,
-                    watched = watched,
-                    // Playing one entry plays the playlist from there on.
-                    onPlay = { player.playNow(queue, startIndex = entry.position.coerceIn(0, queue.lastIndex)) },
-                    onPlayNext = { player.playNext(listOf(player.queueItem(video))) },
-                    onEnqueue = { player.enqueue(listOf(player.queueItem(video))) },
-                    onOpenChannel = video.channelId?.let { id -> { onOpenChannel(id, video.channelName) } },
-                    actions = listOfNotNull(
-                        watchedAction(watchHistory, video, watched),
-                        addToPlaylistAction(video),
-                        RowAction(stringResource(R.string.playlist_move_up)) { scope.launch { playlists.move(playlistId, entry.position, entry.position - 1) } }
-                            .takeIf { entry.position > 0 },
-                        RowAction(stringResource(R.string.playlist_move_down)) { scope.launch { playlists.move(playlistId, entry.position, entry.position + 1) } }
-                            .takeIf { entry.position < last },
-                        RowAction(stringResource(R.string.playlist_remove)) { scope.launch { playlists.removeItem(playlistId, entry.itemId) } },
-                    ),
-                    modifier = Modifier.animateItem(),
-                )
+                val isDragged = dragging == entry.itemId
+                Row(
+                    Modifier.fillMaxWidth()
+                        .onSizeChanged { heights[entry.itemId] = it.height }
+                        .zIndex(if (isDragged) 1f else 0f)
+                        .graphicsLayer {
+                            translationY = if (isDragged) dragOffset else 0f
+                            shadowElevation = if (isDragged) 8.dp.toPx() else 0f
+                        }
+                        // The dragged entry follows the finger; the others slide out of its way.
+                        .then(if (isDragged) Modifier else Modifier.animateItem())
+                        .background(MaterialTheme.colorScheme.background),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier.width(36.dp).height(72.dp)
+                            .pointerInput(entry.itemId) {
+                                detectDragGestures(
+                                    onDragStart = {
+                                        order = currentEntries.map { it.itemId }
+                                        dragging = entry.itemId
+                                        dragOffset = 0f
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    },
+                                    onDrag = { change, amount ->
+                                        change.consume()
+                                        dragBy(entry.itemId, amount.y)
+                                    },
+                                    onDragEnd = ::endDrag,
+                                    onDragCancel = ::endDrag,
+                                )
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.ic_drag_handle),
+                            contentDescription = stringResource(R.string.playlist_drag),
+                            tint = if (isDragged) NeonText else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    VideoRow(
+                        video = video,
+                        positionMs = entry.positionMs,
+                        watched = watched,
+                        // Playing one entry plays the playlist from there on.
+                        onPlay = { player.playNow(queue, startIndex = entry.position.coerceIn(0, queue.lastIndex)) },
+                        onPlayNext = { player.playNext(listOf(player.queueItem(video))) },
+                        onEnqueue = { player.enqueue(listOf(player.queueItem(video))) },
+                        onOpenChannel = video.channelId?.let { id -> { onOpenChannel(id, video.channelName) } },
+                        actions = listOfNotNull(
+                            watchedAction(watchHistory, video, watched),
+                            addToPlaylistAction(video),
+                            RowAction(stringResource(R.string.playlist_move_up)) { scope.launch { playlists.move(playlistId, entry.position, entry.position - 1) } }
+                                .takeIf { entry.position > 0 },
+                            RowAction(stringResource(R.string.playlist_move_down)) { scope.launch { playlists.move(playlistId, entry.position, entry.position + 1) } }
+                                .takeIf { entry.position < last },
+                            RowAction(stringResource(R.string.playlist_remove)) { scope.launch { playlists.removeItem(playlistId, entry.itemId) } },
+                        ),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
     }
@@ -248,3 +358,6 @@ private fun NameDialog(title: String, initial: String, confirm: String, onDismis
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
+
+/** How far a playlist scrolls per frame while an entry is dragged at its top or bottom edge. */
+private const val AUTO_SCROLL_PX = 14f

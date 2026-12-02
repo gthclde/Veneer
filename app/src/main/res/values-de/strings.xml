@@ -148,6 +148,7 @@
     <string name="playlists_empty">Noch keine Playlists. Erstelle hier eine oder nutze „Zu Playlist hinzufügen“ im Menü eines Videos.</string>
     <string name="playlist_move_up">Nach oben</string>
     <string name="playlist_move_down">Nach unten</string>
+    <string name="playlist_drag">Ziehen zum Verschieben</string>
     <string name="playlist_remove">Aus der Playlist entfernen</string>
     <string name="queue_save">Als Playlist speichern</string>
     <plurals name="video_views">

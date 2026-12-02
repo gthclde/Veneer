@@ -673,7 +673,7 @@ private fun HomeTabs(
                                         },
                                         onDrag = { change, amount ->
                                             change.consume()
-                                            val drag = TabDrag(order, dragOffset).moved(entry, amount.x) { widths[it]?.toFloat() ?: 0f }
+                                            val drag = DragOrder(order, dragOffset).moved(entry, amount.x) { widths[it]?.toFloat() ?: 0f }
                                             order = drag.order
                                             dragOffset = drag.offset
                                         },
