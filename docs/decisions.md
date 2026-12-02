@@ -17,7 +17,7 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
 | Compose BOM | 2026.11.01 | developer.android.com/develop/ui/compose/bom/bom-mapping, Google Maven | |
 | Room | 3.0.3 (`androidx.room3`) | developer.android.com/jetpack/androidx/releases/room3 | 3.1.0 is alpha. With `androidx.sqlite:sqlite-bundled` 2.7.1 and the Room Gradle plugin (schemas in `app/schemas`). |
 | Media3 | 1.11.1 | developer.android.com/jetpack/androidx/releases/media3 | 1.12.0 is beta. |
-| GeckoView | 160.0.20261116130455 | maven.mozilla.org (`org.mozilla.geckoview:geckoview`) | **Deviation:** brainstorm says 161.x, which is not published yet (beta channel is already 162). Bump when 161 appears. |
+| GeckoView | 161.0.20261118180411 | maven.mozilla.org (`org.mozilla.geckoview:geckoview`, `maven-metadata.xml`: latest and release, updated 2026-11-24), checked 2026-11-30 | Matches the brainstorm (161.x). Its POM declares `play-services-fido`, which is excluded (see 2026-11-30). |
 | uBlock Origin | 1.77.0 | git tags of github.com/gorhill/uBlock | Official Firefox build from the GitHub release, fetched at build time and pinned by SHA-256. |
 | kotlinx-coroutines / lifecycle-runtime-ktx | 1.11.0 / 2.11.1 | Maven Central, Google Maven | Latest stable. |
 | androidx.sqlite (bundled driver) | 2.7.1 | Google Maven | Latest stable; JVM variant used by the tests. |
@@ -548,6 +548,15 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   preference `security.webauth.webauthn = false`, from a config file Gecko reads at start
   (`configFilePath`, honoured in release builds). The adapter logs a warning if a page can still
   see WebAuthn.
+- **2026-11-30 — GeckoView 161.** Updated from 160.0.20261116130455 to 161.0.20261118180411,
+  Mozilla's current release on maven.mozilla.org (checked 2026-11-30). Its dependencies are the
+  same as 160's (Kotlin 2.4.21, Media3 1.11.1, AndroidX core 1.19.1, play-services-fido 21.3.1,
+  which stays excluded). No change to Veneer's code was needed, and nothing Veneer uses is
+  deprecated (the build fails on any warning). arm64 release APK: 105.9 MB.
+- **2026-11-30 — uBlock Origin download retried.** The release build for 0.17.2 failed because
+  GitHub's download server answered "HTTP 618" for the uBO release file; the job was run again.
+  The download (`fetchUblock`) now tries up to four times, with 5, 10 and 15 s pauses, before
+  the build fails. The checksum check is unchanged.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
