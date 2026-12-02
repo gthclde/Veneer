@@ -557,6 +557,16 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   GitHub's download server answered "HTTP 618" for the uBO release file; the job was run again.
   The download (`fetchUblock`) now tries up to four times, with 5, 10 and 15 s pauses, before
   the build fails. The checksum check is unchanged.
+- **2026-12-02 — Fewer feed requests (owner: pulling to refresh again and again might bring bot
+  checks).**
+  - Pull to refresh refreshes only channels not refreshed in the last 60 s; when none is due, a
+    short message says the feed was refreshed less than a minute ago.
+  - Opening the feed refreshes channels older than 30 min (unchanged; stricter than the 5–10
+    min the owner suggested), the background refresh runs every 4 h for channels older than
+    1 h (unchanged).
+  - A channel's videos or Shorts list that does not exist (404: no Shorts, no long videos) is
+    not asked for again for a week (`MissingLists`, kept in the app's settings); the log says
+    so once instead of on every refresh.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

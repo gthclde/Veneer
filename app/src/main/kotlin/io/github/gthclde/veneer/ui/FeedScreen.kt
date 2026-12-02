@@ -64,6 +64,7 @@ import io.github.gthclde.veneer.player.QueueItem
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
+import android.widget.Toast
 
 /**
  * Newest videos of all subscribed channels; pull down to refresh. Shorts have their own feed
@@ -80,6 +81,7 @@ fun FeedScreen(
     onOpenChannel: (channelId: String, name: String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     var showShorts by remember { mutableStateOf(settings.showShorts) }
     var hideWatched by remember { mutableStateOf(settings.hideWatched) }
     var showHidden by rememberSaveable { mutableStateOf(false) }
@@ -187,7 +189,7 @@ fun FeedScreen(
         val pullState = rememberPullToRefreshState()
         PullToRefreshBox(
             isRefreshing = progress.running,
-            onRefresh = { refresher.start() },
+            onRefresh = { refresher.startManual { Toast.makeText(context, R.string.feed_up_to_date, Toast.LENGTH_SHORT).show() } },
             state = pullState,
             indicator = {
                 PullToRefreshDefaults.Indicator(

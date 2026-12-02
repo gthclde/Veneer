@@ -154,7 +154,7 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
             .build()
         client.newCall(request).execute().use { response ->
             checkNotBlocked(response)
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code} for $url")
+            if (!response.isSuccessful) throw HttpStatusException(response.code, "HTTP ${response.code} for $url")
             return read(response.body)
         }
     }
@@ -217,6 +217,9 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
             .build()
     }
 }
+
+/** YouTube answered with an error status ([code]), for example 404 for a list that does not exist. */
+class HttpStatusException(val code: Int, message: String) : IOException(message)
 
 /** YouTube refused the request from this address (bot check); retrying later or elsewhere helps. */
 class BlockedByYouTubeException(message: String) : IOException(message)
