@@ -557,6 +557,22 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   GitHub's download server answered "HTTP 618" for the uBO release file; the job was run again.
   The download (`fetchUblock`) now tries up to four times, with 5, 10 and 15 s pauses, before
   the build fails. The checksum check is unchanged.
+- **2026-12-02 — Going public: a fresh repository, Apache License 2.0.**
+  - The private repository was renamed to `Veneer-archive` and stays private, with the old
+    issues and pull requests. The public `gthclde/Veneer` starts from the same history with
+    the owner's commit address replaced by GitHub's no-reply address (31 merge commits;
+    `git filter-repo --mailmap`). Rewriting the old repository in place was not enough:
+    GitHub keeps every pull request's commits under read-only references, and 31 of 32
+    still reached the old address. Files are identical; commit IDs, tags and releases are
+    new (releases restart with v0.19.0, the first build without Google Play Services).
+    Issue and pull request numbers in old commit messages refer to the archive.
+  - The repository is SHA-1 (a first attempt was created as SHA-256, which Git still calls
+    experimental and which not all tools read).
+  - Licence: the owner asked for one that is very permissive for others, so **Apache License
+    2.0** (patent grant included; the licence of most of the stack). Copyright names the
+    GitHub account, not a person. No NewPipe code is in the repository. The APK also carries
+    uBlock Origin (GPLv3, unmodified, its licence text inside the extension) and GeckoView
+    (MPL 2.0); `NOTICE` lists them. A licences screen in the app is a later step.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
@@ -642,9 +658,8 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
 
 ## Open items
 
-- Going public: either this repo is flipped to public or a fresh repo is created; the owner
-  decides later. Until then, assume everything here (history, tags, releases) may become public.
-- Licence: undecided. No NewPipe code is copied.
+- Going public: the fresh repository is ready (see 2026-12-02); it is switched to public when
+  the owner says so.
 
 ## APK size breakdown
 
