@@ -90,6 +90,41 @@ function setIsolation(on) {
   send("isolation", { on: !!styleEl });
 }
 
+// While isolated, the page must never be scrolled: the player sits at the top left of the view.
+// Something (YouTube's own code, or Gecko after the app was in the background) scrolled it once,
+// leaving the video shifted down (owner's report, 2026-11-30). Every scroll is undone at once,
+// and the app asks for a check when it comes back to the foreground. What was off is logged.
+function viewportReport() {
+  const vv = window.visualViewport;
+  const r = document.getElementById("movie_player")?.getBoundingClientRect();
+  const round = (n) => Math.round(n * 10) / 10;
+  return {
+    scroll: [round(window.scrollX), round(window.scrollY)],
+    visual: vv ? [round(vv.pageLeft), round(vv.pageTop), round(vv.width), round(vv.height), round(vv.scale)] : null,
+    window: [window.innerWidth, window.innerHeight],
+    player: r ? [round(r.left), round(r.top), round(r.width), round(r.height)] : null,
+  };
+}
+let viewportSentAt = 0;
+function keepInPlace(reason, always = false) {
+  if (!styleEl) return;
+  const before = viewportReport();
+  const shifted = before.scroll[0] !== 0 || before.scroll[1] !== 0
+    || (before.visual && (before.visual[0] !== 0 || before.visual[1] !== 0))
+    || (before.player && (Math.abs(before.player[0]) > 1 || Math.abs(before.player[1]) > 1));
+  if (shifted) {
+    window.scrollTo(0, 0);
+    if (document.scrollingElement) { document.scrollingElement.scrollTop = 0; document.scrollingElement.scrollLeft = 0; }
+  }
+  if (always || (shifted && Date.now() - viewportSentAt > 1000)) {
+    viewportSentAt = Date.now();
+    send("viewport", { reason, shifted, before, after: shifted ? viewportReport() : undefined });
+  }
+}
+window.addEventListener("scroll", () => keepInPlace("scroll"), { passive: true });
+window.visualViewport?.addEventListener("scroll", () => keepInPlace("visual viewport scroll"));
+window.visualViewport?.addEventListener("resize", () => keepInPlace("visual viewport resize"));
+
 const video = () => document.querySelector("video.html5-main-video") || document.querySelector("video");
 const player = () => {
   const el = document.getElementById("movie_player");
@@ -281,6 +316,7 @@ port.onMessage.addListener((msg) => {
     case "speed": if (v) v.playbackRate = msg.rate; break;
     case "quality": setQuality(msg.q); break;
     case "isolate": setIsolation(msg.on); break;
+    case "viewport": keepInPlace(msg.reason || "app", true); break;
     case "stats": send("stats", { stats: readStats() }); break;
     case "meta": send("meta", { meta: readMeta() }); break;
     case "captions": wantCaptions(msg.lang || null, msg.kind || null); break;

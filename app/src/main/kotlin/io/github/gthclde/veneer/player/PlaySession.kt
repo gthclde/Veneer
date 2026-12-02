@@ -145,6 +145,15 @@ class PlaySession(
     }
     fun requestStats() = command("stats")
 
+    /**
+     * Puts the page back to its top left (the view's scroll and the page's own) and has the
+     * adapter log where the player sits; [reason] goes into the log.
+     */
+    fun resetViewport(reason: String) {
+        gecko.panZoomController.scrollToTop()
+        command("viewport") { put("reason", reason) }
+    }
+
     /** Whether only the player is shown (the normal case), not the whole page. */
     val isIsolated: Boolean get() = isolated
 
@@ -192,7 +201,7 @@ class PlaySession(
                 DebugLog.add("captions showing: $msg")
                 PageEvent.CaptionsShowing(msg.stringOrNull("lang"), msg.stringOrNull("kind"), msg.stringOrNull("name"))
             }
-            "stats", "audio", "error", "captions" -> {
+            "stats", "audio", "error", "captions", "viewport" -> {
                 DebugLog.add("${msg.optString("type")}: $msg")
                 null
             }

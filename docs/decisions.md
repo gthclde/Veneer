@@ -521,6 +521,15 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   (Latest, Popular, Oldest). The parser took the last token of all, which is "Oldest". It now
   takes the grid's continuation item. The parser test checks the token itself (it only checked
   that there was one); without the fix it fails.
+- **2026-11-30 — The isolated page is kept at its top left (owner, with a screenshot and a log:
+  after the app came back from the background the video sat lower than the player, the top
+  black; full screen and back fixed it).** The cause is not known: the log shows only the trip
+  to the background and back. Either the page was scrolled (YouTube's own code can scroll it,
+  and `overflow: hidden` does not stop scripts) or Gecko's view kept a scroll offset across the
+  rebuilt surface. Now the adapter undoes every scroll of the isolated page at once, and on
+  return to the foreground the app scrolls Gecko's view to the top
+  (`PanZoomController.scrollToTop`) and has the adapter log where the player sits
+  (`viewport: {reason, shifted, before, after}`), so the next occurrence names the cause.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
