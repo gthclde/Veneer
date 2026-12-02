@@ -658,8 +658,8 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
 
 ## Open items
 
-- Going public: either this repo is flipped to public or a fresh repo is created; the owner
-  decides later. Until then, assume everything here (history, tags, releases) may become public.
+- Going public: the fresh repository is ready (see 2026-12-02); it is switched to public when
+  the owner says so.
 
 ## APK size breakdown
 
