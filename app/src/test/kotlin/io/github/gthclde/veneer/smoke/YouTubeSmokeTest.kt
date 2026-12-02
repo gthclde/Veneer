@@ -96,7 +96,11 @@ class YouTubeSmokeTest {
         assertTrue("the channel, in search results with: ${searchItemKinds("kurzgesagt")}", foundChannel)
         assertTrue("durations", videos.count { it.durationSeconds != null } >= videos.size / 2)
         val unnamed = videos.filter { it.channelName.isNullOrBlank() }
-        assertTrue("channel names missing for ${unnamed.size} of ${videos.size}: ${unnamed.take(3).map { it.id }}", unnamed.isEmpty())
+        assertTrue(
+            "channel names missing for ${unnamed.size} of ${videos.size}: ${unnamed.take(3).map { it.id }}; " +
+                "first one as YouTube sent it: ${unnamed.firstOrNull()?.let { rawSearchItem("kurzgesagt", it.id) }}",
+            unnamed.isEmpty(),
+        )
         assertTrue("next page", page.hasMore)
 
         val more = live { http.searchMore(page) }
@@ -162,6 +166,28 @@ class YouTubeSmokeTest {
             val key = (item as? kotlinx.serialization.json.JsonObject)?.keys?.firstOrNull() ?: "?"
             if (key == "lockupViewModel") "$key(${item[key]["contentType"].string?.removePrefix("LOCKUP_CONTENT_TYPE_")})" else key
         }.groupingBy { it }.eachCount().entries.joinToString { "${it.key}×${it.value}" }
+    }
+
+    /**
+     * The search result for [videoId] as YouTube sent it (shortened), so a failing run shows a
+     * new item shape. Its text and titles are left out; only the structure and the short values
+     * that name things (keys, ids, short texts) stay.
+     */
+    private fun rawSearchItem(query: String, videoId: String): String {
+        val request = Request.Builder()
+            .url("https://www.youtube.com/results?search_query=" + java.net.URLEncoder.encode(query, Charsets.UTF_8))
+            .header("Cookie", "SOCS=CAI")
+            .header("Accept-Language", "en")
+            .build()
+        val html = http.client.newCall(request).execute().use { it.body.string() }
+        val data = PageParsers.initialData(html) ?: return "no page data"
+        val item = data.at("contents", "twoColumnSearchResultsRenderer", "primaryContents", "sectionListRenderer", "contents").array
+            .flatMap { it.at("itemSectionRenderer", "contents").array }
+            .firstOrNull { it.toString().contains(videoId) } ?: return "not found again"
+        // Long URLs, tracking parameters and image lists only make the message long.
+        return item.toString()
+            .replace(Regex("\"(trackingParams|clickTrackingParams|loggingDirectives|thumbnails?|sources|accessibility)\":(\\{[^{}]*\\}|\\[[^\\[\\]]*\\]|\"[^\"]*\")"), "")
+            .take(6000)
     }
 
     private fun fetchWatchPage(videoId: String): String {
