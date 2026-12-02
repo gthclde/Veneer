@@ -81,6 +81,14 @@ class PlayerController(
 ) : PlayerCommands {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val _state = MutableStateFlow(PlayerState())
+
+    /**
+     * Told whether videos start, so a downloaded adapter update under which they do not can be
+     * dropped (AdapterUpdates): [onVideoStarted] on every start, [onVideoFailed] when a page
+     * had to be shown because nothing played or its data was not understood.
+     */
+    var onVideoStarted: () -> Unit = {}
+    var onVideoFailed: (String) -> Unit = {}
     val state: StateFlow<PlayerState> = _state
 
     private val bridge = GeckoBridgePlayer(Looper.getMainLooper(), this)
@@ -392,7 +400,10 @@ class PlayerController(
             DebugLog.add("load ${item.videoId} start=${start ?: 0}s")
             fallbackJob = scope.launch {
                 delay(FALLBACK_AFTER_MS)
-                if (session === newSession && _state.value.phase == Phase.Loading) showPage("nothing played after ${FALLBACK_AFTER_MS / 1000} s")
+                if (session === newSession && _state.value.phase == Phase.Loading) {
+                    showPage("nothing played after ${FALLBACK_AFTER_MS / 1000} s")
+                    onVideoFailed("nothing played")
+                }
             }
         }
     }
@@ -479,7 +490,10 @@ class PlayerController(
             } else {
                 block(playability)
             }
-            is Playability.Unknown -> showPage("unknown playability ${playability.status}")
+            is Playability.Unknown -> {
+                showPage("unknown playability ${playability.status}")
+                onVideoFailed("page data not understood")
+            }
             else -> block(playability)
         }
         publish()
@@ -495,6 +509,7 @@ class PlayerController(
 
     private fun onStarted(source: PlaySession) {
         fallbackJob?.cancel()
+        onVideoStarted()
         // The page was shown as a fallback (it did not start in time, or a dialog came up) and
         // the video plays after all: back to the player alone. Without this, a slow start
         // after a long pause left the whole YouTube page on screen (owner's report).

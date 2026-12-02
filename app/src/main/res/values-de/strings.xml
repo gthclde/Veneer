@@ -284,4 +284,15 @@
         <item quantity="one">Geplant (%1$d)</item>
         <item quantity="other">Geplant (%1$d)</item>
     </plurals>
+    <string name="settings_updates">Aktualisierungen</string>
+    <string name="settings_adapter_updates">Adapter-Aktualisierungen</string>
+    <string name="settings_adapter_updates_hint">Korrekturen für den Teil von Veneer herunterladen, der mit YouTubes Seiten arbeitet, ohne auf ein App-Update zu warten. Standardmäßig aus.</string>
+    <string name="settings_adapter_built_in">Verwendet: der in die App eingebaute Adapter (%1$s)</string>
+    <string name="settings_adapter_downloaded">Verwendet: ein heruntergeladener Adapter (aus %1$s)</string>
+    <string name="settings_adapter_never_checked">Noch nicht geprüft</string>
+    <string name="settings_adapter_last_check">Zuletzt geprüft %1$s: %2$s</string>
+    <string name="settings_adapter_check_now">Jetzt prüfen</string>
+    <string name="settings_adapter_confirm_title">Adapter-Aktualisierungen einschalten?</string>
+    <string name="settings_adapter_confirm_text">Veneer sucht einmal am Tag in den Releases von github.com/gthclde/Veneer nach einem neueren YouTube-Adapter und verwendet ihn für die nächsten Videos. Der Adapter ist das Skript, das YouTubes Player in der Seite findet und steuert. Er ist vom Entwickler von Veneer signiert, wird vor der Verwendung geprüft und nur mit einer App-Version verwendet, zu der er passt. Es ist Code, den F-Droid oder der App-Store, aus dem du Veneer installiert hast, nicht geprüft hat. Du kannst das jederzeit ausschalten; dann wird wieder der eingebaute Adapter verwendet.</string>
+    <string name="settings_adapter_confirm_on">Einschalten</string>
 </resources>

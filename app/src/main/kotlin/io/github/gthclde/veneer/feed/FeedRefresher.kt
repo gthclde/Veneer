@@ -36,6 +36,8 @@ class FeedRefresher(
     private val http: YouTubeHttp,
     private val includeShorts: () -> Boolean,
     private val missingLists: MissingLists = MissingLists.inMemory(),
+    /** Runs after every refresh (the daily look for an adapter update rides along). */
+    private val afterRefresh: suspend () -> Unit = {},
 ) {
     /**
      * Refreshes run here, not in a screen's scope: leaving the feed or the subscription screen
@@ -73,6 +75,7 @@ class FeedRefresher(
                 }.awaitAll()
             }
             DebugLog.add("feed refresh: ${_progress.value.done} channels, ${_progress.value.failed} failed")
+            runCatching { afterRefresh() }.onFailure { if (it is CancellationException) throw it }
             return due.size
         } finally {
             _progress.value = _progress.value.copy(running = false)

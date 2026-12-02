@@ -567,6 +567,35 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   - A channel's videos or Shorts list that does not exist (404: no Shorts, no long videos) is
     not asked for again for a week (`MissingLists`, kept in the app's settings); the log says
     so once instead of on every refresh.
+- **2026-12-02 — Remote adapter updates (brainstorm Q12; owner approved the design).**
+  - *What:* only the adapter's page script (`content.js`: selectors, CSS, player commands, page
+    data), never app code. The Kotlin parsers for feeds, search and channel pages still need an
+    app update.
+  - *How it is loaded:* the extension no longer lists `content.js` in its manifest. Its
+    background script registers the page script with `contentScripts.register` at start, as
+    the app chooses: the built-in file or the text of a downloaded update. GeckoView 161 has
+    that API (checked in its `omni.ja`), and it takes code as text. A new registration applies
+    to pages opened later, i.e. from the next video. If the app does not answer within 5 s, or
+    registering fails, the built-in file is registered. The extension's version went to 0.2.0
+    so Gecko reads the new manifest.
+  - *Where from:* every release of this repository carries `veneer-adapter.js`,
+    `veneer-adapter.json` (adapter protocol, version code, the script's SHA-256) and
+    `veneer-adapter.json.sig`; the app reads them from `releases/latest/download/`.
+  - *Signing:* ECDSA P-256 with SHA-256 (Android, the JVM and openssl all support it; Ed25519
+    on Android 13 is not certain). The key is separate from the APK key; its private half is
+    the GitHub secret `ADAPTER_SIGNING_KEY`, its public half is in `AdapterRelease.kt`. CI
+    checks each signature against that public key before publishing.
+  - *Accepted only if:* the signature is valid, the protocol is the app's (`ADAPTER_PROTOCOL`,
+    raised whenever content.js needs a matching app change), the version is newer than the
+    built-in adapter and not older than the stored download, and the script matches its SHA-256.
+    Checked again at every start.
+  - *Consent:* off by default; switching it on in Settings asks first, explaining that the code
+    comes from GitHub and is not checked by F-Droid or the app store (F-Droid and IzzyOnDroid
+    policy). One build for everyone.
+  - *When:* at most once a day, after a feed refresh, or with "Check now".
+  - *Fallback:* when videos do not start twice in a row under a downloaded adapter (the page had
+    to be shown, or its data was not understood), that version is never used again and the
+    built-in adapter takes over from the next video.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

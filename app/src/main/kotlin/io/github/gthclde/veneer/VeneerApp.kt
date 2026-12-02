@@ -10,6 +10,7 @@ import io.github.gthclde.veneer.data.repo.PlaylistRepository
 import io.github.gthclde.veneer.importer.ImportController
 import io.github.gthclde.veneer.data.repo.SearchHistoryRepository
 import io.github.gthclde.veneer.data.repo.SubscriptionRepository
+import io.github.gthclde.veneer.adapter.AdapterUpdates
 import io.github.gthclde.veneer.feed.FeedRefreshWorker
 import io.github.gthclde.veneer.feed.MissingLists
 import io.github.gthclde.veneer.feed.FeedRefresher
@@ -43,13 +44,30 @@ class VeneerApp : Application() {
             load = { MissingLists.decode(prefs.getString("missing_lists", null)) },
             save = { prefs.edit { putString("missing_lists", MissingLists.encode(it)) } },
         )
-        FeedRefresher(subscriptions, youTubeHttp, includeShorts = { settings.showShorts }, missingLists = missingLists)
+        FeedRefresher(
+            subscriptions,
+            youTubeHttp,
+            includeShorts = { settings.showShorts },
+            missingLists = missingLists,
+            afterRefresh = { adapterUpdates.checkIfDue() },
+        )
     }
-    val gecko: GeckoHost by lazy { GeckoHost(this) }
+    val adapterUpdates: AdapterUpdates by lazy {
+        val versionCode = packageManager.getPackageInfo(packageName, 0).longVersionCode
+        AdapterUpdates(filesDir, settings, bundledVersion = versionCode).also { updates ->
+            // A new or dropped adapter applies from the next video on.
+            updates.onChanged = { gecko.useAdapterScript() }
+        }
+    }
+    val gecko: GeckoHost by lazy { GeckoHost(this, adapterScript = { adapterUpdates.current() }) }
     val player: PlayerController by lazy {
         val connectivity = getSystemService(ConnectivityManager::class.java)
         PlayerController(gecko, history, settings, isMetered = { connectivity.isActiveNetworkMetered })
-            .also { audioFocus = AudioFocusKeeper(this, it) }
+            .also { controller ->
+                audioFocus = AudioFocusKeeper(this, controller)
+                controller.onVideoStarted = { adapterUpdates.working() }
+                controller.onVideoFailed = { adapterUpdates.trouble(it) }
+            }
     }
 
     /** Pauses for voice typing, calls and unplugged headphones; lives as long as the player. */
