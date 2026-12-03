@@ -226,4 +226,19 @@ class PageParsersTest {
         assertEquals("25.8M subscribers", channel.subscribersText)
         assertTrue(channel.avatarUrl!!.startsWith("https://"))
     }
+
+    /**
+     * Search results in the newer list format with the channel inside the picture's avatar stack
+     * and a description snippet as a row of its own (December 2026; once all 18 results of the
+     * smoke test came without a channel name).
+     */
+    @Test
+    fun `search lockup with the channel in the avatar stack`() {
+        val video = PageParsers.lockup(fixture("search-lockup"))!!
+        assertEquals("Kurzgesagt – In a Nutshell", video.channelName)
+        assertEquals("UCsXVk37bltHxD1rDPwtNM8Q", video.channelId)
+        assertEquals("4,7 Millionen Aufrufe", video.viewsText)
+        assertEquals("vor 1 Tag", video.publishedText)
+        assertEquals("Something Is Very Wrong Inside Neptune", video.title)
+    }
 }

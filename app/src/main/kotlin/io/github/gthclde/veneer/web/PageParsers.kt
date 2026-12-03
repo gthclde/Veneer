@@ -198,13 +198,23 @@ object PageParsers {
         val badges = l["contentImage"].findAll("thumbnailBadgeViewModel")
         val badgeTexts = badges.mapNotNull { it["text"].string }
         val isLive = badges.any { it["badgeStyle"].string == "THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE" }
+        // Description snippets ("maxLines") are not metadata rows in this sense.
         val rows = meta.at("metadata", "contentMetadataViewModel", "metadataRows").array
             .map { row -> row["metadataParts"].array }
-            .filter { it.isNotEmpty() }
-        // One row: "views · age" (the channel is known from the page). Two or more: the first
-        // is the byline (channel), the last "views · age".
-        val byline = if (rows.size >= 2) rows.first().firstOrNull()?.get("text").text else null
-        val stats = rows.lastOrNull().orEmpty()
+            .filter { parts -> parts.isNotEmpty() && parts.none { it["maxLines"] != null } }
+        // Three layouts:
+        // - one row "views · age" (channel pages; the channel is known from the page);
+        // - a byline row (channel) and a last row "views · age" (watch pages, older search);
+        // - one row "channel picture and name · views · age", the name inside the picture's
+        //   avatar stack (search, seen from December 2026).
+        val avatarPart = rows.flatten().firstOrNull { it["avatarStack"] != null }
+        val byline = avatarPart?.get("avatarStack").findFirst("avatarStackViewModel")["text"].text
+            ?: if (rows.size >= 2) rows.first().firstOrNull()?.get("text").text else null
+        val stats = if (avatarPart != null) {
+            rows.first { avatarPart in it }.filter { it != avatarPart }.ifEmpty { rows.last().filter { it != avatarPart } }
+        } else {
+            rows.lastOrNull().orEmpty()
+        }
         fun part(i: Int) = stats.getOrNull(i)?.let { it["accessibilityLabel"].string ?: it["text"].text }
         return RemoteVideo(
             id = id,
