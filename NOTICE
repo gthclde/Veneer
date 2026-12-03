@@ -1,0 +1,16 @@
+Veneer
+Copyright 2026 gthclde
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The app (APK) also contains the following software, under its own licence:
+
+- uBlock Origin, by Raymond Hill and contributors, unmodified official Firefox build
+  (bundled as a built-in browser extension).
+  Licence: GNU General Public License v3.0. Source: https://github.com/gorhill/uBlock
+  The licence text is included with the extension (assets/extensions/ublock/LICENSE.txt).
+- GeckoView, by the Mozilla Foundation.
+  Licence: Mozilla Public License 2.0. Source: https://hg.mozilla.org/mozilla-central/
+- AndroidX (Jetpack Compose, Room, Media3, WorkManager and others), Kotlin and kotlinx
+  libraries, OkHttp, Coil: Apache License 2.0.
+- Material icons by Google: Apache License 2.0.
