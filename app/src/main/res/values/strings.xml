@@ -49,6 +49,7 @@
     <string name="feed_videos" translatable="false">Videos</string>
     <string name="feed_shorts" translatable="false">Shorts</string>
     <string name="feed_show_shorts">Show Shorts</string>
+    <string name="feed_up_to_date">The feed was refreshed less than a minute ago</string>
     <string name="feed_shorts_empty">No Shorts yet. Pull down to refresh.</string>
     <string name="feed_empty">No videos yet. Pull down to refresh.</string>
     <string name="video_more">More options</string>

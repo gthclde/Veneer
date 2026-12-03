@@ -18,6 +18,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -34,6 +35,7 @@ class FeedRefresher(
     private val subscriptions: SubscriptionRepository,
     private val http: YouTubeHttp,
     private val includeShorts: () -> Boolean,
+    private val missingLists: MissingLists = MissingLists.inMemory(),
 ) {
     /**
      * Refreshes run here, not in a screen's scope: leaving the feed or the subscription screen
@@ -46,11 +48,11 @@ class FeedRefresher(
     private val running = Mutex()
 
     /**
-     * Refreshes every channel whose feed is older than [maxAgeMs] (0 = all). Runs once at a
-     * time; a second call while one is running returns at once.
+     * Refreshes every channel whose feed is older than [maxAgeMs] (0 = all) and returns how many
+     * that were. Runs once at a time; a second call while one is running returns -1 at once.
      */
-    suspend fun refresh(maxAgeMs: Long = 0) {
-        if (!running.tryLock()) return
+    suspend fun refresh(maxAgeMs: Long = 0): Int {
+        if (!running.tryLock()) return -1
         try {
             val due = subscriptions.dueForRefresh(maxAgeMs)
             _progress.value = RefreshProgress(running = true, total = due.size)
@@ -71,6 +73,7 @@ class FeedRefresher(
                 }.awaitAll()
             }
             DebugLog.add("feed refresh: ${_progress.value.done} channels, ${_progress.value.failed} failed")
+            return due.size
         } finally {
             _progress.value = _progress.value.copy(running = false)
             running.unlock()
@@ -87,6 +90,18 @@ class FeedRefresher(
         scope.launch { refresh(maxAgeMs) }
     }
 
+    /**
+     * A refresh the user asked for (pull to refresh): only channels not refreshed in the last
+     * [MANUAL_COOLDOWN_MS], so pulling again and again does not send a burst of requests to
+     * YouTube (owner's request: fewer bot checks). [onUpToDate] runs on the main thread when no
+     * channel was due.
+     */
+    fun startManual(onUpToDate: () -> Unit) {
+        scope.launch {
+            if (refresh(MANUAL_COOLDOWN_MS) == 0) withContext(Dispatchers.Main) { onUpToDate() }
+        }
+    }
+
     /** Starts [refreshChannel] in the app's own scope (right after subscribing). */
     fun startChannel(channelId: String) {
         scope.launch { refreshChannel(channelId) }
@@ -101,9 +116,27 @@ class FeedRefresher(
         val feed = http.fetchFeed(channelId)
         val suffix = channelId.removePrefix("UC")
         // The extra lists are a bonus: a channel without long videos has no UULF list, for one.
-        suspend fun extra(playlistId: String): List<RssEntry>? = runCatching { http.fetchPlaylistFeed(playlistId).entries }
-            .onFailure { DebugLog.add("feed $playlistId failed: $it") }
-            .getOrNull()
+        // A list that does not exist (404) is not asked for again for a week (MissingLists).
+        suspend fun extra(playlistId: String): List<RssEntry>? {
+            val now = System.currentTimeMillis()
+            if (missingLists.skip(playlistId, now)) return null
+            return try {
+                http.fetchPlaylistFeed(playlistId).entries.also { missingLists.found(playlistId) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: HttpStatusException) {
+                if (e.code == 404) {
+                    missingLists.missing(playlistId, now)
+                    DebugLog.add("feed $playlistId does not exist; asking again in a week")
+                } else {
+                    DebugLog.add("feed $playlistId failed: $e")
+                }
+                null
+            } catch (e: Exception) {
+                DebugLog.add("feed $playlistId failed: $e")
+                null
+            }
+        }
         val longForm = extra("UULF$suffix")
         val entries = (feed.entries + longForm.orEmpty() + (if (includeShorts()) extra("UUSH$suffix").orEmpty() else emptyList()))
             .distinctBy { it.videoId }
@@ -193,6 +226,8 @@ class FeedRefresher(
         }
 
     private companion object {
+        /** Pull to refresh skips channels refreshed less than this long ago. */
+        const val MANUAL_COOLDOWN_MS = 60_000L
         const val PARALLEL_REQUESTS = 4
         /** Video pages looked at per refresh for stream states (the first run after updating has many). */
         const val MAX_STREAM_CHECKS = 30

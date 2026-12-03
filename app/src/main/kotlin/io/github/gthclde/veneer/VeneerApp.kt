@@ -11,6 +11,7 @@ import io.github.gthclde.veneer.importer.ImportController
 import io.github.gthclde.veneer.data.repo.SearchHistoryRepository
 import io.github.gthclde.veneer.data.repo.SubscriptionRepository
 import io.github.gthclde.veneer.feed.FeedRefreshWorker
+import io.github.gthclde.veneer.feed.MissingLists
 import io.github.gthclde.veneer.feed.FeedRefresher
 import io.github.gthclde.veneer.feed.YouTubeHttp
 import io.github.gthclde.veneer.data.repo.WallClock
@@ -20,6 +21,7 @@ import io.github.gthclde.veneer.playback.AudioFocusKeeper
 import io.github.gthclde.veneer.player.AppSettings
 import io.github.gthclde.veneer.player.GeckoHost
 import io.github.gthclde.veneer.player.PlayerController
+import androidx.core.content.edit
 
 /**
  * Process-wide objects, created on first use and only in the main process (Gecko's child
@@ -35,7 +37,14 @@ class VeneerApp : Application() {
     val searchHistory: SearchHistoryRepository by lazy { SearchHistoryRepository(database, settings, clock) }
     val youTubeHttp: YouTubeHttp by lazy { YouTubeHttp() }
     val importer: ImportController by lazy { ImportController(this, ImportWriter(database, clock), feedRefresher) }
-    val feedRefresher: FeedRefresher by lazy { FeedRefresher(subscriptions, youTubeHttp, includeShorts = { settings.showShorts }) }
+    val feedRefresher: FeedRefresher by lazy {
+        val prefs = getSharedPreferences("feed", MODE_PRIVATE)
+        val missingLists = MissingLists(
+            load = { MissingLists.decode(prefs.getString("missing_lists", null)) },
+            save = { prefs.edit { putString("missing_lists", MissingLists.encode(it)) } },
+        )
+        FeedRefresher(subscriptions, youTubeHttp, includeShorts = { settings.showShorts }, missingLists = missingLists)
+    }
     val gecko: GeckoHost by lazy { GeckoHost(this) }
     val player: PlayerController by lazy {
         val connectivity = getSystemService(ConnectivityManager::class.java)
