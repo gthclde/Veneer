@@ -1,9 +1,11 @@
 package io.github.gthclde.veneer.smoke
 
 import io.github.gthclde.veneer.feed.BlockedByYouTubeException
+import io.github.gthclde.veneer.feed.ChannelTab
 import io.github.gthclde.veneer.feed.YouTubeHttp
 import io.github.gthclde.veneer.web.PageParsers
 import io.github.gthclde.veneer.web.SearchItem
+import io.github.gthclde.veneer.web.ViewerCount
 import io.github.gthclde.veneer.web.YtJson
 import io.github.gthclde.veneer.web.array
 import io.github.gthclde.veneer.web.at
@@ -122,6 +124,16 @@ class YouTubeSmokeTest {
         assertTrue("older videos", more.videos.size > page.videos.size)
     }
 
+    /** The channel page's Shorts tab (Kurzgesagt posts Shorts) and a Live tab it does not have. */
+    @Test
+    fun channelShortsTabAndMissingLiveTab() {
+        val shorts = live { http.channel(KURZGESAGT, ChannelTab.Shorts) }
+        assertTrue("shorts: ${shorts.videos.size}", shorts.videos.size >= 10)
+        assertTrue("all Shorts", shorts.videos.all { it.isShort && it.title.isNotBlank() })
+        val streams = live { http.channel(KURZGESAGT, ChannelTab.Streams) }
+        assertTrue("no Live tab, no items: ${streams.videos.size}", streams.videos.isEmpty())
+    }
+
     /** Lofi Girl has run 24/7 streams for years; its Live tab must show at least one on air. */
     @Test
     fun liveTabShowsStreamsOnAir() {
@@ -130,7 +142,7 @@ class YouTubeSmokeTest {
         assertTrue("streams on air: ${onAir.size} of ${streams.size}", onAir.isNotEmpty())
         assertTrue("titles", onAir.all { it.title.isNotBlank() })
         // Shown in the feed's Streams tab ("11K watching").
-        assertTrue("viewers: ${onAir.map { it.viewsText }}", onAir.all { !it.viewsText.isNullOrBlank() })
+        assertTrue("viewers: ${onAir.map { it.viewsText }}", onAir.all { ViewerCount.parse(it.viewsText) != null })
     }
 
     @Test

@@ -1,6 +1,14 @@
 package io.github.gthclde.veneer.ui
 
 import androidx.compose.animation.animateContentSize
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import io.github.gthclde.veneer.feed.ChannelTab
+import io.github.gthclde.veneer.player.AppSettings
+import io.github.gthclde.veneer.web.RemoteVideo
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,7 +50,11 @@ import io.github.gthclde.veneer.web.ChannelPage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-/** A channel: banner, avatar, name, subscribe, description and its newest videos. */
+/**
+ * A channel: banner, avatar, name, subscribe, description, and its Videos, Shorts and Streams
+ * as tabs like the feed's (owner's request). Each tab loads when first shown; Shorts and
+ * Streams follow the feed's switches.
+ */
 @Composable
 fun ChannelScreen(
     channelId: String,
@@ -52,15 +64,21 @@ fun ChannelScreen(
     refresher: FeedRefresher,
     watchHistory: HistoryRepository,
     player: PlayerController,
+    settings: AppSettings,
     onBack: () -> Unit,
     modifier: Modifier,
 ) {
-    var page by remember(channelId) { mutableStateOf<Load<ChannelPage>>(Load.Loading) }
+    val tabs = remember { listOfNotNull(ChannelTab.Videos, ChannelTab.Shorts.takeIf { settings.showShorts }, ChannelTab.Streams.takeIf { settings.showStreams }) }
+    var tab by rememberSaveable(channelId) { mutableStateOf(ChannelTab.Videos) }
+    val pages = remember(channelId) { mutableStateMapOf<ChannelTab, Load<ChannelPage>>() }
+    val more = remember(channelId) { mutableStateMapOf<ChannelTab, Load<Unit>>() }
     var attempt by remember(channelId) { mutableIntStateOf(0) }
-    LaunchedEffect(channelId, attempt) {
-        page = Load.Loading
-        page = try {
-            val loaded = http.channel(channelId)
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(channelId, tab, attempt) {
+        if (pages[tab] is Load.Done) return@LaunchedEffect
+        pages[tab] = Load.Loading
+        pages[tab] = try {
+            val loaded = http.channel(channelId, tab)
             // Subscribed channels keep their stored name current; the feed gets durations.
             subscriptions.rename(channelId, loaded.channel.name)
             subscriptions.fillDurations(loaded.videos.mapNotNull { v -> v.durationSeconds?.let { v.id to it } }.toMap())
@@ -68,72 +86,106 @@ fun ChannelScreen(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            DebugLog.add("channel $channelId failed: $e")
+            DebugLog.add("channel $channelId ${tab.path} failed: $e")
             Load.Failed
         }
     }
+    // The header is the same on every tab: taken from whichever tab loaded.
+    val header = (pages[tab] as? Load.Done)?.value ?: pages.values.firstNotNullOfOrNull { (it as? Load.Done)?.value }
 
     Column(modifier) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
                 Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.navigate_back), tint = MaterialTheme.colorScheme.onSurface)
             }
-            val title = (page as? Load.Done)?.value?.channel?.name ?: knownName.orEmpty()
+            val title = header?.channel?.name ?: knownName.orEmpty()
             Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         }
         HorizontalDivider()
-        when (val state = page) {
-            Load.Idle, Load.Loading -> Centered(Modifier.weight(1f)) { CircularProgressIndicator(color = Neon) }
-            Load.Failed -> LoadFailed(Modifier.weight(1f), onRetry = { attempt++ })
-            is Load.Done -> {
-                var more by remember(channelId) { mutableStateOf<Load<Unit>>(Load.Idle) }
-                val scope = rememberCoroutineScope()
-                ChannelContent(
-                    page = state.value,
-                    more = more,
-                    onLoadMore = {
-                        if (more != Load.Loading && state.value.hasMore) {
-                            more = Load.Loading
-                            scope.launch {
-                                more = try {
-                                    val next = http.channelMore(state.value)
-                                    subscriptions.fillDurations(next.videos.mapNotNull { v -> v.durationSeconds?.let { v.id to it } }.toMap())
-                                    page = Load.Done(next)
-                                    Load.Idle
-                                } catch (e: CancellationException) {
-                                    throw e
-                                } catch (e: Exception) {
-                                    DebugLog.add("channel $channelId: loading more failed: $e")
-                                    Load.Failed
-                                }
+        if (header == null) {
+            if (pages[tab] == Load.Failed) {
+                LoadFailed(Modifier.weight(1f), onRetry = { attempt++ })
+            } else {
+                Centered(Modifier.weight(1f)) { CircularProgressIndicator(color = Neon) }
+            }
+        } else {
+            ChannelContent(
+                header = header,
+                tabs = tabs,
+                tab = tab,
+                onTab = { tab = it },
+                page = pages[tab] ?: Load.Loading,
+                more = more[tab] ?: Load.Idle,
+                onRetry = { attempt++ },
+                onLoadMore = {
+                    val current = (pages[tab] as? Load.Done)?.value
+                    val shownTab = tab
+                    if (current != null && more[shownTab] != Load.Loading && current.hasMore) {
+                        more[shownTab] = Load.Loading
+                        scope.launch {
+                            more[shownTab] = try {
+                                val next = http.channelMore(current)
+                                subscriptions.fillDurations(next.videos.mapNotNull { v -> v.durationSeconds?.let { v.id to it } }.toMap())
+                                pages[shownTab] = Load.Done(next)
+                                Load.Idle
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                DebugLog.add("channel $channelId ${shownTab.path}: loading more failed: $e")
+                                Load.Failed
                             }
                         }
-                    },
-                    subscriptions = subscriptions,
-                    refresher = refresher,
-                    watchHistory = watchHistory,
-                    player = player,
-                    modifier = Modifier.weight(1f),
-                )
-            }
+                    }
+                },
+                subscriptions = subscriptions,
+                refresher = refresher,
+                watchHistory = watchHistory,
+                player = player,
+                settings = settings,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
 
 @Composable
 private fun ChannelContent(
-    page: ChannelPage,
+    header: ChannelPage,
+    tabs: List<ChannelTab>,
+    tab: ChannelTab,
+    onTab: (ChannelTab) -> Unit,
+    page: Load<ChannelPage>,
     more: Load<Unit>,
+    onRetry: () -> Unit,
     onLoadMore: () -> Unit,
     subscriptions: SubscriptionRepository,
     refresher: FeedRefresher,
     watchHistory: HistoryRepository,
     player: PlayerController,
+    settings: AppSettings,
     modifier: Modifier,
 ) {
-    val progress = rememberProgress(watchHistory, remember(page.videos) { page.videos.map { it.id } })
+    val loaded = (page as? Load.Done)?.value
+    val videos = loaded?.videos.orEmpty()
+    val progress = rememberProgress(watchHistory, remember(videos) { videos.map { it.id } })
+    var liveByViewers by remember { mutableStateOf(settings.liveByViewers) }
+    val row: @Composable (RemoteVideo) -> Unit = { video ->
+        val watched = progress[video.id]?.finished == true
+        val entity = video.toEntity()
+        VideoRow(
+            video = entity,
+            positionMs = progress[video.id]?.positionMs,
+            watched = watched,
+            actions = listOf(watchedAction(watchHistory, entity, watched), addToPlaylistAction(entity)),
+            channelLine = null,
+            metaLine = video.metaLine(),
+            onPlay = { player.playNow(listOf(player.queueItem(entity))) },
+            onPlayNext = { player.playNext(listOf(player.queueItem(entity))) },
+            onEnqueue = { player.enqueue(listOf(player.queueItem(entity))) },
+        )
+    }
     LazyColumn(modifier.fillMaxWidth()) {
-        page.bannerUrl?.let { banner ->
+        header.bannerUrl?.let { banner ->
             item(key = "banner") {
                 AsyncImage(
                     model = banner,
@@ -145,41 +197,79 @@ private fun ChannelContent(
         }
         item(key = "header") {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Avatar(page.channel.avatarUrl, size = 64)
+                Avatar(header.channel.avatarUrl, size = 64)
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                    Text(page.channel.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val details = listOfNotNull(page.channel.handle, page.statsText).joinToString(" • ")
+                    Text(header.channel.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    val details = listOfNotNull(header.channel.handle, header.statsText).joinToString(" • ")
                     if (details.isNotEmpty()) {
                         Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                SubscribeButton(page.channel.id, page.channel.name, subscriptions, refresher, avatarUrl = page.channel.avatarUrl)
+                SubscribeButton(header.channel.id, header.channel.name, subscriptions, refresher, avatarUrl = header.channel.avatarUrl)
             }
         }
-        page.description?.let { description ->
+        header.description?.let { description ->
             item(key = "description") { ExpandableText(description, collapsedLines = 2, modifier = Modifier.padding(horizontal = 16.dp)) }
         }
-        item(key = "divider") { HorizontalDivider(Modifier.padding(top = 8.dp)) }
-        items(page.videos, key = { it.id }) { video ->
-            val watched = progress[video.id]?.finished == true
-            val entity = video.toEntity()
-            VideoRow(
-                video = entity,
-                positionMs = progress[video.id]?.positionMs,
-                watched = watched,
-                actions = listOf(watchedAction(watchHistory, entity, watched), addToPlaylistAction(entity)),
-                channelLine = null,
-                metaLine = video.metaLine(),
-                onPlay = { player.playNow(listOf(player.queueItem(entity))) },
-                onPlayNext = { player.playNext(listOf(player.queueItem(entity))) },
-                onEnqueue = { player.enqueue(listOf(player.queueItem(entity))) },
-            )
+        if (tabs.size > 1) {
+            item(key = "tabs") {
+                Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 8.dp)) {
+                    tabs.forEachIndexed { i, t ->
+                        FilterChip(
+                            selected = t == tab,
+                            onClick = { onTab(t) },
+                            label = { Text(stringResource(t.label)) },
+                            modifier = Modifier.padding(start = if (i == 0) 0.dp else 8.dp),
+                        )
+                    }
+                }
+            }
         }
-        if (page.hasMore) {
-            item(key = "more") { LoadMoreFooter(more, next = page.continuation, onLoad = onLoadMore) }
+        item(key = "divider") { HorizontalDivider(Modifier.padding(top = 8.dp)) }
+        when {
+            page == Load.Failed -> item(key = "failed") { LoadFailed(Modifier, onRetry) }
+            loaded == null -> item(key = "loading") {
+                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Neon) }
+            }
+            videos.isEmpty() -> item(key = "empty") {
+                Text(
+                    stringResource(R.string.channel_tab_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(24.dp),
+                )
+            }
+            tab == ChannelTab.Streams -> {
+                // On air first, in the chosen order; then the rest as YouTube lists them
+                // (scheduled ones, then past streams).
+                val live = videos.filter { it.isLive }
+                val others = videos.filterNot { it.isLive }
+                if (live.isNotEmpty()) {
+                    item(key = "live-header") {
+                        LiveNowHeader(liveByViewers) { on ->
+                            liveByViewers = on
+                            settings.liveByViewers = on
+                        }
+                    }
+                    items(sortedLive(live, liveByViewers) { it.viewsText }, key = { "live:" + it.id }) { row(it) }
+                    if (others.isNotEmpty()) item(key = "live-divider") { HorizontalDivider() }
+                }
+                items(others, key = { it.id }) { row(it) }
+            }
+            else -> items(videos, key = { it.id }) { row(it) }
+        }
+        if (loaded?.hasMore == true) {
+            item(key = "more") { LoadMoreFooter(more, next = loaded.continuation, onLoad = onLoadMore) }
         }
     }
 }
+
+private val ChannelTab.label: Int
+    @StringRes get() = when (this) {
+        ChannelTab.Videos -> R.string.feed_videos
+        ChannelTab.Shorts -> R.string.feed_shorts
+        ChannelTab.Streams -> R.string.feed_streams_tab
+    }
 
 /** Text cut to [collapsedLines]; a tap shows all of it, another tap shortens it again. */
 @Composable

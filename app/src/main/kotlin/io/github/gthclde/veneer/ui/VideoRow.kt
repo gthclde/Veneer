@@ -177,9 +177,10 @@ fun RemoteVideo.toEntity(): VideoEntity = VideoEntity(
     updatedAt = System.currentTimeMillis(),
 )
 
-/** "8.7 million views · 2 weeks ago", leaving out what is unknown. */
+/** "8.7 million views · 2 weeks ago" or "8.3K watching", leaving out what is unknown. */
+@Composable
 fun RemoteVideo.metaLine(): String? =
-    listOfNotNull(viewsText, publishedText).joinToString(" · ").ifEmpty { null }
+    listOfNotNull(if (isLive) watchingText(viewsText) else viewsText, publishedText).joinToString(" · ").ifEmpty { null }
 
 /** "4 hours ago", in the device language. */
 /**
@@ -190,12 +191,15 @@ fun RemoteVideo.metaLine(): String? =
 @Composable
 fun textLocale(): Locale = Locale.forLanguageTag(stringResource(R.string.text_language))
 
-/** "4.9M views" ("4,9 Mio. Aufrufe"): short numbers, for lists. */
+/** "4.9M" ("4,9 Mio."): a short number, for lists. */
 @Composable
-fun compactViews(count: Long): String {
-    val short = CompactDecimalFormat.getInstance(textLocale(), CompactDecimalFormat.CompactStyle.SHORT).format(count)
-    return pluralStringResource(R.plurals.video_views, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), short)
-}
+fun compactNumber(count: Long): String =
+    CompactDecimalFormat.getInstance(textLocale(), CompactDecimalFormat.CompactStyle.SHORT).format(count)
+
+/** "4.9M views" ("4,9 Mio. Aufrufe"). */
+@Composable
+fun compactViews(count: Long): String =
+    pluralStringResource(R.plurals.video_views, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), compactNumber(count))
 
 fun relativeAge(epochMillis: Long): String =
     DateUtils.getRelativeTimeSpanString(epochMillis, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()

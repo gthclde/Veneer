@@ -674,6 +674,30 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
     channel's streams out of the feed, but the time its Live tab was last read stayed, so the
     tab was not read again for up to 2 h, and streams that started long ago (Lofi Girl's)
     came back only then. Subscribing now makes the Live tab due at once.
+- **2026-12-03 — Channel tabs, viewer order, refreshes that finish in the background.**
+  - *Channel pages* have the feed's tabs (owner's request): Videos, Shorts and Streams, each
+    YouTube's own tab of the channel (`/videos`, `/shorts`, `/streams`), loaded when first
+    shown, with "load more". Shorts and Streams follow the feed's switches. The Streams tab
+    shows the streams on air under "Live now" and then the others as YouTube lists them
+    (scheduled, then past). YouTube answers a tab a channel does not have with its Home tab;
+    such a page now gives no items (the feed's Live tab check read the Home tab's videos
+    before, harmlessly, as none were live). Shorts come in their own item shape
+    (`shortsLockupViewModel`: title and "272K views" only).
+  - *Most viewers first* (owner: sortable, and the default) for streams on air in the feed and
+    on channel pages; "Newest" is the other choice, one setting for both. Lofi Girl alone had
+    22 streams on air.
+  - *Viewer counts* come only as text in the page language, often rounded ("8.3K watching",
+    "8.253 aktive Zuschauer", "8,2 k spectateurs", "1.8万 人が視聴中"). `ViewerCount` reads the
+    number back (short-number words of the common languages, CJK units); it is shown in the
+    app's own short form like views ("8.3K watching", owner: same as the feed) and used for
+    the order. Text without a readable number is shown as YouTube wrote it and sorts last.
+  - *Refreshes started in the app* (pull to refresh, opening the feed, after an import or
+    switching Shorts on) run as WorkManager jobs (owner: minimising the app must not stop a
+    refresh half way). Android keeps the app running for a job, without the notification a
+    foreground service would need: an expedited job on Android 12 and later, a normal one
+    once the app's share of those is used up. A job stopped anyway is run again later.
+    Before, the refresh ran in the app's own coroutine scope, and Android freezes the
+    processes of apps in the background that run no job, service or playback.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

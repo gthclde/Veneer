@@ -56,6 +56,7 @@ class VeneerApp : Application() {
                 load = { MissingLists.decode(prefs.getString("live_tab_checks", null)) },
                 save = { prefs.edit { putString("live_tab_checks", MissingLists.encode(it)) } },
             ),
+            runInBackground = { maxAgeMs -> FeedRefreshWorker.runNow(this, maxAgeMs) },
         )
     }
     val adapterUpdates: AdapterUpdates by lazy {

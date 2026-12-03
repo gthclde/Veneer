@@ -57,24 +57,18 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
         }
     }
 
-    /** The channel's header and its newest videos (the "Videos" tab). */
-    suspend fun channel(channelId: String): ChannelPage = withContext(Dispatchers.IO) {
-        get("https://www.youtube.com/channel/$channelId/videos", pageLanguage()) { body ->
+    /** The channel's header and the newest items of one of its tabs (by default "Videos"). */
+    suspend fun channel(channelId: String, tab: ChannelTab = ChannelTab.Videos): ChannelPage = withContext(Dispatchers.IO) {
+        get("https://www.youtube.com/channel/$channelId/${tab.path}", pageLanguage()) { body ->
             val html = body.string()
             val data = PageParsers.initialData(html) ?: throw noPageData("channel page", html)
-            (PageParsers.channelPage(data) ?: throw IOException("Channel page not understood"))
+            (PageParsers.channelPage(data, tab.path) ?: throw IOException("Channel page not understood"))
                 .copy(client = PageParsers.webClient(html))
         }
     }
 
     /** The channel's Live tab: its streams, the ones on air now first and marked live. */
-    suspend fun channelLive(channelId: String): List<RemoteVideo> = withContext(Dispatchers.IO) {
-        get("https://www.youtube.com/channel/$channelId/streams", pageLanguage()) { body ->
-            val html = body.string()
-            val data = PageParsers.initialData(html) ?: throw noPageData("channel live tab", html)
-            (PageParsers.channelPage(data) ?: throw IOException("Channel live tab not understood")).videos
-        }
-    }
+    suspend fun channelLive(channelId: String): List<RemoteVideo> = channel(channelId, ChannelTab.Streams).videos
 
     /**
      * What a video's page says about its stream (upcoming, live, ended, or not a stream), or
@@ -233,3 +227,6 @@ class HttpStatusException(val code: Int, message: String) : IOException(message)
 
 /** YouTube refused the request from this address (bot check); retrying later or elsewhere helps. */
 class BlockedByYouTubeException(message: String) : IOException(message)
+
+/** The tabs of a channel page that Veneer shows. */
+enum class ChannelTab(val path: String) { Videos("videos"), Shorts("shorts"), Streams("streams") }

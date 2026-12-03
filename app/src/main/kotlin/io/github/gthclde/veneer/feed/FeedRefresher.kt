@@ -40,6 +40,11 @@ class FeedRefresher(
     private val afterRefresh: suspend () -> Unit = {},
     /** When each channel's Live tab was last looked at. */
     private val liveTabChecks: CheckTimes = CheckTimes.inMemory(),
+    /**
+     * Runs [refresh] for [start] and [startManual] as a job the system lets finish when the app
+     * goes to the background (the app passes a WorkManager job); null runs it in [scope].
+     */
+    private val runInBackground: ((maxAgeMs: Long) -> Unit)? = null,
 ) {
     /**
      * Refreshes run here, not in a screen's scope: leaving the feed or the subscription screen
@@ -93,7 +98,7 @@ class FeedRefresher(
 
     /** Starts [refresh] in the app's own scope and returns at once. */
     fun start(maxAgeMs: Long = 0) {
-        scope.launch { refresh(maxAgeMs) }
+        runInBackground?.invoke(maxAgeMs) ?: scope.launch { refresh(maxAgeMs) }
     }
 
     /**
@@ -104,7 +109,11 @@ class FeedRefresher(
      */
     fun startManual(onUpToDate: () -> Unit) {
         scope.launch {
-            if (refresh(MANUAL_COOLDOWN_MS) == 0) withContext(Dispatchers.Main) { onUpToDate() }
+            if (subscriptions.dueForRefresh(MANUAL_COOLDOWN_MS).isEmpty()) {
+                withContext(Dispatchers.Main) { onUpToDate() }
+            } else {
+                start(MANUAL_COOLDOWN_MS)
+            }
         }
     }
 

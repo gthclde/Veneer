@@ -10,7 +10,8 @@ import org.junit.Test
 
 /**
  * Fixtures are real `ytInitialData` from 2026-11-26 (search "kurzgesagt", the Kurzgesagt
- * channel's Videos tab), with tracking and menu data stripped to keep them small.
+ * channel's Videos tab) and 2026-12-03 (Kurzgesagt's Shorts tab and its missing Live tab,
+ * Lofi Girl's Live tab), with tracking and menu data stripped to keep them small.
  */
 class PageParsersTest {
 
@@ -240,5 +241,41 @@ class PageParsersTest {
         assertEquals("4,7 Millionen Aufrufe", video.viewsText)
         assertEquals("vor 1 Tag", video.publishedText)
         assertEquals("Something Is Very Wrong Inside Neptune", video.title)
+    }
+
+    @Test
+    fun `channel Shorts tab lists Shorts with title and views`() {
+        val page = PageParsers.channelPage(fixture("channel-shorts"), tab = "shorts")!!
+        assertEquals(48, page.videos.size)
+        val first = page.videos.first()
+        assertEquals("3X0UcSRQOY4", first.id)
+        assertEquals("Something in Your Kitchen Could Save Millions of Lives!", first.title)
+        assertEquals("272K views", first.viewsText)
+        assertTrue(first.isShort)
+        assertEquals("UCsXVk37bltHxD1rDPwtNM8Q", first.channelId)
+        assertNotNull(page.continuation)
+    }
+
+    @Test
+    fun `channel Live tab lists streams on air first with their viewers`() {
+        val page = PageParsers.channelPage(fixture("channel-streams"), tab = "streams")!!
+        val live = page.videos.filter { it.isLive }
+        assertEquals(22, live.size)
+        assertEquals(page.videos.take(22), live)
+        assertEquals("8.3 thousand watching", live.first().viewsText)
+        assertEquals(18_000L, ViewerCount.parse(live.first { it.id == "rFZHOHl-L8A" }.viewsText))
+        val past = page.videos.last()
+        assertFalse(past.isLive)
+        assertEquals("668 million views", past.viewsText)
+    }
+
+    @Test
+    fun `a tab the channel does not have gives no items, not the Home tab's`() {
+        val page = PageParsers.channelPage(fixture("channel-no-streams"), tab = "streams")!!
+        assertEquals("Kurzgesagt – In a Nutshell", page.channel.name)
+        assertTrue(page.videos.isEmpty())
+        assertNull(page.continuation)
+        // Without a tab asked for, the page's items are read as before.
+        assertTrue(PageParsers.channelPage(fixture("channel-no-streams"))!!.videos.isNotEmpty())
     }
 }

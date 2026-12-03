@@ -601,7 +601,7 @@ private fun MainContent(
             )
             Route.Search -> SearchScreen(search, searchHistory, watchHistory, player, openChannel, onBack = navigator::back, modifier)
             Route.Settings -> SettingsScreen(settings, player, refresher, watchHistory, searchHistory, onOpenDiagnostics, onImport, onBack = navigator::back, modifier)
-            is Route.Channel -> ChannelScreen(route.channelId, route.name, http, subscriptions, refresher, watchHistory, player, onBack = navigator::back, modifier)
+            is Route.Channel -> ChannelScreen(route.channelId, route.name, http, subscriptions, refresher, watchHistory, player, settings, onBack = navigator::back, modifier)
             is Route.Playlist -> PlaylistScreen(route.playlistId, playlists, watchHistory, player, openChannel, onBack = navigator::back, modifier)
         }
     }

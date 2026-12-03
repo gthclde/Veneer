@@ -280,6 +280,13 @@
     <!-- The language of this file (BCP 47), for writing numbers to match the texts. -->
     <string name="text_language">en</string>
     <!-- Live streams -->
+    <plurals name="live_watching">
+        <item quantity="one">%1$s watching</item>
+        <item quantity="other">%1$s watching</item>
+    </plurals>
+    <string name="live_sort_viewers">Most viewers</string>
+    <string name="live_sort_newest">Newest</string>
+    <string name="channel_tab_empty">Nothing here.</string>
     <string name="feed_live_now">Live now</string>
     <string name="feed_streams_tab">Streams</string>
     <string name="feed_streams_empty">No live or scheduled streams from your subscriptions.</string>

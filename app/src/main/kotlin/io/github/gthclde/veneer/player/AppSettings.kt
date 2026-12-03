@@ -162,6 +162,11 @@ class AppSettings(context: Context) : PrivacySettings {
         get() = prefs.getBoolean(KEY_SHOW_UPCOMING, true)
         set(value) = prefs.edit { putBoolean(KEY_SHOW_UPCOMING, value) }
 
+    /** Streams on air, in the feed and on channel pages: most viewers first (default) or newest first. */
+    var liveByViewers: Boolean
+        get() = prefs.getBoolean(KEY_LIVE_BY_VIEWERS, true)
+        set(value) = prefs.edit { putBoolean(KEY_LIVE_BY_VIEWERS, value) }
+
     /** Subtitle language turned on for every video that has it ("de"); null = off. Issue #8. */
     var subtitleLanguage: String?
         get() = prefs.getString(KEY_SUBTITLES, null)
@@ -191,6 +196,7 @@ class AppSettings(context: Context) : PrivacySettings {
         private const val KEY_THEME = "theme"
         private const val KEY_HIDE_WATCHED = "hide_watched"
         private const val KEY_SHOW_UPCOMING = "show_upcoming"
+        private const val KEY_LIVE_BY_VIEWERS = "live_by_viewers"
         private const val KEY_SUBTITLES = "subtitle_language"
         private const val KEY_SUBTITLES_AUTO = "subtitles_auto_generated"
     }

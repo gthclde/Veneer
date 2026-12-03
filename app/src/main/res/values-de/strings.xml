@@ -272,6 +272,13 @@
     <!-- The language of this file (BCP 47), for writing numbers to match the texts. -->
     <string name="text_language">de</string>
     <!-- Live streams -->
+    <plurals name="live_watching">
+        <item quantity="one">%1$s Zuschauer</item>
+        <item quantity="other">%1$s Zuschauer</item>
+    </plurals>
+    <string name="live_sort_viewers">Meiste Zuschauer</string>
+    <string name="live_sort_newest">Neueste</string>
+    <string name="channel_tab_empty">Hier ist nichts.</string>
     <string name="feed_live_now">Jetzt live</string>
     <string name="feed_streams_tab">Streams</string>
     <string name="feed_streams_empty">Keine laufenden oder geplanten Streams deiner Abos.</string>

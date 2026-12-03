@@ -89,6 +89,7 @@ fun FeedScreen(
     var hideWatched by remember { mutableStateOf(settings.hideWatched) }
     var showHidden by rememberSaveable { mutableStateOf(false) }
     var showStreams by remember { mutableStateOf(settings.showStreams) }
+    var liveByViewers by remember { mutableStateOf(settings.liveByViewers) }
     val live by remember(hideWatched, showHidden) { subscriptions.observeLiveNow(hideWatched, showHidden) }.collectAsState(initial = emptyList())
     val upcoming by remember(hideWatched, showHidden) { subscriptions.observeUpcoming(hideWatched, showHidden) }.collectAsState(initial = emptyList())
     var tab by rememberSaveable { mutableStateOf(FeedTab.Videos) }
@@ -239,9 +240,14 @@ fun FeedScreen(
                 if (tab == FeedTab.Streams) {
                     // On air first ("11K watching"), then the scheduled ones, soonest first.
                     if (live.isNotEmpty()) {
-                        item(key = "live-header") { SectionHeader(stringResource(R.string.feed_live_now)) }
-                        items(live, key = { "live:" + it.video.id }, contentType = { "video" }) { entry ->
-                            rowFor(entry, entry.video.liveViewers ?: entry.video.liveStartAt?.let(::relativeAge) ?: "")
+                        item(key = "live-header") {
+                            LiveNowHeader(liveByViewers) { on ->
+                                liveByViewers = on
+                                settings.liveByViewers = on
+                            }
+                        }
+                        items(sortedLive(live, liveByViewers) { it.video.liveViewers }, key = { "live:" + it.video.id }, contentType = { "video" }) { entry ->
+                            rowFor(entry, watchingText(entry.video.liveViewers) ?: entry.video.liveStartAt?.let(::relativeAge) ?: "")
                         }
                     }
                     if (upcoming.isNotEmpty()) {
