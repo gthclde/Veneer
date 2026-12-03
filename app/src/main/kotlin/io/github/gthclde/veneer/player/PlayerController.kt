@@ -128,6 +128,13 @@ class PlayerController(
     private var appliedQuality: VideoQuality? = null
     private var requestedStartSeconds: Long? = null
     private var inBackground = false
+    /**
+     * Video at the lowest step for the background (brainstorm Q9): only after a while there, or
+     * for a video that starts there. YouTube's player pauses briefly at each quality switch
+     * (issue #9), so a short trip to another app switches nothing, in either direction.
+     */
+    private var backgroundQuality = false
+    private var backgroundQualityJob: Job? = null
 
     // The user's subtitle choice for one queue entry; kept when a dead page is brought back.
     private var captionsChoiceFor: Long? = null
@@ -343,7 +350,17 @@ class PlayerController(
      */
     fun onAppVisibilityChanged(visible: Boolean) {
         inBackground = !visible
-        applyQuality()
+        backgroundQualityJob?.cancel()
+        if (visible) {
+            backgroundQuality = false
+            applyQuality()
+        } else {
+            backgroundQualityJob = scope.launch {
+                delay(BACKGROUND_QUALITY_DELAY_MS)
+                backgroundQuality = true
+                applyQuality()
+            }
+        }
         if (visible) {
             stopCpuLog()
             showSessionOnView()
@@ -406,12 +423,12 @@ class PlayerController(
     private fun applyQuality(force: Boolean = false) {
         val cap = settings.mobileDataMaxQuality.takeIf { isMetered() }
         _state.update { it.copy(qualityCap = cap) }
-        val target = VideoQuality.effective(settings.videoQuality, inBackground, cap)
+        val target = VideoQuality.effective(settings.videoQuality, backgroundQuality, cap)
         if (!force && target == appliedQuality) return
         val active = session ?: return
         active.setQuality(target?.youtubeName ?: "auto")
         appliedQuality = target
-        DebugLog.add("quality ${target?.label ?: "auto"} (chosen ${settings.videoQuality?.label ?: "auto"}, mobile-data cap ${cap?.label ?: "none"}, background=$inBackground)")
+        DebugLog.add("quality ${target?.label ?: "auto"} (chosen ${settings.videoQuality?.label ?: "auto"}, mobile-data cap ${cap?.label ?: "none"}, background=$backgroundQuality)")
     }
     fun requestStats() = session?.requestStats()
 
@@ -616,8 +633,14 @@ class PlayerController(
         if (historyRecorded) return
         historyRecorded = true
         applyStartCaptions(source)
+        // A video that starts in the background starts at the background step: its first
+        // switch comes now anyway, and none follows while the app stays away.
+        if (inBackground && !backgroundQuality) {
+            backgroundQualityJob?.cancel()
+            backgroundQuality = true
+        }
         // First start of this video: apply the quality only if it is not YouTube's automatic one.
-        if (VideoQuality.effective(settings.videoQuality, inBackground, settings.mobileDataMaxQuality.takeIf { isMetered() }) != null) {
+        if (VideoQuality.effective(settings.videoQuality, backgroundQuality, settings.mobileDataMaxQuality.takeIf { isMetered() }) != null) {
             applyQuality(force = true)
         }
         val meta = metadata
@@ -708,6 +731,8 @@ class PlayerController(
 
     companion object {
         private const val CPU_LOG_INTERVAL_MS = 60_000L
+        /** How long the app is away before the video drops to the lowest step (issue #9). */
+        private const val BACKGROUND_QUALITY_DELAY_MS = 30_000L
         private const val FIRST_CPU_LOG_MS = 30_000L
         private const val FALLBACK_AFTER_MS = 15_000L
         private const val PLAY_WATCHDOG_MS = 5_000L

@@ -749,6 +749,17 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   in sight is now counted over all its screens (`ScreenVisibility`, from the application's
   activity callbacks); each screen's start and stop is logged with its task, to confirm the
   cause if it happens again.
+- **2026-12-03 — Background quality only after 30 s away (issue #9).** The owner hears a short
+  drop-out when the app goes to the background and when it comes back. The likeliest cause is
+  the quality switch at both moments (the lowest step in the background, brainstorm Q9): a
+  switch requested through YouTube's player throws away what is buffered, and sound and
+  picture wait for the new stream. Now the video drops to the lowest step only after 30 s in
+  the background, so a short trip to another app switches nothing, there or back. A video
+  that starts in the background starts at the lowest step (its first switch happens at the
+  start anyway). Coming back after a longer time still switches back up once. The log now
+  shows every stall of the player with its length ("video stalled 1.2 s at 300.5 s"), so the
+  owner's log tells whether the remaining drop-outs come from the quality switch or from
+  something else (the view being taken off the screen, audio focus).
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
