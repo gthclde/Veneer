@@ -16,6 +16,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import okhttp3.Request
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.AssumptionViolatedException
@@ -109,6 +110,31 @@ class YouTubeSmokeTest {
 
         val more = live { http.searchMore(page) }
         assertTrue("load more adds results", more.items.size > page.items.size)
+    }
+
+    /**
+     * Comments of a video with many (issue #3): the first part, a next part and replies. The app
+     * gets the first token from the playing page; here it is asked for the same way.
+     */
+    @Test
+    fun videoHasCommentsAndReplies() {
+        val client = live { http.search("kurzgesagt") }.client
+        assertNotNull("client data from the search page", client)
+        val token = live { http.firstCommentsToken(STABLE_VIDEO, client!!) }
+        assertNotNull("comments token", token)
+        val page = live { http.comments(token!!, client!!) }
+        assertTrue("comments: ${page.comments.size}", page.comments.size >= 10)
+        assertTrue("authors and texts", page.comments.all { it.author.isNotBlank() && it.text.isNotBlank() })
+        assertTrue("times", page.comments.count { !it.publishedText.isNullOrBlank() } >= page.comments.size / 2)
+        assertTrue("avatars", page.comments.count { it.avatarUrl?.startsWith("https://") == true } >= page.comments.size / 2)
+        assertNotNull("next part", page.continuation)
+
+        val more = live { http.comments(page.continuation!!, client!!) }
+        assertTrue("more comments: ${more.comments.size}", more.comments.isNotEmpty())
+
+        val thread = page.comments.first { it.repliesToken != null }
+        val replies = live { http.comments(thread.repliesToken!!, client!!) }
+        assertTrue("replies: ${replies.comments.size}", replies.comments.isNotEmpty())
     }
 
     @Test

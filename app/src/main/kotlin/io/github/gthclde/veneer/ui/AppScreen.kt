@@ -239,21 +239,48 @@ fun AppScreen(
         val expandedVideoHeight = if (landscape || fullscreen) height else minOf(width * 9f / 16f, height)
         val miniVideoWidth = MINI_HEIGHT * 16f / 9f
 
-        // Expanded page behind the video: title and queue.
+        // The playing video's comments: a new list for each video, loaded only when opened.
+        val language = stringResource(R.string.text_language)
+        val commentsEntry = state.details?.comments?.takeIf { it.canLoad }
+        val commentsClient = state.details?.client
+        val comments = remember(commentsEntry, commentsClient, language) {
+            if (commentsEntry != null && commentsClient != null) CommentsModel(http, scope, commentsEntry, commentsClient, language) else null
+        }
+        var commentsOpen by remember(comments) { mutableStateOf(false) }
+
+        // Expanded page behind the video: title and queue, or the comments in its place.
         if (f < 1f && !landscape && !fullscreen) {
-            ExpandedPage(
-                watchHistory = watchHistory,
-                player = player,
-                state = state,
-                subscriptions = subscriptions,
-                refresher = refresher,
-                topSpace = expandedVideoHeight,
-                onOpenChannel = { id, name ->
-                    navigator.open(Route.Channel(id, name))
-                    scope.launch { sheet.animateTo(Sheet.Collapsed) }
-                },
-                modifier = Modifier.fillMaxSize().offset { IntOffset(0, videoY()) }.alpha(1f - f),
-            )
+            val pageModifier = Modifier.fillMaxSize().offset { IntOffset(0, videoY()) }.alpha(1f - f)
+            val openChannel = { id: String, name: String? ->
+                navigator.open(Route.Channel(id, name))
+                scope.launch { sheet.animateTo(Sheet.Collapsed) }
+                Unit
+            }
+            if (comments != null && commentsOpen) {
+                CommentsPanel(
+                    model = comments,
+                    playingVideoId = state.queue.current?.videoId,
+                    topSpace = expandedVideoHeight,
+                    onSeek = { player.seekTo(it * 1000) },
+                    onPlayVideo = { id, start -> player.playNow(listOf(player.newItem(id, startSeconds = start))) },
+                    onOpenChannel = { openChannel(it, null) },
+                    onClose = { commentsOpen = false },
+                    modifier = pageModifier,
+                )
+            } else {
+                ExpandedPage(
+                    watchHistory = watchHistory,
+                    player = player,
+                    state = state,
+                    subscriptions = subscriptions,
+                    refresher = refresher,
+                    topSpace = expandedVideoHeight,
+                    canOpenComments = comments != null,
+                    onOpenComments = { commentsOpen = true },
+                    onOpenChannel = openChannel,
+                    modifier = pageModifier,
+                )
+            }
         }
         // Mini bar: shown while collapsing.
         if (f > 0f) {
@@ -307,6 +334,8 @@ private fun ExpandedPage(
     subscriptions: SubscriptionRepository,
     refresher: FeedRefresher,
     topSpace: Dp,
+    canOpenComments: Boolean,
+    onOpenComments: () -> Unit,
     onOpenChannel: (channelId: String, name: String?) -> Unit,
     modifier: Modifier,
 ) {
@@ -349,6 +378,11 @@ private fun ExpandedPage(
             }
             if (details != null && details.chapters.isNotEmpty()) {
                 item { Chapters(details.chapters, state.positionSec, onSeek = { player.seekTo(it * 1000) }) }
+            }
+            // The comments row: opens them, or says why there are none ("turned off").
+            val commentsEntry = details?.comments
+            if (commentsEntry != null && (canOpenComments || !commentsEntry.canLoad)) {
+                item { CommentsRow(commentsEntry, onOpen = onOpenComments) }
             }
             item {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {

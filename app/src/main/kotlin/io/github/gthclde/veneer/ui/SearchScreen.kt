@@ -379,13 +379,13 @@ fun Centered(modifier: Modifier, content: @Composable () -> Unit) {
 }
 
 @Composable
-fun LoadFailed(modifier: Modifier, onRetry: () -> Unit) {
+fun LoadFailed(modifier: Modifier, onRetry: () -> Unit, message: String = stringResource(R.string.load_failed)) {
     Column(
         modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(stringResource(R.string.load_failed), style = MaterialTheme.typography.bodyMedium)
+        Text(message, style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.size(12.dp))
         Button(onClick = onRetry) { Text(stringResource(R.string.retry)) }
     }

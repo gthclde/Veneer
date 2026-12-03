@@ -80,6 +80,22 @@
     <string name="details_show_less">Weniger anzeigen</string>
     <string name="details_chapters">Kapitel</string>
     <string name="details_related">Ähnliche Videos</string>
+    <string name="comments_title">Kommentare</string>
+    <string name="comments_sort_top">Top</string>
+    <string name="comments_sort_newest">Neueste</string>
+    <string name="comments_pinned">Angepinnt</string>
+    <string name="comments_hearted">Mit Herz vom Kanal</string>
+    <string name="comments_likes">Mag ich</string>
+    <string name="comments_hide_replies">Antworten ausblenden</string>
+    <string name="comments_more_replies">Weitere Antworten</string>
+    <string name="comments_off">Kommentare sind deaktiviert.</string>
+    <string name="comments_empty">Noch keine Kommentare.</string>
+    <string name="comments_failed">Die Kommentare konnten nicht geladen werden.</string>
+    <string name="comments_close">Kommentare schließen</string>
+    <plurals name="comments_replies">
+        <item quantity="one">%s Antwort</item>
+        <item quantity="other">%s Antworten</item>
+    </plurals>
 
     <!-- Diagnose -->
     <string name="diagnostics_title">Diagnose</string>

@@ -1,5 +1,7 @@
 package io.github.gthclde.veneer.player
 
+import io.github.gthclde.veneer.web.CommentsEntry
+import io.github.gthclde.veneer.web.WebClient
 import io.github.gthclde.veneer.web.YtJson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -50,5 +52,24 @@ class VideoDetailsTest {
         )!!
         assertEquals(listOf(CaptionTrack("en", "English", false), CaptionTrack("de", "German (auto-generated)", true)), details.captions)
         assertEquals(1, details.storyboard!!.levels.size)
+    }
+
+    @Test
+    fun `comment tokens and the page's client`() {
+        val details = parse(
+            """{"hasPlayerResponse":true,"visitorData":"visitor",
+              "comments":{"count":"10M","top":"tokenTop","newest":"tokenNew","message":null},
+              "client":{"name":"WEB","version":"2.20261202.00.00","hl":"de","gl":"DE","visitorData":null,"nameId":"1"}}""",
+        )!!
+        assertEquals(CommentsEntry("10M", "tokenTop", "tokenNew", null), details.comments)
+        assertEquals(WebClient("WEB", "1", "2.20261202.00.00", "de", "DE", "visitor"), details.client)
+    }
+
+    @Test
+    fun `comments turned off keep the page's message, a page without them has none`() {
+        val off = parse("""{"hasPlayerResponse":true,"comments":{"count":null,"top":null,"newest":null,"message":"Comments are turned off."}}""")!!
+        assertEquals(CommentsEntry(null, null, null, "Comments are turned off."), off.comments)
+        assertNull(parse("""{"hasPlayerResponse":true,"comments":{"top":null}}""")!!.comments)
+        assertNull(parse("""{"hasPlayerResponse":true}""")!!.comments)
     }
 }

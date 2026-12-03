@@ -1,6 +1,8 @@
 package io.github.gthclde.veneer.feed
 
 import io.github.gthclde.veneer.web.ChannelPage
+import io.github.gthclde.veneer.web.CommentParsers
+import io.github.gthclde.veneer.web.CommentsPage
 import io.github.gthclde.veneer.web.LiveInfo
 import io.github.gthclde.veneer.web.PageParsers
 import io.github.gthclde.veneer.web.RemoteVideo
@@ -8,7 +10,13 @@ import io.github.gthclde.veneer.web.SearchItem
 import io.github.gthclde.veneer.web.SearchPage
 import io.github.gthclde.veneer.web.WebClient
 import io.github.gthclde.veneer.web.YtJson
+import io.github.gthclde.veneer.web.at
+import io.github.gthclde.veneer.web.array
+import io.github.gthclde.veneer.web.findFirst
+import io.github.gthclde.veneer.web.get
+import io.github.gthclde.veneer.web.string
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
@@ -101,10 +109,36 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
     }
 
     /**
+     * Comments or replies for a token from the watch page or an earlier answer (issue #3). The
+     * same request the page makes when its comment section scrolls into view.
+     */
+    suspend fun comments(token: String, client: WebClient): CommentsPage =
+        CommentParsers.page(post("next", token, client))
+
+    /**
+     * The first comments token of a video, asked for the way the watch page itself is built.
+     * The app reads it from the playing page instead (content.js `readComments`); this is for
+     * the smoke test, which has no page.
+     */
+    internal suspend fun firstCommentsToken(videoId: String, client: WebClient): String? {
+        val data = post("next", client) { put("videoId", videoId) }
+        val panel = data["engagementPanels"].array.map { it["engagementPanelSectionListRenderer"] }
+            .firstOrNull { it["targetId"].string == "engagement-panel-comments-section" }
+        return panel.at("header", "engagementPanelTitleHeaderRenderer", "menu").findFirst("continuationCommand")["token"].string
+    }
+
+    private suspend fun post(endpoint: String, token: String, client: WebClient): JsonElement =
+        post(endpoint, client) { put("continuation", token) }
+
+    /**
      * The request the web client makes when it scrolls to the end of a list: a POST to its own
      * API with the page's continuation token. Same consent cookie as everywhere, no cookie jar.
      */
-    private suspend fun post(endpoint: String, token: String, client: WebClient): JsonElement = withContext(Dispatchers.IO) {
+    private suspend fun post(
+        endpoint: String,
+        client: WebClient,
+        fields: JsonObjectBuilder.() -> Unit,
+    ): JsonElement = withContext(Dispatchers.IO) {
         val body = buildJsonObject {
             putJsonObject("context") {
                 putJsonObject("client") {
@@ -115,7 +149,7 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
                     client.visitorData?.let { put("visitorData", it) }
                 }
             }
-            put("continuation", token)
+            fields()
         }
         val request = Request.Builder()
             .url("https://www.youtube.com/youtubei/v1/$endpoint?prettyPrint=false")

@@ -716,6 +716,30 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   kept between videos until the next one's size is known, so a queue of Shorts does not turn
   the screen sideways in between. Picture-in-picture uses 9:16 for vertical videos. The
   adapter only sends an existing message once more, so the adapter protocol stays 1.
+- **2026-12-03 — Comments (issue #3, planned for 1.1 in the brainstorm).**
+  - *Where:* a "Comments" row on the video page below the description and chapters, with
+    YouTube's short count. A tap shows the comments in place of the video page, below the
+    player; Back or the close button return to the page. Queue and related videos stay where
+    they were. Videos with comments turned off say so in the row; live streams (chat, no
+    comments) have no row.
+  - *When loaded:* only when opened, so a video played in the background or in the queue makes
+    no extra request. A new video starts a new list.
+  - *Where from:* the adapter reads the comment section's tokens (top and newest) and the web
+    client's data (name, version, region, visitor ID) from the playing page, so nothing extra
+    is loaded for it. The comments, their next parts and replies come from the web client's own
+    request (`/youtubei/v1/next`, no cookies), like "load more" in search (decision 2026-11-26).
+    The request asks for the app's text language, so times ("6 years ago") and counts read like
+    the rest of the app.
+  - *Shown:* avatar, author (the video's channel highlighted), verified mark, time, text with
+    tappable links, likes, the creator's heart, pinned; long comments open on a tap. Replies are
+    collapsed under their comment, open on tap, with "Show more replies". Sort by top or newest.
+    Read-only: no sign-in, so no writing, liking or replying.
+  - *Links in comments:* a time stamp seeks in the playing video, a link to another video plays
+    it, a channel mention opens the channel, a web link opens in the browser at its target
+    (YouTube's redirect link is unwrapped, so YouTube does not see the tap).
+  - *Both shapes:* comments in the current shape (`commentViewModel` with its content in the
+    answer's entity list) and the older `commentRenderer` are read. The nightly smoke test
+    loads the comments, a next part and replies of a stable video.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
