@@ -365,15 +365,20 @@ class PlayerController(
         val cpu = processCpu ?: return
         cpuLogJob?.cancel()
         cpuLogJob = scope.launch {
+            val processes = withContext(Dispatchers.IO) { cpu.readable() }
+            val unreadable = processes.filterValues { it == null }.keys
+            DebugLog.add("background cpu: reading ${processes.keys.minus(unreadable).sorted()}" + if (unreadable.isEmpty()) "" else ", cannot read ${unreadable.sorted()}")
             var before = withContext(Dispatchers.IO) { cpu.snapshot() }
+            var interval = FIRST_CPU_LOG_MS
             while (true) {
-                delay(CPU_LOG_INTERVAL_MS)
+                delay(interval)
                 val now = withContext(Dispatchers.IO) { cpu.snapshot() }
                 if (session != null) {
                     val drawn = if (settings.drawInBackground) "drawn" else "not drawn"
-                    DebugLog.add("background cpu, last ${CPU_LOG_INTERVAL_MS / 1000} s, video $drawn: ${ProcessCpu.difference(before, now)}")
+                    DebugLog.add("background cpu, last ${interval / 1000} s, video $drawn: ${ProcessCpu.difference(before, now)}")
                 }
                 before = now
+                interval = CPU_LOG_INTERVAL_MS
             }
         }
     }
@@ -671,6 +676,7 @@ class PlayerController(
 
     companion object {
         private const val CPU_LOG_INTERVAL_MS = 60_000L
+        private const val FIRST_CPU_LOG_MS = 30_000L
         private const val FALLBACK_AFTER_MS = 15_000L
         private const val PLAY_WATCHDOG_MS = 5_000L
         private const val MAX_REVIVALS = 2

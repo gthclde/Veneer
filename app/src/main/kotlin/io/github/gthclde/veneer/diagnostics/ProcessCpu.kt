@@ -17,10 +17,12 @@ class ProcessCpu(context: Context) {
     private val packageName = context.packageName
 
     /** CPU seconds per process ("main", "gpu", "media" …) since each process started. */
-    fun snapshot(): Map<String, Double> = activityManager.runningAppProcesses.orEmpty().mapNotNull { process ->
-        val seconds = cpuSeconds(process.pid) ?: return@mapNotNull null
-        shortName(process.processName) to seconds
-    }.groupBy({ it.first }, { it.second }).mapValues { (_, values) -> values.sum() }
+    fun snapshot(): Map<String, Double> = readable().filterValues { it != null }.mapValues { it.value!! }
+
+    /** Every running process of the app, with its CPU seconds, or null where /proc cannot be read. */
+    fun readable(): Map<String, Double?> = activityManager.runningAppProcesses.orEmpty()
+        .groupBy({ shortName(it.processName) }, { cpuSeconds(it.pid) })
+        .mapValues { (_, values) -> if (values.all { it == null }) null else values.filterNotNull().sum() }
 
     private fun cpuSeconds(pid: Int): Double? = runCatching {
         val stat = File("/proc/$pid/stat").readText()
@@ -37,7 +39,7 @@ class ProcessCpu(context: Context) {
         /** What each process used between two snapshots, as "gpu 12.3 s, main 0.8 s". */
         fun difference(before: Map<String, Double>, after: Map<String, Double>): String =
             after.mapValues { (name, seconds) -> seconds - (before[name] ?: 0.0) }
-                .filterValues { it >= 0.05 }
+                .filterValues { it >= 0 }
                 .entries.sortedByDescending { it.value }
                 .joinToString { "%s %.1f s".format(java.util.Locale.ROOT, it.key, it.value) }
                 .ifEmpty { "nothing measurable" }
