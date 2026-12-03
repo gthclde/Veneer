@@ -305,4 +305,5 @@
     <string name="settings_adapter_confirm_on">Turn on</string>
     <string name="diagnostics_draw_in_background">Keep drawing the video in the background</string>
     <string name="diagnostics_draw_in_background_hint">The behaviour before 0.20.1, to compare: the log shows the CPU time used every minute in the background. Applies from the next time the app leaves the screen.</string>
+    <string name="player_go_live">Go to the live edge</string>
 </resources>

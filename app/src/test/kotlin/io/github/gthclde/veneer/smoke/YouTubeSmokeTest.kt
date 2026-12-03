@@ -120,6 +120,15 @@ class YouTubeSmokeTest {
         assertTrue("older videos", more.videos.size > page.videos.size)
     }
 
+    /** Lofi Girl has run 24/7 streams for years; its Live tab must show at least one on air. */
+    @Test
+    fun liveTabShowsStreamsOnAir() {
+        val streams = live { http.channelLive(LOFI_GIRL) }
+        val onAir = streams.filter { it.isLive }
+        assertTrue("streams on air: ${onAir.size} of ${streams.size}", onAir.isNotEmpty())
+        assertTrue("titles", onAir.all { it.title.isNotBlank() })
+    }
+
     @Test
     fun suggestionsArrive() {
         val suggestions = live { http.suggestions("kurzges") }
@@ -207,6 +216,7 @@ class YouTubeSmokeTest {
     private companion object {
         /** Kurzgesagt: a large, long-lived channel with both videos and Shorts. */
         const val KURZGESAGT = "UCsXVk37bltHxD1rDPwtNM8Q"
+        const val LOFI_GIRL = "UCSJ4gkVC6NrvII8umztf0Ow"
         /** "Me at the zoo", the first YouTube video: not going anywhere. */
         const val STABLE_VIDEO = "jNQXAC9IVRw"
     }

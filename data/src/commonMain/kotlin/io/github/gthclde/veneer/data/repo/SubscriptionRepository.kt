@@ -42,6 +42,32 @@ class SubscriptionRepository(
     fun observeUpcoming(hideWatched: Boolean = false, showHidden: Boolean = false): Flow<List<FeedItem>> =
         db.feed().observeStreams(LiveStatus.UPCOMING, hideWatched, showHidden).distinctUntilChanged()
 
+    /** Whether any stream of [channelId] is known: such channels have their Live tab looked at more often. */
+    suspend fun hasStreams(channelId: String): Boolean = db.videos().hasStreams(channelId)
+
+    /**
+     * What the channel's Live tab shows on air right now ([onAir]; their own state is not read):
+     * they are stored as live streams in the channel's feed. Streams of the channel stored as
+     * live that the tab no longer shows have ended; those the RSS feed never dated (24/7
+     * streams that started long ago) leave the feed. Titles of known videos are kept, as page
+     * titles can be translated.
+     */
+    suspend fun storeLiveNow(channelId: String, onAir: List<VideoEntity>) {
+        val now = clock.nowMillis()
+        db.withWriteTransaction {
+            val known = db.videos().getAll(onAir.map { it.id }).associateBy { it.id }
+            db.videos().upsert(onAir.filter { it.id !in known }.map { it.copy(liveStatus = LiveStatus.LIVE, isLive = true) })
+            known.keys.forEach { db.videos().setLiveStatus(it, LiveStatus.LIVE, null, now) }
+            db.feed().upsert(onAir.map { FeedEntryEntity(it.id, channelId, fetchedAt = now) })
+            val ids = onAir.map { it.id }.toSet()
+            for (stream in db.videos().liveStreams(channelId)) {
+                if (stream.id in ids) continue
+                db.videos().setLiveStatus(stream.id, LiveStatus.ENDED, null, now)
+                if (stream.publishedAt == null && stream.liveStartAt == null) db.feed().deleteVideo(stream.id)
+            }
+        }
+    }
+
     /** Stored streams of [channelId] that are upcoming or live, to be checked again. */
     suspend fun openStreams(channelId: String): List<VideoEntity> = db.videos().openStreams(channelId)
 

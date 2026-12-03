@@ -65,6 +65,10 @@ data class PlayerState(
     val availableQualities: List<VideoQuality> = emptyList(),
     /** The mobile-data cap in force right now (data saver), or null. */
     val qualityCap: VideoQuality? = null,
+    /** A live stream on air: no length, no resume position; the controls show "LIVE". */
+    val isLive: Boolean = false,
+    /** For a live stream: playing at the live edge (not behind after a pause or a seek back). */
+    val atLiveHead: Boolean = true,
 ) {
     val isPlaying get() = phase == Phase.Playing
 }
@@ -257,6 +261,11 @@ class PlayerController(
         session?.seekTo(positionMs / 1000.0)
     }
 
+    /** Live streams: back to the live edge. */
+    fun goLive() {
+        session?.seekLive()
+    }
+
     fun seekBy(seconds: Double) {
         session?.seekBy(seconds)
     }
@@ -429,6 +438,8 @@ class PlayerController(
                 channelName = item?.channelName,
                 channelId = null,
                 positionSec = 0.0,
+                isLive = false,
+                atLiveHead = true,
                 durationSec = item?.durationSeconds?.toDouble() ?: 0.0,
                 adShowing = false,
                 blockedBy = null,
@@ -515,6 +526,8 @@ class PlayerController(
     private fun onMetadata(source: PlaySession, meta: PageEvent.Metadata) {
         if (meta.videoId != null && meta.videoId != source.videoId) return
         metadata = meta
+        // A start time from a shared link ("&t=…") is kept, also for streams; a resume point is not.
+        val linkedStart = _state.value.queue.current?.startSeconds != null
         _state.update {
             val current = it.queue.current
             val queue = if (current == null) it.queue else it.queue.updated(current.uid) { item ->
@@ -534,7 +547,18 @@ class PlayerController(
                 channelId = meta.channelId ?: it.channelId,
                 durationSec = meta.lengthSeconds?.toDouble() ?: it.durationSec,
                 details = meta.details ?: it.details,
+                isLive = meta.isLive,
             )
+        }
+        // A stream on air has no place to come back to: start at the live edge, keep no
+        // position (an old one could be left from a version that saved them).
+        if (meta.isLive) {
+            scope.launch { history.forgetPosition(source.videoId) }
+            if (requestedStartSeconds != null && !linkedStart) {
+                DebugLog.add("live stream: starting at the live edge, not at ${requestedStartSeconds}s")
+                requestedStartSeconds = null
+                source.seekLive()
+            }
         }
         // The length is known only now: a resume point in the last seconds means "finished".
         val start = requestedStartSeconds
@@ -621,6 +645,7 @@ class PlayerController(
                 positionSec = progress.positionSec ?: it.positionSec,
                 durationSec = progress.durationSec ?: it.durationSec,
                 rate = progress.rate,
+                atLiveHead = progress.atLiveHead ?: it.atLiveHead,
             )
         }
         publish()
@@ -651,7 +676,7 @@ class PlayerController(
         val now = System.currentTimeMillis()
         if (!force && now - lastPositionSaveAt < POSITION_SAVE_INTERVAL_MS) return
         val s = _state.value
-        if (s.phase == Phase.Ended || s.positionSec <= 0.0 || s.queue.current?.videoId != videoId) return
+        if (s.phase == Phase.Ended || s.isLive || s.positionSec <= 0.0 || s.queue.current?.videoId != videoId) return
         lastPositionSaveAt = now
         history.savePosition(videoId, (s.positionSec * 1000).toLong())
     }
@@ -668,7 +693,7 @@ class PlayerController(
                 playing = s.isPlaying,
                 active = s.phase == Phase.Playing || s.phase == Phase.Paused || s.phase == Phase.Loading,
                 positionMs = (s.positionSec * 1000).toLong(),
-                durationMs = (s.durationSec * 1000).toLong().takeIf { it > 0 },
+                durationMs = (s.durationSec * 1000).toLong().takeIf { it > 0 && !s.isLive },
                 rate = s.rate,
             ),
         )
