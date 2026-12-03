@@ -760,6 +760,11 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   shows every stall of the player with its length ("video stalled 1.2 s at 300.5 s"), so the
   owner's log tells whether the remaining drop-outs come from the quality switch or from
   something else (the view being taken off the screen, audio focus).
+- **2026-12-03 — Double-tap seeking adds up (owner's request, as in YouTube's web player).** A
+  double tap on the left or right half starts a seek of 10 s; each further quick tap adds
+  10 s in its own direction (six taps on the left: 50 s back). The sum shows on that side
+  ("−50 s") and is skipped 0.7 s after the last tap, in one seek. A single tap still shows or
+  hides the controls.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

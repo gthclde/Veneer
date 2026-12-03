@@ -1,5 +1,12 @@
 package io.github.gthclde.veneer.ui
 
+import android.os.SystemClock
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalViewConfiguration
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -104,6 +111,8 @@ import androidx.compose.ui.text.font.FontWeight
 private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 private const val CONTROLS_HIDE_MS = 3_000L
 private const val DOUBLE_TAP_SEEK_S = 10.0
+/** How long after the last tap an added-up seek is carried out. */
+private const val SEEK_TAPS_DONE_MS = 700L
 
 /** The video, with the app's own controls on a layer that keeps every touch away from the page. */
 @Composable
@@ -160,15 +169,37 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
             visible = false
         }
     }
+    // Double tap seeks; further quick taps add steps, skipped together once the taps stop.
+    val scope = rememberCoroutineScope()
+    val doubleTapMs = LocalViewConfiguration.current.doubleTapTimeoutMillis
+    val taps = remember(doubleTapMs) { SeekTaps(DOUBLE_TAP_SEEK_S, doubleTapMs) }
+    val tapJob = remember { arrayOfNulls<Job>(1) }
+    var seekSeconds by remember { mutableDoubleStateOf(0.0) }
+    var seeking by remember { mutableStateOf(false) }
     Box(
         Modifier
             .fillMaxSize()
-            .pointerInput(Unit) {
+            .pointerInput(taps) {
                 detectTapGestures(
-                    onTap = { visible = !visible; lastTouch = System.nanoTime() },
-                    onDoubleTap = { offset ->
-                        player.seekBy(if (offset.x < size.width / 2) -DOUBLE_TAP_SEEK_S else DOUBLE_TAP_SEEK_S)
+                    onTap = { offset ->
                         lastTouch = System.nanoTime()
+                        tapJob[0]?.cancel()
+                        if (taps.tap(forward = offset.x >= size.width / 2, nowMs = SystemClock.uptimeMillis())) {
+                            seekSeconds = taps.seconds
+                            seeking = true
+                            tapJob[0] = scope.launch {
+                                delay(SEEK_TAPS_DONE_MS)
+                                val sum = taps.finish()
+                                seeking = false
+                                if (sum != 0.0) player.seekBy(sum)
+                            }
+                        } else {
+                            // An ordinary tap shows or hides the controls, unless a second tap follows.
+                            tapJob[0] = scope.launch {
+                                delay(doubleTapMs)
+                                visible = !visible
+                            }
+                        }
                     },
                 )
             }
@@ -196,6 +227,9 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
                 color = Color.White,
                 modifier = Modifier.align(Alignment.TopStart).padding(8.dp).background(Color(0x99000000)).padding(4.dp),
             )
+        }
+        if (seeking) {
+            SeekBadge(seekSeconds, Modifier.align(if (seekSeconds < 0) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 32.dp))
         }
         if (!visible) return@Box
         // Soft shades behind the controls instead of a grey wash over the whole picture.
@@ -632,3 +666,15 @@ private fun formatRate(rate: Float, locale: Locale): String =
         minimumFractionDigits = 1
         maximumFractionDigits = 2
     }.format(rate)
+
+/** The seek added up so far ("−40 s", "+20 s"), on the side being tapped. */
+@Composable
+private fun SeekBadge(seconds: Double, modifier: Modifier) {
+    val whole = abs(seconds).toLong()
+    Text(
+        (if (seconds < 0) "−" else "+") + "$whole s",
+        color = Color.White,
+        fontWeight = FontWeight.Medium,
+        modifier = modifier.clip(RoundedCornerShape(50)).background(Color(0x99000000)).padding(horizontal = 14.dp, vertical = 8.dp),
+    )
+}
