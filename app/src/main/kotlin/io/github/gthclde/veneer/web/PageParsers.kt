@@ -128,6 +128,7 @@ object PageParsers {
             bannerUrl = header.at("banner", "imageBannerViewModel", "image").bestImageUrl(),
             statsText = parts.filterNot { it.startsWith("@") }.joinToString(" • ").takeIf { it.isNotEmpty() },
             videos = videos,
+            isLive = header["image"].findFirst("liveData") != null,
             // The grid's own "load more" item. The sort chips above the grid (Latest, Popular,
             // Oldest) carry continuation tokens too and come after it in the page data; taking
             // the last token of all loaded the channel's oldest videos next (owner's report).

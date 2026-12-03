@@ -698,6 +698,14 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
     once the app's share of those is used up. A job stopped anyway is run again later.
     Before, the refresh ran in the app's own coroutine scope, and Android freezes the
     processes of apps in the background that run no job, service or playback.
+- **2026-12-03 — Live marker on channel tabs, both sort directions (owner's notes on 0.22).**
+  - A channel's Streams tab has the neon dot while the channel is on air, as the feed's has.
+    The channel header says so on every tab (`decoratedAvatarViewModel.liveData`, YouTube's
+    "LIVE" ring around the picture), so no extra request is needed; a loaded Streams tab with
+    streams on air counts too.
+  - Streams on air can be ordered four ways: most or fewest viewers, newest or oldest
+    (owner: reversible). One setting for the feed and channel pages, most viewers first by
+    default; the 0.22.0 choice carries over. Unreadable viewer counts go last both ways.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

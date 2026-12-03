@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.DropdownMenu
@@ -48,7 +46,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
@@ -89,7 +86,7 @@ fun FeedScreen(
     var hideWatched by remember { mutableStateOf(settings.hideWatched) }
     var showHidden by rememberSaveable { mutableStateOf(false) }
     var showStreams by remember { mutableStateOf(settings.showStreams) }
-    var liveByViewers by remember { mutableStateOf(settings.liveByViewers) }
+    var liveOrder by remember { mutableStateOf(settings.liveOrder) }
     val live by remember(hideWatched, showHidden) { subscriptions.observeLiveNow(hideWatched, showHidden) }.collectAsState(initial = emptyList())
     val upcoming by remember(hideWatched, showHidden) { subscriptions.observeUpcoming(hideWatched, showHidden) }.collectAsState(initial = emptyList())
     var tab by rememberSaveable { mutableStateOf(FeedTab.Videos) }
@@ -129,7 +126,7 @@ fun FeedScreen(
                         )
                     },
                     leadingIcon = if (live.isEmpty()) null else {
-                        { Box(Modifier.size(8.dp).clip(CircleShape).background(Neon)) }
+                        { LiveDot() }
                     },
                     modifier = Modifier.padding(start = 8.dp),
                 )
@@ -241,12 +238,12 @@ fun FeedScreen(
                     // On air first ("11K watching"), then the scheduled ones, soonest first.
                     if (live.isNotEmpty()) {
                         item(key = "live-header") {
-                            LiveNowHeader(liveByViewers) { on ->
-                                liveByViewers = on
-                                settings.liveByViewers = on
+                            LiveNowHeader(liveOrder) { order ->
+                                liveOrder = order
+                                settings.liveOrder = order
                             }
                         }
-                        items(sortedLive(live, liveByViewers) { it.video.liveViewers }, key = { "live:" + it.video.id }, contentType = { "video" }) { entry ->
+                        items(sortedLive(live, liveOrder) { it.video.liveViewers }, key = { "live:" + it.video.id }, contentType = { "video" }) { entry ->
                             rowFor(entry, watchingText(entry.video.liveViewers) ?: entry.video.liveStartAt?.let(::relativeAge) ?: "")
                         }
                     }

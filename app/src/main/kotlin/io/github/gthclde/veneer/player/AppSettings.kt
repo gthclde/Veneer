@@ -162,10 +162,14 @@ class AppSettings(context: Context) : PrivacySettings {
         get() = prefs.getBoolean(KEY_SHOW_UPCOMING, true)
         set(value) = prefs.edit { putBoolean(KEY_SHOW_UPCOMING, value) }
 
-    /** Streams on air, in the feed and on channel pages: most viewers first (default) or newest first. */
-    var liveByViewers: Boolean
-        get() = prefs.getBoolean(KEY_LIVE_BY_VIEWERS, true)
-        set(value) = prefs.edit { putBoolean(KEY_LIVE_BY_VIEWERS, value) }
+    /**
+     * The order of streams on air, in the feed and on channel pages; most viewers first by
+     * default. 0.22.0 stored only "by viewers or not", which is read when nothing newer is.
+     */
+    var liveOrder: LiveOrder
+        get() = prefs.getString(KEY_LIVE_ORDER, null)?.let { name -> LiveOrder.entries.firstOrNull { it.name == name } }
+            ?: if (prefs.getBoolean(KEY_LIVE_BY_VIEWERS, true)) LiveOrder.MostViewers else LiveOrder.Newest
+        set(value) = prefs.edit { putString(KEY_LIVE_ORDER, value.name) }
 
     /** Subtitle language turned on for every video that has it ("de"); null = off. Issue #8. */
     var subtitleLanguage: String?
@@ -197,9 +201,13 @@ class AppSettings(context: Context) : PrivacySettings {
         private const val KEY_HIDE_WATCHED = "hide_watched"
         private const val KEY_SHOW_UPCOMING = "show_upcoming"
         private const val KEY_LIVE_BY_VIEWERS = "live_by_viewers"
+        private const val KEY_LIVE_ORDER = "live_order"
         private const val KEY_SUBTITLES = "subtitle_language"
         private const val KEY_SUBTITLES_AUTO = "subtitles_auto_generated"
     }
 }
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+/** Orders for streams on air (owner: both ways, by viewers or by start). */
+enum class LiveOrder { MostViewers, FewestViewers, Newest, Oldest }
