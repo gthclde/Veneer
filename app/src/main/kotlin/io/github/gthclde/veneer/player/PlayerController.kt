@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.mozilla.geckoview.GeckoView
 import java.util.concurrent.atomic.AtomicLong
+import io.github.gthclde.veneer.diagnostics.ProcessCpu
+import kotlinx.coroutines.withContext
 
 enum class Phase {
     /** Nothing loaded. */
@@ -78,6 +80,8 @@ class PlayerController(
     private val settings: AppSettings,
     /** True while the device uses a metered connection (mobile data), for the data saver. */
     private val isMetered: () -> Boolean,
+    /** Reads the app's CPU use for the background log (issue #7); null in tests. */
+    private val processCpu: ProcessCpu? = null,
 ) : PlayerCommands {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val _state = MutableStateFlow(PlayerState())
@@ -316,13 +320,67 @@ class PlayerController(
         _state.update { it.copy(captions = shown) }
     }
 
-    /** The app's screen went out of sight (or came back): video drops to the lowest quality. */
+    /**
+     * The app's screen went out of sight (or came back; picture-in-picture counts as visible):
+     * video drops to the lowest quality, and the page is taken off the view so Gecko stops
+     * drawing a video nobody sees. Gecko's GPU process was once killed by Android for using too
+     * much CPU in the background (issue #7). Audio keeps playing: the page stays active.
+     */
     fun onAppVisibilityChanged(visible: Boolean) {
         inBackground = !visible
         applyQuality()
-        // Back from the background, the page was once found scrolled, the video shifted down
-        // (owner's report); full screen and back fixed it. Reset it and log where it was.
-        if (visible) session?.resetViewport("back in the foreground")
+        if (visible) {
+            stopCpuLog()
+            showSessionOnView()
+            // Back from the background, the page was once found scrolled, the video shifted
+            // down (owner's report); full screen and back fixed it. Reset it and log where it was.
+            session?.resetViewport("back in the foreground")
+        } else {
+            if (!settings.drawInBackground) takeSessionOffView()
+            startCpuLog()
+        }
+    }
+
+    /** Puts the current page on the view, unless the app is in the background and must not draw. */
+    private fun showSessionOnView() {
+        val target = view ?: return
+        val current = session ?: return
+        if (inBackground && !settings.drawInBackground) return
+        if (target.session !== current.gecko) target.setSession(current.gecko)
+    }
+
+    private fun takeSessionOffView() {
+        val target = view ?: return
+        if (target.session == null) return
+        target.releaseSession()
+        // Released sessions go inactive; this one keeps playing.
+        session?.gecko?.setActive(true)
+        DebugLog.add("background: video no longer drawn")
+    }
+
+    private var cpuLogJob: Job? = null
+
+    /** Every minute in the background: the CPU time the app's processes used (issue #7). */
+    private fun startCpuLog() {
+        val cpu = processCpu ?: return
+        cpuLogJob?.cancel()
+        cpuLogJob = scope.launch {
+            var before = withContext(Dispatchers.IO) { cpu.snapshot() }
+            while (true) {
+                delay(CPU_LOG_INTERVAL_MS)
+                val now = withContext(Dispatchers.IO) { cpu.snapshot() }
+                if (session != null) {
+                    val drawn = if (settings.drawInBackground) "drawn" else "not drawn"
+                    DebugLog.add("background cpu, last ${CPU_LOG_INTERVAL_MS / 1000} s, video $drawn: ${ProcessCpu.difference(before, now)}")
+                }
+                before = now
+            }
+        }
+    }
+
+    private fun stopCpuLog() {
+        cpuLogJob?.cancel()
+        cpuLogJob = null
     }
 
     private fun applyQuality(force: Boolean = false) {
@@ -341,7 +399,7 @@ class PlayerController(
 
     fun attachView(geckoView: GeckoView) {
         view = geckoView
-        session?.let { geckoView.setSession(it.gecko) }
+        showSessionOnView()
     }
 
     fun detachView(geckoView: GeckoView) {
@@ -396,7 +454,7 @@ class PlayerController(
             // Open first: GeckoView.setSession would open an unopened session with a second,
             // default runtime.
             newSession.open(start, settings.audioPreference)
-            view?.setSession(newSession.gecko)
+            showSessionOnView()
             DebugLog.add("load ${item.videoId} start=${start ?: 0}s")
             fallbackJob = scope.launch {
                 delay(FALLBACK_AFTER_MS)
@@ -612,6 +670,7 @@ class PlayerController(
     }
 
     companion object {
+        private const val CPU_LOG_INTERVAL_MS = 60_000L
         private const val FALLBACK_AFTER_MS = 15_000L
         private const val PLAY_WATCHDOG_MS = 5_000L
         private const val MAX_REVIVALS = 2
