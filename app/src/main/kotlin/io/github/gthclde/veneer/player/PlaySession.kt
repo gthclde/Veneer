@@ -227,7 +227,8 @@ class PlaySession(
 
     private fun metadata(meta: JSONObject): PageEvent.Metadata {
         val details = VideoDetails.fromPage(meta)
-        DebugLog.add("meta $videoId: ${details?.chapters?.size ?: 0} chapters, ${details?.related?.size ?: 0} related")
+        val comments = details?.comments?.let { if (it.canLoad) "comments ${it.countText ?: "?"}" else "no comments (${it.message})" } ?: "no comment section"
+        DebugLog.add("meta $videoId: ${details?.chapters?.size ?: 0} chapters, ${details?.related?.size ?: 0} related, $comments")
         return metadataEvent(meta, details)
     }
 

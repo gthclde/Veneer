@@ -206,10 +206,38 @@ function readMeta() {
       ...findAll(secondary, "compactVideoRenderer").map((r) => ({ compactVideoRenderer: r })),
       ...findAll(secondary, "lockupViewModel").map((r) => ({ lockupViewModel: r })),
     ].slice(0, 40);
+    meta.comments = readComments(data);
   }
   try { meta.visitorData = page.ytcfg?.get("VISITOR_DATA") || null; } catch (e) { meta.visitorData = null; }
+  // What the app's own "load more" requests need to look like this page's (client name, version, language).
+  try {
+    const client = pageJson(page.ytcfg?.get("INNERTUBE_CONTEXT"))?.client || {};
+    meta.client = {
+      name: client.clientName, version: client.clientVersion, hl: client.hl, gl: client.gl,
+      visitorData: client.visitorData || meta.visitorData, nameId: String(page.ytcfg?.get("INNERTUBE_CONTEXT_CLIENT_NAME") ?? ""),
+    };
+  } catch (e) { meta.client = null; }
   meta.cookieNames = document.cookie.split(";").map((c) => c.split("=")[0].trim()).filter(Boolean);
   return meta;
+}
+
+// Comments (issue #3): the tokens the page's own comment section would load with, so opening
+// the comments in the app costs no page load. "top" and "newest" are the two sort orders;
+// "message" is the page's text when comments are turned off.
+function readComments(data) {
+  const panel = (data.engagementPanels || []).map((p) => p.engagementPanelSectionListRenderer)
+    .find((p) => p?.targetId === "engagement-panel-comments-section");
+  const header = panel?.header?.engagementPanelTitleHeaderRenderer;
+  const sorts = header?.menu?.sortFilterSubMenuRenderer?.subMenuItems || [];
+  const sortToken = (i) => sorts[i]?.serviceEndpoint?.continuationCommand?.token || null;
+  const section = findAll(data.contents?.twoColumnWatchNextResults?.results, "itemSectionRenderer")
+    .find((s) => s.sectionIdentifier === "comment-item-section");
+  const first = findAll(section, "continuationCommand")[0]?.token || null;
+  // Without its "Learn more" link: "Comments are turned off."
+  const plain = (node) => (node?.runs ? node.runs.filter((r) => !r.navigationEndpoint).map((r) => r.text).join("") : text(node)).trim();
+  const message = findAll(section, "messageRenderer").map((m) => plain(m.text) || plain(m.subtext))[0] || null;
+  if (!section && !panel) return null;
+  return { count: text(header?.contextualInfo) || null, top: sortToken(0) || first, newest: sortToken(1), message };
 }
 
 function readStats() {

@@ -1,7 +1,9 @@
 package io.github.gthclde.veneer.player
 
+import io.github.gthclde.veneer.web.CommentsEntry
 import io.github.gthclde.veneer.web.PageParsers
 import io.github.gthclde.veneer.web.RemoteVideo
+import io.github.gthclde.veneer.web.WebClient
 import io.github.gthclde.veneer.web.YtJson
 import io.github.gthclde.veneer.web.array
 import io.github.gthclde.veneer.web.get
@@ -31,6 +33,10 @@ data class VideoDetails(
     val captions: List<CaptionTrack> = emptyList(),
     /** Frames for seek-bar previews; null for live streams and videos without. */
     val storyboard: Storyboard? = null,
+    /** Where the comments start; null for pages without a comment section (live streams). */
+    val comments: CommentsEntry? = null,
+    /** What the comment requests send as the client, read from the same page. */
+    val client: WebClient? = null,
 ) {
     companion object {
         /** From the adapter's metadata message; null when the page had no player data. */
@@ -56,6 +62,24 @@ data class VideoDetails(
                     CaptionTrack(code, t["name"].string?.takeIf { it.isNotBlank() } ?: code, t["kind"].string == "asr")
                 },
                 storyboard = Storyboard.parse(meta["storyboard"].string),
+                comments = meta["comments"]?.let { c ->
+                    CommentsEntry(
+                        countText = c["count"].string?.takeIf { it.isNotBlank() },
+                        top = c["top"].string,
+                        newest = c["newest"].string,
+                        message = c["message"].string?.takeIf { it.isNotBlank() },
+                    ).takeIf { it.canLoad || it.message != null }
+                },
+                client = meta["client"]?.let { c ->
+                    WebClient(
+                        name = c["name"].string ?: return@let null,
+                        nameId = c["nameId"].string?.takeIf { it.isNotBlank() },
+                        version = c["version"].string ?: return@let null,
+                        hl = c["hl"].string,
+                        gl = c["gl"].string,
+                        visitorData = c["visitorData"].string ?: meta["visitorData"].string,
+                    )
+                },
             )
         }
     }

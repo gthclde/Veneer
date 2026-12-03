@@ -87,6 +87,22 @@
     <string name="details_show_less">Show less</string>
     <string name="details_chapters">Chapters</string>
     <string name="details_related">Related videos</string>
+    <string name="comments_title">Comments</string>
+    <string name="comments_sort_top">Top</string>
+    <string name="comments_sort_newest">Newest</string>
+    <string name="comments_pinned">Pinned</string>
+    <string name="comments_hearted">Hearted by the creator</string>
+    <string name="comments_likes">Likes</string>
+    <string name="comments_hide_replies">Hide replies</string>
+    <string name="comments_more_replies">Show more replies</string>
+    <string name="comments_off">Comments are turned off.</string>
+    <string name="comments_empty">No comments yet.</string>
+    <string name="comments_failed">Could not load the comments.</string>
+    <string name="comments_close">Close comments</string>
+    <plurals name="comments_replies">
+        <item quantity="one">%s reply</item>
+        <item quantity="other">%s replies</item>
+    </plurals>
 
     <!-- Diagnostics -->
     <string name="diagnostics_title">Diagnostics</string>
