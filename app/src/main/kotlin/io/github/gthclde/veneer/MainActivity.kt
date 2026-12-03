@@ -158,15 +158,13 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
     }
 
+    // Whether the app is in sight is counted over all its screens in VeneerApp (ScreenVisibility).
     override fun onStart() {
         super.onStart()
-        app.player.onAppVisibilityChanged(true)
         fullscreenController.onStart()
     }
 
     override fun onStop() {
-        // Not called in picture-in-picture, where the video is still visible.
-        app.player.onAppVisibilityChanged(false)
         fullscreenController.onStop()
         super.onStop()
     }

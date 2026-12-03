@@ -740,6 +740,15 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   - *Both shapes:* comments in the current shape (`commentViewModel` with its content in the
     answer's entity list) and the older `commentRenderer` are read. The nightly smoke test
     loads the comments, a next part and replies of a stable video.
+- **2026-12-03 — Fixed: audio only, no picture, on the first start after an update (owner's
+  log).** Right after the start, the log shows the screen reported as stopped and never as
+  started again while the app was in use: five videos played as if in the background (lowest
+  quality, page not drawn, issue #7's rule) until the owner left the app and came back. The
+  screen set one "in the background" flag on its start and stop, so a stop arriving after
+  another start (an older screen stopping after a newer one started) won. Whether the app is
+  in sight is now counted over all its screens (`ScreenVisibility`, from the application's
+  activity callbacks); each screen's start and stop is logged with its task, to confirm the
+  cause if it happens again.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

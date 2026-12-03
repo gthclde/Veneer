@@ -1,6 +1,8 @@
 package io.github.gthclde.veneer
 
+import android.app.Activity
 import android.app.Application
+import android.os.Bundle
 import android.net.ConnectivityManager
 import io.github.gthclde.veneer.data.db.VeneerDatabase
 import io.github.gthclde.veneer.data.openVeneerDatabase
@@ -24,6 +26,7 @@ import io.github.gthclde.veneer.playback.AudioFocusKeeper
 import io.github.gthclde.veneer.player.AppSettings
 import io.github.gthclde.veneer.player.GeckoHost
 import io.github.gthclde.veneer.player.PlayerController
+import io.github.gthclde.veneer.player.ScreenVisibility
 import androidx.core.content.edit
 
 /**
@@ -86,5 +89,33 @@ class VeneerApp : Application() {
         DebugLog.init(this)
         CrashForensics.install(this)
         FeedRefreshWorker.schedule(this)
+        registerActivityLifecycleCallbacks(screenLog)
+    }
+
+    /**
+     * The player hears "in the background" only when no screen of the app is in sight any more
+     * (stopped is not called in picture-in-picture, where the video is still visible). Each
+     * screen's start and stop is logged with its task, to see whether two ever overlap.
+     */
+    private val screens = ScreenVisibility { visible -> player.onAppVisibilityChanged(visible) }
+
+    private val screenLog = object : ActivityLifecycleCallbacks {
+        private fun Activity.label() = "${javaClass.simpleName}@${Integer.toHexString(System.identityHashCode(this))} task $taskId"
+
+        override fun onActivityStarted(activity: Activity) {
+            val count = screens.started(System.identityHashCode(activity))
+            DebugLog.add("screen started: ${activity.label()} ($count in sight)")
+        }
+
+        override fun onActivityStopped(activity: Activity) {
+            val count = screens.stopped(System.identityHashCode(activity))
+            DebugLog.add("screen stopped: ${activity.label()} ($count in sight)")
+        }
+
+        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+        override fun onActivityResumed(activity: Activity) = Unit
+        override fun onActivityPaused(activity: Activity) = Unit
+        override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+        override fun onActivityDestroyed(activity: Activity) = Unit
     }
 }
