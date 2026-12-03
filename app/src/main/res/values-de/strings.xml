@@ -278,6 +278,8 @@
     </plurals>
     <string name="live_sort_viewers">Meiste Zuschauer</string>
     <string name="live_sort_newest">Neueste</string>
+    <string name="live_sort_fewest">Wenigste Zuschauer</string>
+    <string name="live_sort_oldest">Älteste</string>
     <string name="channel_tab_empty">Hier ist nichts.</string>
     <string name="feed_live_now">Jetzt live</string>
     <string name="feed_streams_tab">Streams</string>

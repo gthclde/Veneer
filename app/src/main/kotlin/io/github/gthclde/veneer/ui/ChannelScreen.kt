@@ -115,6 +115,7 @@ fun ChannelScreen(
                 tab = tab,
                 onTab = { tab = it },
                 page = pages[tab] ?: Load.Loading,
+                streamsTab = (pages[ChannelTab.Streams] as? Load.Done)?.value,
                 more = more[tab] ?: Load.Idle,
                 onRetry = { attempt++ },
                 onLoadMore = {
@@ -155,6 +156,7 @@ private fun ChannelContent(
     tab: ChannelTab,
     onTab: (ChannelTab) -> Unit,
     page: Load<ChannelPage>,
+    streamsTab: ChannelPage?,
     more: Load<Unit>,
     onRetry: () -> Unit,
     onLoadMore: () -> Unit,
@@ -167,8 +169,10 @@ private fun ChannelContent(
 ) {
     val loaded = (page as? Load.Done)?.value
     val videos = loaded?.videos.orEmpty()
+    // From the channel's header (any tab), or from its Streams tab once loaded.
+    val streamsLive = header.isLive || streamsTab?.videos?.any { it.isLive } == true
     val progress = rememberProgress(watchHistory, remember(videos) { videos.map { it.id } })
-    var liveByViewers by remember { mutableStateOf(settings.liveByViewers) }
+    var liveOrder by remember { mutableStateOf(settings.liveOrder) }
     val row: @Composable (RemoteVideo) -> Unit = { video ->
         val watched = progress[video.id]?.finished == true
         val entity = video.toEntity()
@@ -219,6 +223,11 @@ private fun ChannelContent(
                             selected = t == tab,
                             onClick = { onTab(t) },
                             label = { Text(stringResource(t.label)) },
+                            leadingIcon = if (t == ChannelTab.Streams && streamsLive) {
+                                { LiveDot() }
+                            } else {
+                                null
+                            },
                             modifier = Modifier.padding(start = if (i == 0) 0.dp else 8.dp),
                         )
                     }
@@ -246,12 +255,12 @@ private fun ChannelContent(
                 val others = videos.filterNot { it.isLive }
                 if (live.isNotEmpty()) {
                     item(key = "live-header") {
-                        LiveNowHeader(liveByViewers) { on ->
-                            liveByViewers = on
-                            settings.liveByViewers = on
+                        LiveNowHeader(liveOrder) { order ->
+                            liveOrder = order
+                            settings.liveOrder = order
                         }
                     }
-                    items(sortedLive(live, liveByViewers) { it.viewsText }, key = { "live:" + it.id }) { row(it) }
+                    items(sortedLive(live, liveOrder) { it.viewsText }, key = { "live:" + it.id }) { row(it) }
                     if (others.isNotEmpty()) item(key = "live-divider") { HorizontalDivider() }
                 }
                 items(others, key = { it.id }) { row(it) }

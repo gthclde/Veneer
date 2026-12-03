@@ -254,6 +254,7 @@ class PageParsersTest {
         assertTrue(first.isShort)
         assertEquals("UCsXVk37bltHxD1rDPwtNM8Q", first.channelId)
         assertNotNull(page.continuation)
+        assertFalse(page.isLive)
     }
 
     @Test
@@ -261,6 +262,7 @@ class PageParsersTest {
         val page = PageParsers.channelPage(fixture("channel-streams"), tab = "streams")!!
         val live = page.videos.filter { it.isLive }
         assertEquals(22, live.size)
+        assertTrue("the header marks the channel live", page.isLive)
         assertEquals(page.videos.take(22), live)
         assertEquals("8.3 thousand watching", live.first().viewsText)
         assertEquals(18_000L, ViewerCount.parse(live.first { it.id == "rFZHOHl-L8A" }.viewsText))

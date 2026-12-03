@@ -64,6 +64,8 @@ data class ChannelPage(
     val videos: List<RemoteVideo>,
     val continuation: String?,
     val client: WebClient? = null,
+    /** The header marks the channel's picture "LIVE" while one of its streams is on air. */
+    val isLive: Boolean = false,
 ) {
     val hasMore: Boolean get() = continuation != null && client != null
 }
