@@ -624,6 +624,24 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   Every minute in the background the log shows the CPU time of the app's processes ("background
   cpu, last 60 s, video not drawn: gpu … s, main … s"; Gecko's isolated page processes cannot be
   read). A switch in Diagnostics brings back the old behaviour, to compare on the device.
+- **2026-12-03 — 24/7 streams and live streams in the player.**
+  - *Feed:* a stream that started long ago (Lofi Girl's radios run for years) is not among a
+    channel's newest uploads in its RSS feed, so it never reached "Live now". The channel's
+    Live tab (`/channel/…/streams`) lists the streams on air first, marked live: it is read
+    every 2 h for channels known to stream and every 3 days for the others (to find new 24/7
+    channels), for at most 6 channels per refresh, none after a bot check. Streams it shows on
+    air go to "Live now"; a channel's stream that it no longer shows has ended, and one that the
+    RSS feed never dated leaves the feed. While the tab is read, live streams need no look at
+    their own page. Trimming a channel's feed now keeps live and upcoming streams (an undated
+    24/7 stream was the first to be dropped).
+  - *Player:* a stream on air has no length and no place to come back to. No resume position is
+    saved or used for it (an old one is deleted; a start time from a shared link is kept). The
+    controls show a "LIVE" mark instead of the time and seek bar: neon at the live edge, grey
+    behind it, and then a tap goes back to the live edge (YouTube's own `seekToLiveHead`; the
+    adapter reports `isAtLiveHead` with the time). The media notification shows no length.
+  - The adapter changes add a field and a command; an older app or adapter ignores them, so the
+    adapter protocol stays 1.
+  - Smoke test: Lofi Girl's Live tab must show a stream on air.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

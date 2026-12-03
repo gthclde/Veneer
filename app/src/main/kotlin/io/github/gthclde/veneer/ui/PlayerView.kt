@@ -98,6 +98,8 @@ import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.font.FontWeight
 
 private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 private const val CONTROLS_HIDE_MS = 3_000L
@@ -220,12 +222,18 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(if (fullscreen) Modifier.awayFromGestureEdges() else Modifier.padding(horizontal = 12.dp).padding(bottom = 4.dp))) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.player_time, formatTime(state.positionSec), formatTime(state.durationSec)),
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.weight(1f).padding(start = 4.dp),
-                )
+                if (state.isLive) {
+                    Box(Modifier.weight(1f)) {
+                        LiveBadge(atLiveHead = state.atLiveHead) { player.goLive(); lastTouch = System.nanoTime() }
+                    }
+                } else {
+                    Text(
+                        stringResource(R.string.player_time, formatTime(state.positionSec), formatTime(state.durationSec)),
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.weight(1f).padding(start = 4.dp),
+                    )
+                }
                 val tracks = state.details?.captions.orEmpty()
                 if (tracks.isNotEmpty()) {
                     CaptionsButton(
@@ -259,7 +267,8 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
                     onClick = onToggleFullscreen,
                 )
             }
-            SeekBar(player, state) { lastTouch = System.nanoTime() }
+            // A stream on air has no length to seek along; double-tap still skips back and forth.
+            if (state.isLive) Spacer(Modifier.height(12.dp)) else SeekBar(player, state) { lastTouch = System.nanoTime() }
         }
     }
 }
@@ -475,6 +484,31 @@ private fun Modifier.awayFromGestureEdges(): Modifier {
         end = maxOf(end, 16.dp) + 8.dp,
         bottom = maxOf(bottom, 24.dp) + 12.dp,
     )
+}
+
+/**
+ * "LIVE" for a stream on air: a neon dot at the live edge; grey behind it (after a pause or a
+ * skip back), and then a tap goes back to the live edge, as YouTube's own "Live" button does.
+ */
+@Composable
+private fun LiveBadge(atLiveHead: Boolean, onGoLive: () -> Unit) {
+    val color = if (atLiveHead) NeonOnMedia else Color(0xFFBDBDBD)
+    val description = stringResource(R.string.player_go_live)
+    Row(
+        Modifier
+            .then(if (atLiveHead) Modifier else Modifier.clickable(onClickLabel = description, onClick = onGoLive))
+            .padding(horizontal = 4.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+        Text(
+            stringResource(R.string.video_live),
+            color = color,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(start = 6.dp),
+        )
+    }
 }
 
 /** A menu entry; the current one is marked with a tick in the brand colour. */

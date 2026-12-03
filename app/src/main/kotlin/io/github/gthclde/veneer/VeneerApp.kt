@@ -13,6 +13,7 @@ import io.github.gthclde.veneer.data.repo.SubscriptionRepository
 import io.github.gthclde.veneer.adapter.AdapterUpdates
 import io.github.gthclde.veneer.diagnostics.ProcessCpu
 import io.github.gthclde.veneer.feed.FeedRefreshWorker
+import io.github.gthclde.veneer.feed.CheckTimes
 import io.github.gthclde.veneer.feed.MissingLists
 import io.github.gthclde.veneer.feed.FeedRefresher
 import io.github.gthclde.veneer.feed.YouTubeHttp
@@ -51,6 +52,10 @@ class VeneerApp : Application() {
             includeShorts = { settings.showShorts },
             missingLists = missingLists,
             afterRefresh = { adapterUpdates.checkIfDue() },
+            liveTabChecks = CheckTimes(
+                load = { MissingLists.decode(prefs.getString("live_tab_checks", null)) },
+                save = { prefs.edit { putString("live_tab_checks", MissingLists.encode(it)) } },
+            ),
         )
     }
     val adapterUpdates: AdapterUpdates by lazy {

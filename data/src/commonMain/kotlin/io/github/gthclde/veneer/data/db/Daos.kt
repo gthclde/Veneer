@@ -24,6 +24,13 @@ interface VideoDao {
     /** Streams of [channelId] whose state can still change (upcoming or live). */
     @Query("SELECT * FROM videos WHERE channel_id = :channelId AND live_status IN ('upcoming', 'live')")
     suspend fun openStreams(channelId: String): List<VideoEntity>
+
+    @Query("SELECT * FROM videos WHERE channel_id = :channelId AND live_status = 'live'")
+    suspend fun liveStreams(channelId: String): List<VideoEntity>
+
+    /** Whether any stream of the channel is known (upcoming, live or ended). */
+    @Query("SELECT EXISTS(SELECT 1 FROM videos WHERE channel_id = :channelId AND live_status IN ('upcoming', 'live', 'ended'))")
+    suspend fun hasStreams(channelId: String): Boolean
 }
 
 @Dao
@@ -118,13 +125,18 @@ interface FeedDao {
     @Query("DELETE FROM feed_entries WHERE channel_id = :channelId")
     suspend fun deleteForChannel(channelId: String)
 
+    @Query("DELETE FROM feed_entries WHERE video_id = :videoId")
+    suspend fun deleteVideo(videoId: String)
+
     /**
      * Keeps the newest [keep] entries of a channel, counted separately for Shorts and other
      * videos, so a channel posting many Shorts does not push its videos out.
      */
     @Query(
         """
-        DELETE FROM feed_entries WHERE channel_id = :channelId AND video_id NOT IN (
+        DELETE FROM feed_entries WHERE channel_id = :channelId
+        AND video_id NOT IN (SELECT id FROM videos WHERE live_status IN ('upcoming', 'live'))
+        AND video_id NOT IN (
             SELECT video_id FROM (
                 SELECT f.video_id FROM feed_entries f JOIN videos v ON v.id = f.video_id
                 WHERE f.channel_id = :channelId AND COALESCE(v.is_short, 0) = 0

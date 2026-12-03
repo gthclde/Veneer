@@ -38,6 +38,8 @@ class FeedRefresher(
     private val missingLists: MissingLists = MissingLists.inMemory(),
     /** Runs after every refresh (the daily look for an adapter update rides along). */
     private val afterRefresh: suspend () -> Unit = {},
+    /** When each channel's Live tab was last looked at. */
+    private val liveTabChecks: CheckTimes = CheckTimes.inMemory(),
 ) {
     /**
      * Refreshes run here, not in a screen's scope: leaving the feed or the subscription screen
@@ -60,12 +62,13 @@ class FeedRefresher(
             _progress.value = RefreshProgress(running = true, total = due.size)
             val streamChecks = AtomicInteger(MAX_STREAM_CHECKS)
             val channelPages = AtomicInteger(MAX_CHANNEL_PAGES)
+            val liveTabs = AtomicInteger(MAX_LIVE_TABS)
             val permits = Semaphore(PARALLEL_REQUESTS)
             coroutineScope {
                 due.map { subscription ->
                     async {
                         permits.withPermit {
-                            val ok = refreshChannel(subscription.channelId, streamChecks, channelPages)
+                            val ok = refreshChannel(subscription.channelId, streamChecks, channelPages, liveTabs)
                             progressLock.withLock {
                                 val p = _progress.value
                                 _progress.value = p.copy(done = p.done + 1, failed = p.failed + if (ok) 0 else 1)
@@ -115,6 +118,7 @@ class FeedRefresher(
         channelId: String,
         streamChecks: AtomicInteger = AtomicInteger(MAX_STREAM_CHECKS),
         channelPages: AtomicInteger = AtomicInteger(MAX_CHANNEL_PAGES),
+        liveTabs: AtomicInteger = AtomicInteger(MAX_LIVE_TABS),
     ): Boolean = runCatchingNotCancelled {
         val feed = http.fetchFeed(channelId)
         val suffix = channelId.removePrefix("UC")
@@ -157,12 +161,15 @@ class FeedRefresher(
         }
         subscriptions.storeFeed(channelId, videos)
         feed.channelName?.let { subscriptions.rename(channelId, it) }
+        // Streams on air now, from the channel's Live tab: finds 24/7 streams that started long
+        // ago and are not among the feed's newest uploads; it also tells which ended.
+        val liveTabRead = checkLiveTab(channelId, feed.channelName, liveTabs)
         // Streams: the channel feed has every upload, the videos list (UULF) leaves streams
         // out, so a non-Short in the first and not in the second is a stream (or a premiere).
         if (longForm != null) {
             val inVideosList = longForm.map { it.videoId }.toSet()
             val candidates = feed.entries.filter { it.isShort != true && it.videoId !in inVideosList }.map { it.videoId }
-            checkStreams(channelId, candidates, streamChecks)
+            checkStreams(channelId, candidates, streamChecks, liveKnown = liveTabRead)
         }
         // The RSS feeds have neither durations nor channel pictures; the channel's video page
         // has both (its newest 30 videos cover the 15 of the videos list). It is loaded only when
@@ -195,11 +202,12 @@ class FeedRefresher(
      * checked ones once, live ones on every refresh, upcoming ones from an hour before their
      * start. A refresh makes at most [MAX_STREAM_CHECKS] such requests in all.
      */
-    private suspend fun checkStreams(channelId: String, candidates: List<String>, budget: AtomicInteger) {
+    private suspend fun checkStreams(channelId: String, candidates: List<String>, budget: AtomicInteger, liveKnown: Boolean) {
         val now = System.currentTimeMillis()
         val unchecked = subscriptions.liveStatuses(candidates).filterValues { it == null }.keys
         val open = subscriptions.openStreams(channelId).filter { video ->
-            video.liveStatus == LiveStatus.LIVE || (video.liveStartAt ?: 0) <= now + TimeUnit.HOURS.toMillis(1)
+            // Live ones need no look at their own page when the Live tab was just read.
+            if (video.liveStatus == LiveStatus.LIVE) !liveKnown else (video.liveStartAt ?: 0) <= now + TimeUnit.HOURS.toMillis(1)
         }.map { it.id }
         for (videoId in (open + unchecked).distinct()) {
             if (budget.getAndDecrement() <= 0) return
@@ -219,6 +227,37 @@ class FeedRefresher(
         }
     }
 
+    /**
+     * Reads the channel's Live tab if it is due: every [LIVE_TAB_INTERVAL_MS] for channels known
+     * to stream, every [LIVE_TAB_DISCOVERY_MS] for the others (a 24/7 stream would otherwise
+     * never be found), at most [MAX_LIVE_TABS] channels per refresh, none after a bot check.
+     * Returns whether it was read.
+     */
+    private suspend fun checkLiveTab(channelId: String, channelName: String?, budget: AtomicInteger): Boolean {
+        val now = System.currentTimeMillis()
+        val interval = if (subscriptions.hasStreams(channelId)) LIVE_TAB_INTERVAL_MS else LIVE_TAB_DISCOVERY_MS
+        if (!liveTabChecks.due(channelId, now, interval)) return false
+        if (budget.getAndDecrement() <= 0) return false
+        return try {
+            val onAir = http.channelLive(channelId).filter { it.isLive }.map { live ->
+                VideoEntity(id = live.id, title = live.title, channelId = channelId, channelName = live.channelName ?: channelName, isLive = true, updatedAt = now)
+            }
+            subscriptions.storeLiveNow(channelId, onAir)
+            liveTabChecks.checked(channelId, now)
+            if (onAir.isNotEmpty()) DebugLog.add("live tab of $channelId: ${onAir.size} on air")
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: BlockedByYouTubeException) {
+            DebugLog.add("live tabs stopped: $e")
+            budget.set(0)
+            false
+        } catch (e: Exception) {
+            DebugLog.add("live tab of $channelId failed: $e")
+            false
+        }
+    }
+
     private inline fun <T> runCatchingNotCancelled(block: () -> T): Result<T> =
         try {
             Result.success(block())
@@ -234,6 +273,10 @@ class FeedRefresher(
         const val PARALLEL_REQUESTS = 4
         /** Video pages looked at per refresh for stream states (the first run after updating has many). */
         const val MAX_STREAM_CHECKS = 30
+        /** Channel Live tabs read per refresh. */
+        const val MAX_LIVE_TABS = 6
+        val LIVE_TAB_INTERVAL_MS = TimeUnit.HOURS.toMillis(2)
+        val LIVE_TAB_DISCOVERY_MS = TimeUnit.DAYS.toMillis(3)
         /** Channel video pages loaded per refresh for durations and pictures. */
         const val MAX_CHANNEL_PAGES = 25
     }

@@ -178,4 +178,57 @@ class SubscriptionRepositoryTest {
         repo.rename("A", " ")
         assertEquals(listOf("New"), repo.observeSubscriptions().first().map { it.name })
     }
+
+    @Test
+    fun streamsOnTheLiveTabAppearAsLiveNow() = runTest {
+        repo.subscribe("A", "Alpha")
+        repo.storeFeed("A", listOf(video("a1", "A", publishedAt = 10)))
+        // A 24/7 stream started long ago: not in the RSS feed, no date.
+        repo.storeLiveNow("A", listOf(video("radio", "A", title = "lofi radio")))
+
+        assertEquals(listOf("radio"), repo.observeLiveNow().first().map { it.video.id })
+        assertEquals(listOf("a1"), repo.observeFeed().first().map { it.video.id })
+        assertTrue(repo.hasStreams("A"))
+    }
+
+    @Test
+    fun aStreamGoneFromTheLiveTabHasEnded() = runTest {
+        repo.subscribe("A", "Alpha")
+        repo.storeFeed("A", listOf(video("dated", "A", publishedAt = 50)))
+        repo.storeLiveNow("A", listOf(video("radio", "A"), video("dated", "A")))
+        assertEquals(setOf("radio", "dated"), repo.observeLiveNow().first().map { it.video.id }.toSet())
+
+        repo.storeLiveNow("A", emptyList())
+
+        assertTrue(repo.observeLiveNow().first().isEmpty())
+        // The undated 24/7 stream leaves the feed; the one the RSS feed dated stays as a past stream.
+        assertEquals(listOf("dated"), repo.observeFeed().first().map { it.video.id })
+    }
+
+    @Test
+    fun knownTitlesAreKeptWhenTheLiveTabListsAStream() = runTest {
+        repo.subscribe("A", "Alpha")
+        repo.storeFeed("A", listOf(video("s1", "A", publishedAt = 10, title = "Original title")))
+
+        repo.storeLiveNow("A", listOf(video("s1", "A", title = "Übersetzter Titel")))
+
+        assertEquals("Original title", repo.observeLiveNow().first().single().video.title)
+    }
+
+    @Test
+    fun trimmingTheFeedKeepsLiveStreams() = runTest {
+        repo.subscribe("A", "Alpha")
+        repo.storeLiveNow("A", listOf(video("radio", "A")))
+        // More dated uploads than a channel keeps: the undated live stream must not be the one dropped.
+        repo.storeFeed("A", (1..120).map { video("v$it", "A", publishedAt = it.toLong()) })
+
+        assertEquals(listOf("radio"), repo.observeLiveNow().first().map { it.video.id })
+    }
+
+    @Test
+    fun aChannelWithoutStreamsIsKnownAsSuch() = runTest {
+        repo.subscribe("A", "Alpha")
+        repo.storeFeed("A", listOf(video("a1", "A", publishedAt = 10)))
+        assertFalse(repo.hasStreams("A"))
+    }
 }

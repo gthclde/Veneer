@@ -172,6 +172,7 @@ function readMeta() {
     meta.publishDate = pr.microformat?.playerMicroformatRenderer?.publishDate || null;
     // On air now. (isLiveContent is also true for a stream long after it ended.)
     meta.isLive = vd.isLive === true;
+    liveStream = meta.isLive;
     meta.playability = pr.playabilityStatus?.status;
     meta.playabilityReason = pr.playabilityStatus?.reason
       || text(pr.playabilityStatus?.errorScreen?.playerErrorMessageRenderer?.subreason);
@@ -313,6 +314,8 @@ port.onMessage.addListener((msg) => {
     case "pause": if (player()) api("pauseVideo"); else v?.pause(); break;
     case "seek": seek(msg.to); break;
     case "seekBy": if (v) seek(v.currentTime + msg.by); break;
+    // Live streams: back to the live edge (YouTube's own call, as its "Live" button).
+    case "seekLive": api("seekToLiveHead"); break;
     case "speed": if (v) v.playbackRate = msg.rate; break;
     case "quality": setQuality(msg.q); break;
     case "isolate": setIsolation(msg.on); break;
@@ -425,6 +428,8 @@ send("hello", { url: location.href, ua: navigator.userAgent, w: window.innerWidt
 if (location.hostname.startsWith("consent.")) send("consent", { kind: "redirect", url: location.href });
 
 let hookedVideo = null;
+// Set from the page data: a live stream, whose time messages say whether it is at the live edge.
+let liveStream = false;
 let qualityReported = false;
 let endReported = false;
 function reportEnded(source) {
@@ -459,7 +464,7 @@ function hookVideo(v) {
     const now = Date.now();
     if (now - lastTimeSent < 1000) return;
     lastTimeSent = now;
-    send("time", { pos: v.currentTime, dur: v.duration, rate: v.playbackRate, paused: v.paused, ad: adShowing });
+    send("time", { pos: v.currentTime, dur: v.duration, rate: v.playbackRate, paused: v.paused, ad: adShowing, head: liveStream ? api("isAtLiveHead") === true : undefined });
   });
 }
 

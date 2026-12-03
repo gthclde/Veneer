@@ -3,6 +3,7 @@ package io.github.gthclde.veneer.feed
 import io.github.gthclde.veneer.web.ChannelPage
 import io.github.gthclde.veneer.web.LiveInfo
 import io.github.gthclde.veneer.web.PageParsers
+import io.github.gthclde.veneer.web.RemoteVideo
 import io.github.gthclde.veneer.web.SearchItem
 import io.github.gthclde.veneer.web.SearchPage
 import io.github.gthclde.veneer.web.WebClient
@@ -63,6 +64,15 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
             val data = PageParsers.initialData(html) ?: throw noPageData("channel page", html)
             (PageParsers.channelPage(data) ?: throw IOException("Channel page not understood"))
                 .copy(client = PageParsers.webClient(html))
+        }
+    }
+
+    /** The channel's Live tab: its streams, the ones on air now first and marked live. */
+    suspend fun channelLive(channelId: String): List<RemoteVideo> = withContext(Dispatchers.IO) {
+        get("https://www.youtube.com/channel/$channelId/streams", pageLanguage()) { body ->
+            val html = body.string()
+            val data = PageParsers.initialData(html) ?: throw noPageData("channel live tab", html)
+            (PageParsers.channelPage(data) ?: throw IOException("Channel live tab not understood")).videos
         }
     }
 

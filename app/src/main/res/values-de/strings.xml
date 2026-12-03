@@ -297,4 +297,5 @@
     <string name="settings_adapter_confirm_on">Einschalten</string>
     <string name="diagnostics_draw_in_background">Video im Hintergrund weiter zeichnen</string>
     <string name="diagnostics_draw_in_background_hint">Das Verhalten vor 0.20.1, zum Vergleichen: das Log zeigt im Hintergrund jede Minute die verbrauchte CPU-Zeit. Gilt ab dem nächsten Verlassen der App.</string>
+    <string name="player_go_live">Zur Live-Position springen</string>
 </resources>

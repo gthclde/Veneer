@@ -23,7 +23,8 @@ sealed interface PageEvent {
         val details: VideoDetails?,
     ) : PageEvent
 
-    data class Progress(val positionSec: Double?, val durationSec: Double?, val rate: Float, val paused: Boolean) : PageEvent
+    /** [atLiveHead]: for live streams, whether playback is at the live edge; null for other videos. */
+    data class Progress(val positionSec: Double?, val durationSec: Double?, val rate: Float, val paused: Boolean, val atLiveHead: Boolean? = null) : PageEvent
     data class Started(val positionSec: Double?) : PageEvent
     data object Ended : PageEvent
 
@@ -135,6 +136,9 @@ class PlaySession(
     fun pause() = command("pause")
     fun seekTo(seconds: Double) = command("seek") { put("to", seconds) }
     fun seekBy(seconds: Double) = command("seekBy") { put("by", seconds) }
+
+    /** Live streams: back to the live edge. */
+    fun seekLive() = command("seekLive")
     fun setRate(rate: Float) = command("speed") { put("rate", rate.toDouble()) }
     fun setQuality(quality: String) = command("quality") { put("q", quality) }
 
@@ -234,6 +238,7 @@ class PlaySession(
         durationSec = msg.finite("dur"),
         rate = msg.optDouble("rate", 1.0).toFloat(),
         paused = msg.optBoolean("paused"),
+        atLiveHead = if (msg.has("head")) msg.optBoolean("head") else null,
     )
 
     private fun JSONObject.finite(key: String): Double? = optDouble(key).takeIf { it.isFinite() }
