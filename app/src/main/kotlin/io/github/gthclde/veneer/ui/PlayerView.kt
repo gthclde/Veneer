@@ -400,11 +400,11 @@ private fun CaptionsButton(player: PlayerController, tracks: List<CaptionTrack>,
 private fun SpeedButton(player: PlayerController, rate: Float, open: Boolean, onOpenChange: (Boolean) -> Unit) {
     Box {
         TextButton(onClick = { onOpenChange(true) }) {
-            Text(stringResource(R.string.player_speed_value, formatRate(rate)), color = Color.White)
+            Text(stringResource(R.string.player_speed_value, formatRate(rate, textLocale())), color = Color.White)
         }
         DropdownMenu(expanded = open, onDismissRequest = { onOpenChange(false) }) {
             SPEEDS.forEach { speed ->
-                ChoiceItem(stringResource(R.string.player_speed_value, formatRate(speed)), selected = speed == rate) {
+                ChoiceItem(stringResource(R.string.player_speed_value, formatRate(speed, textLocale())), selected = speed == rate) {
                     player.setRate(speed); onOpenChange(false)
                 }
             }
@@ -626,9 +626,9 @@ internal fun formatTime(seconds: Double): String {
     return if (h > 0) String.format(Locale.ROOT, "%d:%02d:%02d", h, m, s) else String.format(Locale.ROOT, "%d:%02d", m, s)
 }
 
-/** 1 → "1.0", 1.25 → "1.25", with the user's decimal separator. */
-private fun formatRate(rate: Float): String =
-    NumberFormat.getNumberInstance().apply {
+/** 1 → "1.0", 1.25 → "1.25" ("1,25" with German texts). */
+private fun formatRate(rate: Float, locale: Locale): String =
+    NumberFormat.getNumberInstance(locale).apply {
         minimumFractionDigits = 1
         maximumFractionDigits = 2
     }.format(rate)

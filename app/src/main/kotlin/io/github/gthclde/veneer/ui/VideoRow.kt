@@ -29,7 +29,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -43,6 +42,7 @@ import io.github.gthclde.veneer.R
 import io.github.gthclde.veneer.data.db.LiveStatus
 import io.github.gthclde.veneer.data.db.VideoEntity
 import io.github.gthclde.veneer.web.RemoteVideo
+import java.util.Locale
 
 /** Thumbnail of a video, from YouTube's image server (no cookies are sent). */
 fun thumbnailUrl(videoId: String) = "https://i.ytimg.com/vi/$videoId/mqdefault.jpg"
@@ -182,10 +182,18 @@ fun RemoteVideo.metaLine(): String? =
     listOfNotNull(viewsText, publishedText).joinToString(" · ").ifEmpty { null }
 
 /** "4 hours ago", in the device language. */
-/** "4.9M views" ("4,9 Mio. Aufrufe"): short numbers in the device's language, for lists. */
+/**
+ * The locale numbers are written in: the language the app's texts are shown in, without the
+ * device's region. With English texts and a German region, Android would write "4,9M views";
+ * this gives "4.9M views", and "4,9 Mio. Aufrufe" with German texts.
+ */
+@Composable
+fun textLocale(): Locale = Locale.forLanguageTag(stringResource(R.string.text_language))
+
+/** "4.9M views" ("4,9 Mio. Aufrufe"): short numbers, for lists. */
 @Composable
 fun compactViews(count: Long): String {
-    val short = CompactDecimalFormat.getInstance(LocalLocale.current.platformLocale, CompactDecimalFormat.CompactStyle.SHORT).format(count)
+    val short = CompactDecimalFormat.getInstance(textLocale(), CompactDecimalFormat.CompactStyle.SHORT).format(count)
     return pluralStringResource(R.plurals.video_views, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), short)
 }
 

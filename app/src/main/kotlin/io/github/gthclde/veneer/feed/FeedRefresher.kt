@@ -108,8 +108,13 @@ class FeedRefresher(
         }
     }
 
-    /** Starts [refreshChannel] in the app's own scope (right after subscribing). */
+    /**
+     * Starts [refreshChannel] in the app's own scope (right after subscribing). The channel's
+     * Live tab is read whenever it was last read: unsubscribing took its streams out of the feed,
+     * and streams that started long ago come back only from there.
+     */
     fun startChannel(channelId: String) {
+        liveTabChecks.forget(channelId)
         scope.launch { refreshChannel(channelId) }
     }
 

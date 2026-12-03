@@ -277,6 +277,8 @@
         <item quantity="other">%1$d earlier searches</item>
     </plurals>
 
+    <!-- The language of this file (BCP 47), for writing numbers to match the texts. -->
+    <string name="text_language">en</string>
     <!-- Live streams -->
     <string name="feed_live_now">Live now</string>
     <string name="feed_streams_tab">Streams</string>

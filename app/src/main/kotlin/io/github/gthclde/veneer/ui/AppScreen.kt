@@ -422,7 +422,7 @@ private fun ShareButton(videoId: String, title: String?, positionSec: () -> Long
 private fun VideoFacts(details: VideoDetails) {
     val parts = listOfNotNull(
         details.viewCount?.let { count ->
-            pluralStringResource(R.plurals.video_views, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), NumberFormat.getIntegerInstance().format(count))
+            pluralStringResource(R.plurals.video_views, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), NumberFormat.getIntegerInstance(textLocale()).format(count))
         },
         details.publishDate?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
     )

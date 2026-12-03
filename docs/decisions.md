@@ -666,6 +666,14 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
     channels) and shown in place of the date. It is cleared once a stream is no longer live.
   - Schema 4 adds `videos.view_count` and `videos.live_viewers` (auto-migration, tested from
     schema 3). Smoke test: RSS entries have views, Lofi Girl's streams have viewer text.
+  - *Numbers follow the text language (owner: "4,9M views" in English).* Android formats
+    numbers for the device's locale, region included: English texts with a German region gave
+    a decimal comma. View counts, speeds and the player's view count now use the language the
+    app's texts are in (`text_language` in each strings file), without the region.
+  - *Fixed: streams gone after subscribing again (owner's test).* Unsubscribing takes a
+    channel's streams out of the feed, but the time its Live tab was last read stayed, so the
+    tab was not read again for up to 2 h, and streams that started long ago (Lofi Girl's)
+    came back only then. Subscribing now makes the Live tab due at once.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
