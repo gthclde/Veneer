@@ -650,6 +650,22 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   snippet for the views. Caught in the build container (one of six searches); the result is
   now a test fixture (`search-lockup.json`). The parser reads the name from the avatar stack,
   views and age from the same row, and skips snippet rows; the earlier layouts are unchanged.
+- **2026-12-03 — Streams tab and counts in the feed (owner's request).**
+  - *Streams tab:* "Live now" (on air, newest start first) and "Upcoming" (soonest first) share
+    one tab next to Videos and Shorts, replacing the Upcoming tab and the "Live now" group on
+    top of the Videos feed (owner: collapsible group or its own tab; a tab, as with Upcoming
+    before). The chip counts both ("Streams (3)") and has a neon dot while something is on
+    air. The switch is now "Show streams tab" (default on; the earlier "Show upcoming streams"
+    choice carries over). With it off, streams on air are not shown in the feed at all.
+  - *Views:* the RSS feeds (channel feed and the UULF/UUSH lists) carry each entry's view count
+    (`media:statistics`); it is stored with the video and shown in feed rows as "4.9M views ·
+    2 days ago", short and in the device's language (`CompactDecimalFormat`). Videos that no
+    feed lists any more keep their last count; videos only known from elsewhere show none.
+  - *Viewers:* the channel's Live tab gives each stream on air YouTube's own viewer wording
+    ("11K watching", page language); it is stored when the tab is read (every 2 h for streaming
+    channels) and shown in place of the date. It is cleared once a stream is no longer live.
+  - Schema 4 adds `videos.view_count` and `videos.live_viewers` (auto-migration, tested from
+    schema 3). Smoke test: RSS entries have views, Lofi Girl's streams have viewer text.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

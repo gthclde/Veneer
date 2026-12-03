@@ -125,4 +125,37 @@ class MigrationTest {
             File(file.path + "-shm").delete()
         }
     }
+
+    @Test
+    fun version3To4AddsCountsAndKeepsStreams() = runTest {
+        val file = File.createTempFile("veneer-v3", ".db").also { it.delete() }
+        try {
+            createFromSchema(
+                3, file,
+                listOf(
+                    "INSERT INTO videos (id, title, channel_id, channel_name, published_at, is_live, updated_at, live_status, live_start_at) VALUES ('a', 'A', 'UC1', 'One', 10, 0, 0, NULL, NULL)",
+                    "INSERT INTO videos (id, title, channel_id, channel_name, published_at, is_live, updated_at, live_status, live_start_at) VALUES ('s', 'S', 'UC1', 'One', 20, 1, 0, 'live', 15)",
+                    "INSERT INTO subscriptions (channel_id, name, subscribed_at, refresh_failures) VALUES ('UC1', 'One', 0, 0)",
+                    "INSERT INTO feed_entries (video_id, channel_id, fetched_at) VALUES ('a', 'UC1', 0)",
+                    "INSERT INTO feed_entries (video_id, channel_id, fetched_at) VALUES ('s', 'UC1', 0)",
+                ),
+            )
+            val db = open(file)
+            try {
+                val subscriptions = SubscriptionRepository(db, FakeClock())
+                val feed = subscriptions.observeFeed().first().single()
+                assertEquals("a", feed.video.id)
+                assertNull(feed.video.viewCount)
+                val live = subscriptions.observeLiveNow().first().single()
+                assertEquals("s", live.video.id)
+                assertNull(live.video.liveViewers)
+            } finally {
+                db.close()
+            }
+        } finally {
+            file.delete()
+            File(file.path + "-wal").delete()
+            File(file.path + "-shm").delete()
+        }
+    }
 }

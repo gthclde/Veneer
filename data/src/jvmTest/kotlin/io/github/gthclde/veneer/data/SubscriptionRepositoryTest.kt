@@ -9,6 +9,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SubscriptionRepositoryTest {
@@ -230,5 +231,35 @@ class SubscriptionRepositoryTest {
         repo.subscribe("A", "Alpha")
         repo.storeFeed("A", listOf(video("a1", "A", publishedAt = 10)))
         assertFalse(repo.hasStreams("A"))
+    }
+
+    @Test
+    fun viewCountsStayWhenANewerSourceHasNone() = runTest {
+        repo.subscribe("A", "Alpha")
+        repo.storeFeed("A", listOf(video("a1", "A", publishedAt = 10).copy(viewCount = 4_900_000)))
+        // The videos list (UULF) or a playlist may list it again without a count.
+        repo.storeFeed("A", listOf(video("a1", "A", publishedAt = 10)))
+        assertEquals(4_900_000L, repo.observeFeed().first().single().video.viewCount)
+
+        repo.storeFeed("A", listOf(video("a1", "A", publishedAt = 10).copy(viewCount = 5_000_000)))
+        assertEquals(5_000_000L, repo.observeFeed().first().single().video.viewCount)
+    }
+
+    @Test
+    fun liveViewersFollowTheLiveTabAndGoWhenTheStreamEnds() = runTest {
+        repo.subscribe("A", "Alpha")
+        repo.storeFeed("A", listOf(video("s1", "A", publishedAt = 10)))
+        repo.storeLiveNow("A", listOf(video("radio", "A").copy(liveViewers = "11K watching"), video("s1", "A").copy(liveViewers = "52 watching")))
+        assertEquals(
+            mapOf("radio" to "11K watching", "s1" to "52 watching"),
+            repo.observeLiveNow().first().associate { it.video.id to it.video.liveViewers },
+        )
+
+        repo.storeLiveNow("A", listOf(video("s1", "A").copy(liveViewers = "60 watching")))
+
+        assertEquals("60 watching", repo.observeLiveNow().first().single().video.liveViewers)
+        // Now s1 has ended too: it stays in the feed as a past stream, without a viewer count.
+        repo.storeLiveNow("A", emptyList())
+        assertNull(repo.observeFeed().first().single { it.video.id == "s1" }.video.liveViewers)
     }
 }

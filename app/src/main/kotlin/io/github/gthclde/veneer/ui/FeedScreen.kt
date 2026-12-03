@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.DropdownMenu
@@ -46,6 +48,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
@@ -85,7 +88,7 @@ fun FeedScreen(
     var showShorts by remember { mutableStateOf(settings.showShorts) }
     var hideWatched by remember { mutableStateOf(settings.hideWatched) }
     var showHidden by rememberSaveable { mutableStateOf(false) }
-    var showUpcoming by remember { mutableStateOf(settings.showUpcoming) }
+    var showStreams by remember { mutableStateOf(settings.showStreams) }
     val live by remember(hideWatched, showHidden) { subscriptions.observeLiveNow(hideWatched, showHidden) }.collectAsState(initial = emptyList())
     val upcoming by remember(hideWatched, showHidden) { subscriptions.observeUpcoming(hideWatched, showHidden) }.collectAsState(initial = emptyList())
     var tab by rememberSaveable { mutableStateOf(FeedTab.Videos) }
@@ -111,16 +114,21 @@ fun FeedScreen(
                     modifier = Modifier.padding(start = 8.dp),
                 )
             }
-            // Scheduled streams have their own tab (owner's choice), not a group above the feed.
-            if (showUpcoming) {
+            // Streams on air and scheduled ones share a tab (owner's choice), not groups above
+            // the feed; a dot on the tab says something is on air.
+            if (showStreams) {
+                val count = live.size + upcoming.size
                 FilterChip(
-                    selected = tab == FeedTab.Upcoming,
-                    onClick = { tab = FeedTab.Upcoming },
+                    selected = tab == FeedTab.Streams,
+                    onClick = { tab = FeedTab.Streams },
                     label = {
                         Text(
-                            if (upcoming.isEmpty()) stringResource(R.string.feed_upcoming_tab)
-                            else pluralStringResource(R.plurals.feed_upcoming, upcoming.size, upcoming.size),
+                            if (count == 0) stringResource(R.string.feed_streams_tab)
+                            else pluralStringResource(R.plurals.feed_streams, count, count),
                         )
+                    },
+                    leadingIcon = if (live.isEmpty()) null else {
+                        { Box(Modifier.size(8.dp).clip(CircleShape).background(Neon)) }
                     },
                     modifier = Modifier.padding(start = 8.dp),
                 )
@@ -143,15 +151,16 @@ fun FeedScreen(
                         settings.hideWatched = on
                     },
                     MenuSwitch(stringResource(R.string.feed_show_hidden), showHidden) { showHidden = it },
-                    MenuSwitch(stringResource(R.string.feed_show_upcoming), showUpcoming) { on ->
-                        showUpcoming = on
-                        settings.showUpcoming = on
-                        if (!on && tab == FeedTab.Upcoming) tab = FeedTab.Videos
+                    MenuSwitch(stringResource(R.string.feed_show_streams), showStreams) { on ->
+                        showStreams = on
+                        settings.showStreams = on
+                        if (!on && tab == FeedTab.Streams) tab = FeedTab.Videos
                     },
                 ),
             )
         }
         // One feed row with its swipes and menu; used by the live, upcoming and main lists.
+        // Without [details] the row says "4.9M views · 2 days ago".
         val rowFor: @Composable LazyItemScope.(FeedItem, String?) -> Unit = { entry, details ->
             val toggleHidden = {
                 scope.launch { if (entry.hidden) subscriptions.showInFeed(entry.video.id) else subscriptions.hideFromFeed(entry.video.id) }
@@ -174,7 +183,7 @@ fun FeedScreen(
                     onPlay = { player.playNow(listOf(player.queueItem(entry.video))) },
                     onPlayNext = { player.playNext(listOf(player.queueItem(entry.video))) },
                     onEnqueue = { player.enqueue(listOf(player.queueItem(entry.video))) },
-                    metaLine = details ?: entry.video.publishedAt?.let(::relativeAge),
+                    metaLine = details ?: feedFacts(entry.video),
                     onOpenChannel = entry.video.channelId?.let { id -> { onOpenChannel(id, entry.video.channelName) } },
                     watched = entry.watched,
                     dimmed = entry.hidden,
@@ -213,13 +222,13 @@ fun FeedScreen(
                         )
                     }
                 }
-                val shown = if (tab == FeedTab.Upcoming) upcoming else items
+                val shown = if (tab == FeedTab.Streams) live + upcoming else items
                 if (feed != null && shown.isEmpty()) {
                     item {
                         Box(Modifier.padding(24.dp)) {
                             val empty = when {
                                 channels.isNullOrEmpty() -> R.string.feed_empty_no_subscriptions
-                                tab == FeedTab.Upcoming -> R.string.feed_upcoming_empty
+                                tab == FeedTab.Streams -> R.string.feed_streams_empty
                                 shortsFeed -> R.string.feed_shorts_empty
                                 else -> R.string.feed_empty
                             }
@@ -227,17 +236,22 @@ fun FeedScreen(
                         }
                     }
                 }
-                if (tab == FeedTab.Upcoming) {
-                    items(upcoming, key = { "upcoming:" + it.video.id }, contentType = { "video" }) { entry ->
-                        rowFor(entry, startsLine(entry.video))
+                if (tab == FeedTab.Streams) {
+                    // On air first ("11K watching"), then the scheduled ones, soonest first.
+                    if (live.isNotEmpty()) {
+                        item(key = "live-header") { SectionHeader(stringResource(R.string.feed_live_now)) }
+                        items(live, key = { "live:" + it.video.id }, contentType = { "video" }) { entry ->
+                            rowFor(entry, entry.video.liveViewers ?: entry.video.liveStartAt?.let(::relativeAge) ?: "")
+                        }
+                    }
+                    if (upcoming.isNotEmpty()) {
+                        if (live.isNotEmpty()) item(key = "streams-divider") { HorizontalDivider() }
+                        item(key = "upcoming-header") { SectionHeader(stringResource(R.string.video_upcoming)) }
+                        items(upcoming, key = { "upcoming:" + it.video.id }, contentType = { "video" }) { entry ->
+                            rowFor(entry, startsLine(entry.video))
+                        }
                     }
                 } else {
-                    // On air now: on top of the videos feed while it lasts.
-                    if (tab == FeedTab.Videos && live.isNotEmpty()) {
-                        item(key = "live-header") { SectionHeader(stringResource(R.string.feed_live_now)) }
-                        items(live, key = { "live:" + it.video.id }, contentType = { "video" }) { entry -> rowFor(entry, null) }
-                        item(key = "live-divider") { HorizontalDivider() }
-                    }
                     items(items, key = { it.video.id }, contentType = { "video" }) { entry -> rowFor(entry, null) }
                 }
             }
@@ -331,12 +345,19 @@ fun PlayerController.queueItem(video: VideoEntity): QueueItem =
     newItem(video.id, title = video.title, channelName = video.channelName, durationSeconds = video.durationSeconds)
 
 /** The tabs above the feed. */
-private enum class FeedTab { Videos, Shorts, Upcoming }
+private enum class FeedTab { Videos, Shorts, Streams }
 
 @Composable
 private fun SectionHeader(title: String) {
     Text(title, style = MaterialTheme.typography.titleSmall, color = NeonText, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
 }
+
+/** "4.9M views · 2 days ago", leaving out what is not known. */
+@Composable
+private fun feedFacts(video: VideoEntity): String? =
+    listOfNotNull(video.viewCount?.let { compactViews(it) }, video.publishedAt?.let(::relativeAge))
+        .joinToString(" · ")
+        .ifEmpty { null }
 
 /** "Starts Sat 29 Nov, 16:25" for a scheduled stream, in the device's time zone. */
 @Composable

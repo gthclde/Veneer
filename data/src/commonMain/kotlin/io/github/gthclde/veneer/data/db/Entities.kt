@@ -32,6 +32,13 @@ data class VideoEntity(
     @ColumnInfo(name = "live_status") val liveStatus: String? = null,
     /** When the stream starts or started (epoch ms), from the video's page. Schema 3. */
     @ColumnInfo(name = "live_start_at") val liveStartAt: Long? = null,
+    /** Views as the channel's RSS feed counts them; null where no feed listed the video. Schema 4. */
+    @ColumnInfo(name = "view_count") val viewCount: Long? = null,
+    /**
+     * For streams on air: YouTube's own viewer wording from the channel's Live tab, already in
+     * the page language ("11K watching"); null otherwise. Schema 4.
+     */
+    @ColumnInfo(name = "live_viewers") val liveViewers: String? = null,
 ) {
     /** Newer information wins, but nothing already known is replaced by "unknown". */
     fun mergedWith(newer: VideoEntity): VideoEntity = newer.copy(
@@ -42,6 +49,8 @@ data class VideoEntity(
         isShort = newer.isShort ?: isShort,
         liveStatus = newer.liveStatus ?: liveStatus,
         liveStartAt = newer.liveStartAt ?: liveStartAt,
+        viewCount = newer.viewCount ?: viewCount,
+        liveViewers = newer.liveViewers ?: liveViewers,
     )
 }
 

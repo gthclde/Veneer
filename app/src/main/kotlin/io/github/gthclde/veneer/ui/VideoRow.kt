@@ -1,5 +1,6 @@
 package io.github.gthclde.veneer.ui
 
+import android.icu.text.CompactDecimalFormat
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,7 +29,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -179,6 +182,13 @@ fun RemoteVideo.metaLine(): String? =
     listOfNotNull(viewsText, publishedText).joinToString(" · ").ifEmpty { null }
 
 /** "4 hours ago", in the device language. */
+/** "4.9M views" ("4,9 Mio. Aufrufe"): short numbers in the device's language, for lists. */
+@Composable
+fun compactViews(count: Long): String {
+    val short = CompactDecimalFormat.getInstance(LocalLocale.current.platformLocale, CompactDecimalFormat.CompactStyle.SHORT).format(count)
+    return pluralStringResource(R.plurals.video_views, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), short)
+}
+
 fun relativeAge(epochMillis: Long): String =
     DateUtils.getRelativeTimeSpanString(epochMillis, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
 

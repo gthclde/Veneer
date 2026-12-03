@@ -69,6 +69,7 @@ class YouTubeSmokeTest {
             assertTrue("title", it.title.isNotBlank())
             assertTrue("published", (it.publishedAt ?: 0) > 1_500_000_000_000L)
             assertTrue("short or not is known", it.isShort != null)
+            assertTrue("views", (it.views ?: -1) >= 0)
         }
     }
 
@@ -78,6 +79,7 @@ class YouTubeSmokeTest {
         val videos = live { http.fetchPlaylistFeed("UULF$suffix") }
         assertTrue("videos list", videos.entries.size >= 5)
         assertTrue("videos list has no Shorts", videos.entries.none { it.isShort == true })
+        assertTrue("videos list has views", videos.entries.all { (it.views ?: -1) >= 0 })
         val shorts = live { http.fetchPlaylistFeed("UUSH$suffix") }
         assertTrue("shorts list", shorts.entries.isNotEmpty())
         assertTrue("shorts list has only Shorts", shorts.entries.all { it.isShort == true })
@@ -127,6 +129,8 @@ class YouTubeSmokeTest {
         val onAir = streams.filter { it.isLive }
         assertTrue("streams on air: ${onAir.size} of ${streams.size}", onAir.isNotEmpty())
         assertTrue("titles", onAir.all { it.title.isNotBlank() })
+        // Shown in the feed's Streams tab ("11K watching").
+        assertTrue("viewers: ${onAir.map { it.viewsText }}", onAir.all { !it.viewsText.isNullOrBlank() })
     }
 
     @Test

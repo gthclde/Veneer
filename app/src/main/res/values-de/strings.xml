@@ -271,18 +271,18 @@
 
     <!-- Live streams -->
     <string name="feed_live_now">Jetzt live</string>
-    <string name="feed_upcoming_tab">Geplant</string>
-    <string name="feed_upcoming_empty">Keine geplanten Streams deiner Abos.</string>
-    <string name="feed_show_upcoming">Geplante Streams zeigen</string>
+    <string name="feed_streams_tab">Streams</string>
+    <string name="feed_streams_empty">Keine laufenden oder geplanten Streams deiner Abos.</string>
+    <string name="feed_show_streams">Streams-Tab zeigen</string>
     <string name="video_upcoming">Geplant</string>
     <string name="stream_starts">Beginnt %1$s</string>
     <plurals name="import_skipped">
         <item quantity="one">%1$d Eintrag anderer Dienste (SoundCloud, PeerTube, …) ausgelassen.</item>
         <item quantity="other">%1$d Einträge anderer Dienste (SoundCloud, PeerTube, …) ausgelassen.</item>
     </plurals>
-    <plurals name="feed_upcoming">
-        <item quantity="one">Geplant (%1$d)</item>
-        <item quantity="other">Geplant (%1$d)</item>
+    <plurals name="feed_streams">
+        <item quantity="one">Streams (%1$d)</item>
+        <item quantity="other">Streams (%1$d)</item>
     </plurals>
     <string name="settings_updates">Aktualisierungen</string>
     <string name="settings_adapter_updates">Adapter-Aktualisierungen</string>

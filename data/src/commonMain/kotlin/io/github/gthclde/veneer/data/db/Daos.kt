@@ -18,8 +18,15 @@ interface VideoDao {
     @Upsert
     suspend fun upsert(videos: List<VideoEntity>)
 
-    @Query("UPDATE videos SET live_status = :status, live_start_at = COALESCE(:startAt, live_start_at), is_live = (:status = 'live'), updated_at = :at WHERE id = :id")
+    /** Viewer counts belong to streams on air: they are cleared for any other state. */
+    @Query(
+        "UPDATE videos SET live_status = :status, live_start_at = COALESCE(:startAt, live_start_at), is_live = (:status = 'live'), " +
+            "live_viewers = CASE WHEN :status = 'live' THEN live_viewers END, updated_at = :at WHERE id = :id",
+    )
     suspend fun setLiveStatus(id: String, status: String, startAt: Long?, at: Long)
+
+    @Query("UPDATE videos SET live_viewers = :viewers WHERE id = :id")
+    suspend fun setLiveViewers(id: String, viewers: String?)
 
     /** Streams of [channelId] whose state can still change (upcoming or live). */
     @Query("SELECT * FROM videos WHERE channel_id = :channelId AND live_status IN ('upcoming', 'live')")

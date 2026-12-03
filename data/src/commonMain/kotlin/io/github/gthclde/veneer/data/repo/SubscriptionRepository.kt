@@ -50,7 +50,7 @@ class SubscriptionRepository(
      * they are stored as live streams in the channel's feed. Streams of the channel stored as
      * live that the tab no longer shows have ended; those the RSS feed never dated (24/7
      * streams that started long ago) leave the feed. Titles of known videos are kept, as page
-     * titles can be translated.
+     * titles can be translated; viewer counts ([VideoEntity.liveViewers]) are replaced.
      */
     suspend fun storeLiveNow(channelId: String, onAir: List<VideoEntity>) {
         val now = clock.nowMillis()
@@ -58,6 +58,7 @@ class SubscriptionRepository(
             val known = db.videos().getAll(onAir.map { it.id }).associateBy { it.id }
             db.videos().upsert(onAir.filter { it.id !in known }.map { it.copy(liveStatus = LiveStatus.LIVE, isLive = true) })
             known.keys.forEach { db.videos().setLiveStatus(it, LiveStatus.LIVE, null, now) }
+            onAir.forEach { db.videos().setLiveViewers(it.id, it.liveViewers) }
             db.feed().upsert(onAir.map { FeedEntryEntity(it.id, channelId, fetchedAt = now) })
             val ids = onAir.map { it.id }.toSet()
             for (stream in db.videos().liveStreams(channelId)) {

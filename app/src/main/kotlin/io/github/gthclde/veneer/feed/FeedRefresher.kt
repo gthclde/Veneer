@@ -156,6 +156,7 @@ class FeedRefresher(
                 channelName = feed.channelName,
                 publishedAt = it.publishedAt,
                 isShort = it.isShort,
+                viewCount = it.views,
                 updatedAt = now,
             )
         }
@@ -240,7 +241,15 @@ class FeedRefresher(
         if (budget.getAndDecrement() <= 0) return false
         return try {
             val onAir = http.channelLive(channelId).filter { it.isLive }.map { live ->
-                VideoEntity(id = live.id, title = live.title, channelId = channelId, channelName = live.channelName ?: channelName, isLive = true, updatedAt = now)
+                VideoEntity(
+                    id = live.id,
+                    title = live.title,
+                    channelId = channelId,
+                    channelName = live.channelName ?: channelName,
+                    isLive = true,
+                    liveViewers = live.viewsText,
+                    updatedAt = now,
+                )
             }
             subscriptions.storeLiveNow(channelId, onAir)
             liveTabChecks.checked(channelId, now)
