@@ -62,6 +62,34 @@ async function countCookies() {
   return result;
 }
 
+// The page script (content.js, everything that knows YouTube's pages) is registered here, not
+// in the manifest, so the app can choose it: the built-in file, or a downloaded and verified
+// adapter update (its text). A new registration applies to pages opened afterwards; every
+// video is a new page. If the app does not answer soon, or registering its choice fails, the
+// built-in file is used, so a page never runs without the adapter.
+let registered = null;
+let registering = Promise.resolve();
+function useAdapter(code, label) {
+  registering = registering.then(async () => {
+    const options = (js) => ({ matches: ["*://*.youtube.com/*"], js, runAt: "document_start", allFrames: false });
+    try { if (registered) await registered.unregister(); } catch (e) { /* already gone */ }
+    registered = null;
+    try {
+      registered = await browser.contentScripts.register(options(code ? [{ code }] : [{ file: "content.js" }]));
+      return { label, ok: true };
+    } catch (e) {
+      try {
+        registered = await browser.contentScripts.register(options([{ file: "content.js" }]));
+        return { label, ok: false, error: String(e), used: "built in" };
+      } catch (e2) {
+        return { label, ok: false, error: String(e), fallbackError: String(e2) };
+      }
+    }
+  });
+  return registering;
+}
+setTimeout(() => { if (!registered) useAdapter(null, "built in (the app did not choose)"); }, 5000);
+
 // The app may register its side of the port a moment after this script starts, in which
 // case the first connection is dropped. Retry until it holds.
 let attempts = 0;
@@ -71,6 +99,8 @@ function connect() {
   port.onMessage.addListener(async (msg) => {
     if (msg.cmd === "cookieCount") {
       port.postMessage(clean({ type: "cookieCount", tag: msg.tag, ...(await countCookies()) }));
+    } else if (msg.cmd === "useAdapter") {
+      port.postMessage(clean({ type: "adapterRegistered", ...(await useAdapter(msg.code || null, msg.label)) }));
     } else if (msg.cmd === "presetConsent") {
       presetConsent = !!msg.on;
       port.postMessage(clean({ type: "presetConsent", on: presetConsent }));

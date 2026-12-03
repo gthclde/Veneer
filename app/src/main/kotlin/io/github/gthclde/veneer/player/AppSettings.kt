@@ -62,6 +62,23 @@ class AppSettings(context: Context) : PrivacySettings {
             prefs.edit { putString(KEY_TAB_ORDER, value.joinToString(",") { it.name }) }
         }
 
+    /**
+     * Downloads signed fixes for the YouTube adapter (adapter/AdapterUpdates). Off by default:
+     * downloaded code only with the user's explicit consent (F-Droid policy).
+     */
+    var remoteAdapterUpdates: Boolean
+        get() = prefs.getBoolean(KEY_REMOTE_ADAPTER, false)
+        set(value) = prefs.edit { putBoolean(KEY_REMOTE_ADAPTER, value) }
+
+    var adapterLastCheck: Long
+        get() = prefs.getLong(KEY_ADAPTER_LAST_CHECK, 0)
+        set(value) = prefs.edit { putLong(KEY_ADAPTER_LAST_CHECK, value) }
+
+    /** A downloaded adapter version under which videos did not start; never used again. */
+    var adapterBadVersion: Long
+        get() = prefs.getLong(KEY_ADAPTER_BAD, -1)
+        set(value) = prefs.edit { putLong(KEY_ADAPTER_BAD, value) }
+
     /** Plays a video's original audio track when it has several (dubs); owner's rule, default on. */
     var preferOriginalAudio: Boolean
         get() = prefs.getBoolean(KEY_PREFER_ORIGINAL, true)
@@ -147,6 +164,9 @@ class AppSettings(context: Context) : PrivacySettings {
     companion object {
         const val AUDIO_ORIGINAL = "original"
         private const val KEY_TAB_ORDER = "tab_order"
+        private const val KEY_REMOTE_ADAPTER = "remote_adapter_updates"
+        private const val KEY_ADAPTER_LAST_CHECK = "adapter_last_check"
+        private const val KEY_ADAPTER_BAD = "adapter_bad_version"
         private const val KEY_WATCH_HISTORY = "watch_history"
         private const val KEY_RESUME = "resume_playback"
         private const val KEY_SEARCH_HISTORY = "search_history"

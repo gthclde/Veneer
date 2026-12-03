@@ -2,9 +2,11 @@
   "manifest_version": 2,
   "name": "Veneer adapter",
   "description": "Everything YouTube-specific: player isolation, player control and page-data parsing.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "browser_specific_settings": {
-    "gecko": { "id": "adapter@veneer.gthclde.github.io" }
+    "gecko": {
+      "id": "adapter@veneer.gthclde.github.io"
+    }
   },
   "permissions": [
     "nativeMessaging",
@@ -15,13 +17,9 @@
     "webRequestBlocking",
     "*://*.youtube.com/*"
   ],
-  "background": { "scripts": ["background.js"] },
-  "content_scripts": [
-    {
-      "matches": ["*://*.youtube.com/*"],
-      "js": ["content.js"],
-      "run_at": "document_start",
-      "all_frames": false
-    }
-  ]
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
+  }
 }

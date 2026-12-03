@@ -47,6 +47,8 @@ import io.github.gthclde.veneer.R
 import io.github.gthclde.veneer.feed.FeedRefresher
 import io.github.gthclde.veneer.player.AppSettings
 import io.github.gthclde.veneer.player.ThemeMode
+import io.github.gthclde.veneer.VeneerApp
+import androidx.compose.runtime.collectAsState
 
 /** The app's settings (Phase 2 step 6). */
 @Composable
@@ -76,6 +78,11 @@ fun SettingsScreen(
     var mobileCap by remember { mutableStateOf(settings.mobileDataMaxQuality) }
     var remoteSuggestions by remember { mutableStateOf(settings.remoteSuggestions) }
     val context = LocalContext.current
+    val adapterUpdates = remember { (context.applicationContext as VeneerApp).adapterUpdates }
+    val adapterStatus by adapterUpdates.status.collectAsState()
+    var adapterUpdatesOn by remember { mutableStateOf(settings.remoteAdapterUpdates) }
+    var confirmAdapterUpdates by remember { mutableStateOf(false) }
+    var checkingAdapter by remember { mutableStateOf(false) }
     // The app's current language, observed so the page follows a language change.
     val locale = LocalConfiguration.current.locales[0]
     var confirm by remember { mutableStateOf<ClearAction?>(null) }
@@ -226,12 +233,75 @@ fun SettingsScreen(
             SectionTitle(R.string.settings_import)
             ClickRow(stringResource(R.string.settings_import_newpipe), stringResource(R.string.settings_import_newpipe_hint), onClick = onImport)
 
+            SectionTitle(R.string.settings_updates)
+            SwitchRow(stringResource(R.string.settings_adapter_updates), adapterUpdatesOn, stringResource(R.string.settings_adapter_updates_hint)) { on ->
+                if (on) {
+                    confirmAdapterUpdates = true
+                } else {
+                    adapterUpdatesOn = false
+                    adapterUpdates.setEnabled(false)
+                }
+            }
+            val inUse = adapterStatus.inUse
+            Text(
+                stringResource(if (inUse.downloaded) R.string.settings_adapter_downloaded else R.string.settings_adapter_built_in, inUse.versionName),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+            if (adapterUpdatesOn) {
+                val last = adapterStatus.lastCheck
+                Text(
+                    if (last == 0L) {
+                        stringResource(R.string.settings_adapter_never_checked)
+                    } else {
+                        stringResource(R.string.settings_adapter_last_check, relativeAge(last), adapterStatus.lastResult ?: "")
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+                TextButton(
+                    onClick = {
+                        checkingAdapter = true
+                        scope.launch {
+                            adapterUpdates.check()
+                            checkingAdapter = false
+                        }
+                    },
+                    enabled = !checkingAdapter,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                ) { Text(stringResource(R.string.settings_adapter_check_now)) }
+            }
+
             SectionTitle(R.string.settings_about)
             Text(
                 stringResource(R.string.open_diagnostics),
                 modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenDiagnostics).padding(horizontal = 16.dp, vertical = 12.dp),
             )
         }
+    }
+    if (confirmAdapterUpdates) {
+        // Explicit consent (F-Droid policy): what is downloaded, from where, and that it is not
+        // checked by F-Droid or an app store. Declining is as easy as accepting.
+        AlertDialog(
+            onDismissRequest = { confirmAdapterUpdates = false },
+            title = { Text(stringResource(R.string.settings_adapter_confirm_title)) },
+            text = { Text(stringResource(R.string.settings_adapter_confirm_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmAdapterUpdates = false
+                    adapterUpdatesOn = true
+                    adapterUpdates.setEnabled(true)
+                    checkingAdapter = true
+                    scope.launch {
+                        adapterUpdates.check()
+                        checkingAdapter = false
+                    }
+                }) { Text(stringResource(R.string.settings_adapter_confirm_on)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmAdapterUpdates = false }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
     confirm?.let { action ->
         AlertDialog(

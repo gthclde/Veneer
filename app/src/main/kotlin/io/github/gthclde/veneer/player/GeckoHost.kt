@@ -1,6 +1,7 @@
 package io.github.gthclde.veneer.player
 
 import android.content.Context
+import io.github.gthclde.veneer.adapter.AdapterScript
 import io.github.gthclde.veneer.diagnostics.DebugLog
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
@@ -40,7 +41,7 @@ private fun geckoPrefsFile(context: Context): String {
  * The one GeckoRuntime of the process, with the two built-in extensions: uBlock Origin and the
  * Veneer adapter (all YouTube-specific CSS, JS and parsing, brainstorm Q12).
  */
-class GeckoHost(context: Context) {
+class GeckoHost(context: Context, private val adapterScript: () -> AdapterScript) {
     val runtime: GeckoRuntime = GeckoRuntime.create(
         context,
         GeckoRuntimeSettings.Builder()
@@ -62,6 +63,9 @@ class GeckoHost(context: Context) {
 
     /** The adapter extension once it is installed and allowed in private sessions. */
     val adapter: StateFlow<WebExtension?> = _adapter
+
+    /** Whether the background script has registered a page script (see [useAdapterScript]). */
+    private val scriptRegistered = MutableStateFlow(false)
 
     private val _ublockVersion = MutableStateFlow<String?>(null)
     val ublockVersion: StateFlow<String?> = _ublockVersion
@@ -128,6 +132,15 @@ class GeckoHost(context: Context) {
             port.setDelegate(object : WebExtension.PortDelegate {
                 override fun onPortMessage(message: Any, port: WebExtension.Port) {
                     if (message !is JSONObject) return
+                    when (message.optString("type")) {
+                        // The background script (re)started: tell it which page script to run.
+                        "bgReady" -> useAdapterScript()
+                        "adapterRegistered" -> {
+                            DebugLog.add("adapter page script: $message")
+                            scriptRegistered.value = true
+                            return
+                        }
+                    }
                     val tag = message.optString("tag")
                     val waiting = pending.remove(tag)
                     if (waiting != null) waiting.complete(message) else onBackgroundEvent(message)
@@ -140,7 +153,26 @@ class GeckoHost(context: Context) {
         }
     }
 
-    suspend fun awaitAdapter(): WebExtension = adapter.filterNotNull().first()
+    /**
+     * The adapter, once its page script is registered: a page opened before would run without
+     * it. The background script registers the built-in one by itself after a few seconds, so
+     * this does not wait for ever.
+     */
+    suspend fun awaitAdapter(): WebExtension {
+        val ext = adapter.filterNotNull().first()
+        scriptRegistered.first { it }
+        return ext
+    }
+
+    /**
+     * Has the background script register the page script [adapterScript] chooses (the built-in
+     * one or a downloaded adapter update); it applies to the pages opened from now on.
+     */
+    fun useAdapterScript() {
+        val port = backgroundPort ?: return
+        val script = adapterScript()
+        port.postMessage(JSONObject().put("cmd", "useAdapter").put("label", script.label).put("code", script.code ?: JSONObject.NULL))
+    }
 
     /** Number of cookies in Gecko's private store, or null if the background script did not answer. */
     suspend fun privateCookieCount(): Int? {

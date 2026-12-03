@@ -144,12 +144,42 @@ jobs:
             cp "app/build/outputs/apk/release/app-$abi-release.apk" "release/Veneer-$VERSION-$abi.apk"
           done
 
+      # Remote adapter updates (app: adapter/AdapterUpdates.kt): the page script of this release,
+      # a manifest naming its SHA-256, this app's adapter protocol and the version code, and the
+      # manifest's ECDSA P-256 signature. Checked against the public key in the app, so a wrong
+      # secret fails here instead of publishing an update no app accepts.
+      - name: Sign the adapter for remote updates
+        if: steps.meta.outputs.release == 'true' && steps.signing.outputs.available == 'true'
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          ADAPTER_SIGNING_KEY: ${{ secrets.ADAPTER_SIGNING_KEY }}
+        run: |
+          if [ -z "$ADAPTER_SIGNING_KEY" ]; then
+            echo "::warning::No ADAPTER_SIGNING_KEY secret: this release carries no adapter update."
+            exit 0
+          fi
+          source=app/src/main/kotlin/io/github/gthclde/veneer/adapter/AdapterRelease.kt
+          protocol=$(sed -n 's/^const val ADAPTER_PROTOCOL = \([0-9]\+\)$/\1/p' "$source")
+          public=$(sed -n 's/^ *const val PUBLIC_KEY = "\([A-Za-z0-9+/=]\+\)"$/\1/p' "$source")
+          if [ -z "$protocol" ] || [ -z "$public" ]; then echo "::error::ADAPTER_PROTOCOL or PUBLIC_KEY not found in $source"; exit 1; fi
+          IFS=. read -r major minor patch <<< "$VERSION"
+          code=$((major * 10000 + minor * 100 + patch))
+          cp app/src/main/assets/extensions/veneer/content.js release/veneer-adapter.js
+          sha=$(sha256sum release/veneer-adapter.js | cut -d' ' -f1)
+          printf '{"protocol":%s,"version":%s,"content":"%s"}' "$protocol" "$code" "$sha" > release/veneer-adapter.json
+          printf '%s\n' "$ADAPTER_SIGNING_KEY" > "$RUNNER_TEMP/adapter-key.pem"
+          printf '%s' "$public" | base64 -d > "$RUNNER_TEMP/adapter-public.der"
+          openssl dgst -sha256 -sign "$RUNNER_TEMP/adapter-key.pem" -out release/veneer-adapter.json.sig release/veneer-adapter.json
+          rm -f "$RUNNER_TEMP/adapter-key.pem"
+          openssl dgst -sha256 -verify "$RUNNER_TEMP/adapter-public.der" -keyform DER -signature release/veneer-adapter.json.sig release/veneer-adapter.json
+          cat release/veneer-adapter.json
+
       - name: Create tag and GitHub release
         if: steps.meta.outputs.release == 'true' && steps.signing.outputs.available == 'true'
         env:
           VERSION: ${{ steps.meta.outputs.version }}
         run: |
-          gh release create "v$VERSION" release/*.apk \
+          gh release create "v$VERSION" release/* \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "Veneer $VERSION" \
