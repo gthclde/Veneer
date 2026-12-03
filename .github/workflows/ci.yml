@@ -184,3 +184,9 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "Veneer $VERSION" \
             --generate-notes
+          # Runs for several merges can finish in any order, and GitHub marks the release
+          # created last as "latest". Apps (adapter updates) and Obtainium read the latest
+          # release, so the highest version is marked, whichever run finishes last.
+          highest=$(git ls-remote --tags --refs "https://github.com/$GITHUB_REPOSITORY" 'v*' \
+            | sed 's|.*refs/tags/||' | sort -V | tail -1)
+          if [ -n "$highest" ]; then gh release edit "$highest" --repo "$GITHUB_REPOSITORY" --latest; fi
