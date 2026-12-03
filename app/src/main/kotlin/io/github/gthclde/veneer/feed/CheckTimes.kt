@@ -20,6 +20,12 @@ class CheckTimes(
         save(checkedAt.toMap())
     }
 
+    /** Makes [id] due at once (a channel subscribed again). */
+    @Synchronized
+    fun forget(id: String) {
+        if (checkedAt.remove(id) != null) save(checkedAt.toMap())
+    }
+
     companion object {
         fun inMemory() = CheckTimes(load = { emptyMap() }, save = {})
     }

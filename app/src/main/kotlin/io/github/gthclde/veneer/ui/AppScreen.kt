@@ -422,7 +422,7 @@ private fun ShareButton(videoId: String, title: String?, positionSec: () -> Long
 private fun VideoFacts(details: VideoDetails) {
     val parts = listOfNotNull(
         details.viewCount?.let { count ->
-            pluralStringResource(R.plurals.video_views, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), NumberFormat.getIntegerInstance().format(count))
+            pluralStringResource(R.plurals.video_views, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), NumberFormat.getIntegerInstance(textLocale()).format(count))
         },
         details.publishDate?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
     )
@@ -601,7 +601,7 @@ private fun MainContent(
             )
             Route.Search -> SearchScreen(search, searchHistory, watchHistory, player, openChannel, onBack = navigator::back, modifier)
             Route.Settings -> SettingsScreen(settings, player, refresher, watchHistory, searchHistory, onOpenDiagnostics, onImport, onBack = navigator::back, modifier)
-            is Route.Channel -> ChannelScreen(route.channelId, route.name, http, subscriptions, refresher, watchHistory, player, onBack = navigator::back, modifier)
+            is Route.Channel -> ChannelScreen(route.channelId, route.name, http, subscriptions, refresher, watchHistory, player, settings, onBack = navigator::back, modifier)
             is Route.Playlist -> PlaylistScreen(route.playlistId, playlists, watchHistory, player, openChannel, onBack = navigator::back, modifier)
         }
     }

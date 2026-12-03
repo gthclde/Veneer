@@ -21,9 +21,10 @@ import androidx.room3.RoomDatabaseConstructor
     ],
     // 2: watch_history.finished_at, feed_hidden (watched / not interested, issue #15).
     // 3: videos.live_status, videos.live_start_at (live streams in the feed).
-    version = 3,
+    // 4: videos.view_count, videos.live_viewers (counts in the feed).
+    version = 4,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 @ConstructedBy(VeneerDatabaseConstructor::class)
 abstract class VeneerDatabase : RoomDatabase() {

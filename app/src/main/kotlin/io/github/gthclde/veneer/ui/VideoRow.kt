@@ -1,5 +1,6 @@
 package io.github.gthclde.veneer.ui
 
+import android.icu.text.CompactDecimalFormat
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +42,7 @@ import io.github.gthclde.veneer.R
 import io.github.gthclde.veneer.data.db.LiveStatus
 import io.github.gthclde.veneer.data.db.VideoEntity
 import io.github.gthclde.veneer.web.RemoteVideo
+import java.util.Locale
 
 /** Thumbnail of a video, from YouTube's image server (no cookies are sent). */
 fun thumbnailUrl(videoId: String) = "https://i.ytimg.com/vi/$videoId/mqdefault.jpg"
@@ -174,11 +177,30 @@ fun RemoteVideo.toEntity(): VideoEntity = VideoEntity(
     updatedAt = System.currentTimeMillis(),
 )
 
-/** "8.7 million views · 2 weeks ago", leaving out what is unknown. */
+/** "8.7 million views · 2 weeks ago" or "8.3K watching", leaving out what is unknown. */
+@Composable
 fun RemoteVideo.metaLine(): String? =
-    listOfNotNull(viewsText, publishedText).joinToString(" · ").ifEmpty { null }
+    listOfNotNull(if (isLive) watchingText(viewsText) else viewsText, publishedText).joinToString(" · ").ifEmpty { null }
 
 /** "4 hours ago", in the device language. */
+/**
+ * The locale numbers are written in: the language the app's texts are shown in, without the
+ * device's region. With English texts and a German region, Android would write "4,9M views";
+ * this gives "4.9M views", and "4,9 Mio. Aufrufe" with German texts.
+ */
+@Composable
+fun textLocale(): Locale = Locale.forLanguageTag(stringResource(R.string.text_language))
+
+/** "4.9M" ("4,9 Mio."): a short number, for lists. */
+@Composable
+fun compactNumber(count: Long): String =
+    CompactDecimalFormat.getInstance(textLocale(), CompactDecimalFormat.CompactStyle.SHORT).format(count)
+
+/** "4.9M views" ("4,9 Mio. Aufrufe"). */
+@Composable
+fun compactViews(count: Long): String =
+    pluralStringResource(R.plurals.video_views, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), compactNumber(count))
+
 fun relativeAge(epochMillis: Long): String =
     DateUtils.getRelativeTimeSpanString(epochMillis, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
 

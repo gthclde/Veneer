@@ -78,6 +78,7 @@ object PageParsers {
         item["channelRenderer"]?.let { return channelRenderer(it)?.let(SearchItem::Channel) }
         item["officialCardViewModel"]?.let { return officialCard(it)?.let(SearchItem::Channel) }
         item["lockupViewModel"]?.let { return lockup(it, channel)?.let(SearchItem::Video) }
+        item["shortsLockupViewModel"]?.let { return shortsLockup(it, channel)?.let(SearchItem::Video) }
         return null
     }
 
@@ -92,7 +93,12 @@ object PageParsers {
 
     // ---- Channel -----------------------------------------------------------------------------
 
-    fun channelPage(data: JsonElement): ChannelPage? {
+    /**
+     * A channel page: header and the items of the selected tab. With [tab] (its path, "streams"),
+     * a page showing another tab has no items: YouTube answers a tab the channel does not have
+     * (Kurzgesagt has no Live tab) with the channel's Home tab.
+     */
+    fun channelPage(data: JsonElement, tab: String? = null): ChannelPage? {
         val meta = data.at("metadata", "channelMetadataRenderer")
         val header = data.at("header", "pageHeaderRenderer", "content", "pageHeaderViewModel")
         val id = meta["externalId"].string ?: return null
@@ -110,9 +116,11 @@ object PageParsers {
         val selectedTab = data.at("contents", "twoColumnBrowseResultsRenderer", "tabs").array
             .map { it["tabRenderer"] }
             .firstOrNull { it["selected"].boolean == true }
-        val content = selectedTab["content"]
+        val url = selectedTab.at("endpoint", "commandMetadata", "webCommandMetadata", "url").string
+        val content = if (tab == null || url?.endsWith("/$tab") == true) selectedTab["content"] else null
         val videos = (content.findAll("lockupViewModel").mapNotNull { lockup(it, channel) } +
-            content.findAll("videoRenderer").mapNotNull { videoRenderer(it, channel) })
+            content.findAll("videoRenderer").mapNotNull { videoRenderer(it, channel) } +
+            content.findAll("shortsLockupViewModel").mapNotNull { shortsLockup(it, channel) })
             .distinctBy { it.id }
         return ChannelPage(
             channel = channel,
@@ -226,6 +234,25 @@ object PageParsers {
             isShort = false,
             viewsText = part(0),
             publishedText = part(1),
+        )
+    }
+
+    /** A Short as the channel's Shorts tab lists it: title and "272K views" over the picture. */
+    internal fun shortsLockup(s: JsonElement, channel: RemoteChannel? = null): RemoteVideo? {
+        val id = s.findFirst("reelWatchEndpoint")["videoId"].string
+            ?: s["entityId"].string?.substringAfterLast("-")?.takeIf { it.length == 11 }
+            ?: return null
+        val overlay = s["overlayMetadata"]
+        return RemoteVideo(
+            id = id,
+            title = overlay["primaryText"].text ?: return null,
+            channelId = channel?.id,
+            channelName = channel?.name,
+            durationSeconds = null,
+            isLive = false,
+            isShort = true,
+            viewsText = overlay["secondaryText"].text,
+            publishedText = null,
         )
     }
 

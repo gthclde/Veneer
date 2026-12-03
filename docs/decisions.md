@@ -650,6 +650,54 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   snippet for the views. Caught in the build container (one of six searches); the result is
   now a test fixture (`search-lockup.json`). The parser reads the name from the avatar stack,
   views and age from the same row, and skips snippet rows; the earlier layouts are unchanged.
+- **2026-12-03 — Streams tab and counts in the feed (owner's request).**
+  - *Streams tab:* "Live now" (on air, newest start first) and "Upcoming" (soonest first) share
+    one tab next to Videos and Shorts, replacing the Upcoming tab and the "Live now" group on
+    top of the Videos feed (owner: collapsible group or its own tab; a tab, as with Upcoming
+    before). The chip counts both ("Streams (3)") and has a neon dot while something is on
+    air. The switch is now "Show streams tab" (default on; the earlier "Show upcoming streams"
+    choice carries over). With it off, streams on air are not shown in the feed at all.
+  - *Views:* the RSS feeds (channel feed and the UULF/UUSH lists) carry each entry's view count
+    (`media:statistics`); it is stored with the video and shown in feed rows as "4.9M views ·
+    2 days ago", short and in the device's language (`CompactDecimalFormat`). Videos that no
+    feed lists any more keep their last count; videos only known from elsewhere show none.
+  - *Viewers:* the channel's Live tab gives each stream on air YouTube's own viewer wording
+    ("11K watching", page language); it is stored when the tab is read (every 2 h for streaming
+    channels) and shown in place of the date. It is cleared once a stream is no longer live.
+  - Schema 4 adds `videos.view_count` and `videos.live_viewers` (auto-migration, tested from
+    schema 3). Smoke test: RSS entries have views, Lofi Girl's streams have viewer text.
+  - *Numbers follow the text language (owner: "4,9M views" in English).* Android formats
+    numbers for the device's locale, region included: English texts with a German region gave
+    a decimal comma. View counts, speeds and the player's view count now use the language the
+    app's texts are in (`text_language` in each strings file), without the region.
+  - *Fixed: streams gone after subscribing again (owner's test).* Unsubscribing takes a
+    channel's streams out of the feed, but the time its Live tab was last read stayed, so the
+    tab was not read again for up to 2 h, and streams that started long ago (Lofi Girl's)
+    came back only then. Subscribing now makes the Live tab due at once.
+- **2026-12-03 — Channel tabs, viewer order, refreshes that finish in the background.**
+  - *Channel pages* have the feed's tabs (owner's request): Videos, Shorts and Streams, each
+    YouTube's own tab of the channel (`/videos`, `/shorts`, `/streams`), loaded when first
+    shown, with "load more". Shorts and Streams follow the feed's switches. The Streams tab
+    shows the streams on air under "Live now" and then the others as YouTube lists them
+    (scheduled, then past). YouTube answers a tab a channel does not have with its Home tab;
+    such a page now gives no items (the feed's Live tab check read the Home tab's videos
+    before, harmlessly, as none were live). Shorts come in their own item shape
+    (`shortsLockupViewModel`: title and "272K views" only).
+  - *Most viewers first* (owner: sortable, and the default) for streams on air in the feed and
+    on channel pages; "Newest" is the other choice, one setting for both. Lofi Girl alone had
+    22 streams on air.
+  - *Viewer counts* come only as text in the page language, often rounded ("8.3K watching",
+    "8.253 aktive Zuschauer", "8,2 k spectateurs", "1.8万 人が視聴中"). `ViewerCount` reads the
+    number back (short-number words of the common languages, CJK units); it is shown in the
+    app's own short form like views ("8.3K watching", owner: same as the feed) and used for
+    the order. Text without a readable number is shown as YouTube wrote it and sorts last.
+  - *Refreshes started in the app* (pull to refresh, opening the feed, after an import or
+    switching Shorts on) run as WorkManager jobs (owner: minimising the app must not stop a
+    refresh half way). Android keeps the app running for a job, without the notification a
+    foreground service would need: an expedited job on Android 12 and later, a normal one
+    once the app's share of those is used up. A job stopped anyway is run again later.
+    Before, the refresh ran in the app's own coroutine scope, and Android freezes the
+    processes of apps in the background that run no job, service or playback.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

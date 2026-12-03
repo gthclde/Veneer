@@ -40,6 +40,11 @@ class FeedRefresher(
     private val afterRefresh: suspend () -> Unit = {},
     /** When each channel's Live tab was last looked at. */
     private val liveTabChecks: CheckTimes = CheckTimes.inMemory(),
+    /**
+     * Runs [refresh] for [start] and [startManual] as a job the system lets finish when the app
+     * goes to the background (the app passes a WorkManager job); null runs it in [scope].
+     */
+    private val runInBackground: ((maxAgeMs: Long) -> Unit)? = null,
 ) {
     /**
      * Refreshes run here, not in a screen's scope: leaving the feed or the subscription screen
@@ -93,7 +98,7 @@ class FeedRefresher(
 
     /** Starts [refresh] in the app's own scope and returns at once. */
     fun start(maxAgeMs: Long = 0) {
-        scope.launch { refresh(maxAgeMs) }
+        runInBackground?.invoke(maxAgeMs) ?: scope.launch { refresh(maxAgeMs) }
     }
 
     /**
@@ -104,12 +109,21 @@ class FeedRefresher(
      */
     fun startManual(onUpToDate: () -> Unit) {
         scope.launch {
-            if (refresh(MANUAL_COOLDOWN_MS) == 0) withContext(Dispatchers.Main) { onUpToDate() }
+            if (subscriptions.dueForRefresh(MANUAL_COOLDOWN_MS).isEmpty()) {
+                withContext(Dispatchers.Main) { onUpToDate() }
+            } else {
+                start(MANUAL_COOLDOWN_MS)
+            }
         }
     }
 
-    /** Starts [refreshChannel] in the app's own scope (right after subscribing). */
+    /**
+     * Starts [refreshChannel] in the app's own scope (right after subscribing). The channel's
+     * Live tab is read whenever it was last read: unsubscribing took its streams out of the feed,
+     * and streams that started long ago come back only from there.
+     */
     fun startChannel(channelId: String) {
+        liveTabChecks.forget(channelId)
         scope.launch { refreshChannel(channelId) }
     }
 
@@ -156,6 +170,7 @@ class FeedRefresher(
                 channelName = feed.channelName,
                 publishedAt = it.publishedAt,
                 isShort = it.isShort,
+                viewCount = it.views,
                 updatedAt = now,
             )
         }
@@ -240,7 +255,15 @@ class FeedRefresher(
         if (budget.getAndDecrement() <= 0) return false
         return try {
             val onAir = http.channelLive(channelId).filter { it.isLive }.map { live ->
-                VideoEntity(id = live.id, title = live.title, channelId = channelId, channelName = live.channelName ?: channelName, isLive = true, updatedAt = now)
+                VideoEntity(
+                    id = live.id,
+                    title = live.title,
+                    channelId = channelId,
+                    channelName = live.channelName ?: channelName,
+                    isLive = true,
+                    liveViewers = live.viewsText,
+                    updatedAt = now,
+                )
             }
             subscriptions.storeLiveNow(channelId, onAir)
             liveTabChecks.checked(channelId, now)
