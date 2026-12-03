@@ -295,4 +295,6 @@
     <string name="settings_adapter_confirm_title">Adapter-Aktualisierungen einschalten?</string>
     <string name="settings_adapter_confirm_text">Veneer sucht einmal am Tag in den Releases von github.com/gthclde/Veneer nach einem neueren YouTube-Adapter und verwendet ihn für die nächsten Videos. Der Adapter ist das Skript, das YouTubes Player in der Seite findet und steuert. Er ist vom Entwickler von Veneer signiert, wird vor der Verwendung geprüft und nur mit einer App-Version verwendet, zu der er passt. Es ist Code, den F-Droid oder der App-Store, aus dem du Veneer installiert hast, nicht geprüft hat. Du kannst das jederzeit ausschalten; dann wird wieder der eingebaute Adapter verwendet.</string>
     <string name="settings_adapter_confirm_on">Einschalten</string>
+    <string name="diagnostics_draw_in_background">Video im Hintergrund weiter zeichnen</string>
+    <string name="diagnostics_draw_in_background_hint">Das Verhalten vor 0.20.1, zum Vergleichen: das Log zeigt im Hintergrund jede Minute die verbrauchte CPU-Zeit. Gilt ab dem nächsten Verlassen der App.</string>
 </resources>

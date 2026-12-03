@@ -79,6 +79,14 @@ class AppSettings(context: Context) : PrivacySettings {
         get() = prefs.getLong(KEY_ADAPTER_BAD, -1)
         set(value) = prefs.edit { putLong(KEY_ADAPTER_BAD, value) }
 
+    /**
+     * Keeps the video drawn while the app is in the background (the behaviour before issue #7).
+     * Off by default; a switch in Diagnostics, to compare the CPU use of both.
+     */
+    var drawInBackground: Boolean
+        get() = prefs.getBoolean(KEY_DRAW_IN_BACKGROUND, false)
+        set(value) = prefs.edit { putBoolean(KEY_DRAW_IN_BACKGROUND, value) }
+
     /** Plays a video's original audio track when it has several (dubs); owner's rule, default on. */
     var preferOriginalAudio: Boolean
         get() = prefs.getBoolean(KEY_PREFER_ORIGINAL, true)
@@ -164,6 +172,7 @@ class AppSettings(context: Context) : PrivacySettings {
     companion object {
         const val AUDIO_ORIGINAL = "original"
         private const val KEY_TAB_ORDER = "tab_order"
+        private const val KEY_DRAW_IN_BACKGROUND = "draw_in_background"
         private const val KEY_REMOTE_ADAPTER = "remote_adapter_updates"
         private const val KEY_ADAPTER_LAST_CHECK = "adapter_last_check"
         private const val KEY_ADAPTER_BAD = "adapter_bad_version"

@@ -34,6 +34,12 @@ import io.github.gthclde.veneer.player.GeckoHost
 import io.github.gthclde.veneer.player.PlayerController
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoView
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Switch
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import io.github.gthclde.veneer.VeneerApp
 
 /** Local diagnostics: the log (shareable as a file), player stats and uBO's filter lists. */
 @Composable
@@ -50,6 +56,8 @@ fun DiagnosticsScreen(
     val log by DebugLog.lines.collectAsState()
     val ublockVersion by host.ublockVersion.collectAsState()
     var showUblock by remember { mutableStateOf(false) }
+    val settings = (LocalContext.current.applicationContext as VeneerApp).settings
+    var drawInBackground by remember { mutableStateOf(settings.drawInBackground) }
 
     Scaffold { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
@@ -67,6 +75,24 @@ fun DiagnosticsScreen(
                         Text(stringResource(R.string.diagnostics_ublock))
                     }
                 }
+            }
+            // For comparing CPU use in the background (issue #7): the log shows it every minute.
+            Row(
+                Modifier.fillMaxWidth().clickable {
+                    drawInBackground = !drawInBackground
+                    settings.drawInBackground = drawInBackground
+                }.padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.diagnostics_draw_in_background))
+                    Text(
+                        stringResource(R.string.diagnostics_draw_in_background_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = drawInBackground, onCheckedChange = null)
             }
             if (showUblock) UblockDashboard(host, Modifier.fillMaxWidth().height(420.dp))
             Text(stringResource(R.string.diagnostics_log_header), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(16.dp))

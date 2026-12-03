@@ -616,6 +616,14 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   and 0.20.0 ran side by side, and GitHub marked 0.19.1, created last, as "latest". The app's
   adapter updates and Obtainium read the latest release, so they would have seen 0.19.1. CI now
   marks the highest version tag as latest after every release.
+- **2026-12-03 — No drawing in the background (issue #7).** Android killed Gecko's GPU process
+  once for using too much CPU in the background (90 s in 5 min; owner's log). The page stayed on
+  the video view, so Gecko kept decoding and drawing a video nobody saw. Now the page is taken
+  off the view when the app leaves the screen and put back when it returns; the page stays
+  active, so playback goes on (picture-in-picture counts as visible and is not affected).
+  Every minute in the background the log shows the CPU time of the app's processes ("background
+  cpu, last 60 s, video not drawn: gpu … s, main … s"; Gecko's isolated page processes cannot be
+  read). A switch in Diagnostics brings back the old behaviour, to compare on the device.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
