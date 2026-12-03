@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
     private var showDiagnostics by mutableStateOf(false)
     private var playerBounds: Rect? = null
     private var autoEnterPip = false
+    private var verticalVideo = false
     private var controller: ListenableFuture<MediaController>? = null
     private val fullscreenController by lazy { FullscreenController(this) }
     private val navigator = Navigator()
@@ -94,6 +95,14 @@ class MainActivity : ComponentActivity() {
             // End of the queue leaves full screen.
             player.state.map { it.phase == Phase.Ended }.distinctUntilChanged().collect { ended ->
                 if (ended) fullscreenController.dispatch(ScreenMode.Event.PlaybackEnded)
+            }
+        }
+        lifecycleScope.launch {
+            // Vertical videos: full screen upright, and a tall picture-in-picture window.
+            player.state.map { it.verticalVideo }.distinctUntilChanged().collect { vertical ->
+                verticalVideo = vertical
+                fullscreenController.dispatch(ScreenMode.Event.VideoShape(vertical))
+                setPictureInPictureParams(pipParams())
             }
         }
         if (savedInstanceState == null) handleLink(intent)
@@ -205,7 +214,7 @@ class MainActivity : ComponentActivity() {
 
     private fun pipParams(): PictureInPictureParams =
         PictureInPictureParams.Builder()
-            .setAspectRatio(Rational(16, 9))
+            .setAspectRatio(if (verticalVideo) Rational(9, 16) else Rational(16, 9))
             .setAutoEnterEnabled(autoEnterPip)
             .setSourceRectHint(playerBounds)
             .setSeamlessResizeEnabled(true)

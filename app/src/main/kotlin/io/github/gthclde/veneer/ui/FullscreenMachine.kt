@@ -36,6 +36,10 @@ enum class ScreenOrientation { FollowSystem, Portrait, Landscape }
  * - Collapsing the player always leaves full screen; expanding it follows how the phone is held.
  * - The end of the queue leaves full screen (owner's report: it kept the screen from turning
  *   off); a phone still held sideways counts as a contradiction, as after the button.
+ * - A vertical video (a Short, or any video taller than wide) is full screen upright (owner's
+ *   request): only the button switches it, holding the phone does not. When the next video
+ *   has the other shape, full screen stays and turns with it; a horizontal one that follows
+ *   outside full screen goes by how the phone is held.
  */
 data class ScreenMode(
     val playerExpanded: Boolean = false,
@@ -44,6 +48,8 @@ data class ScreenMode(
     val buttonOverride: Boolean = false,
     val hold: Hold = Hold.Portrait,
     val autoRotate: Boolean = true,
+    /** The video playing is taller than wide. */
+    val verticalVideo: Boolean = false,
 ) {
     sealed interface Event {
         data class PhoneHeld(val hold: Hold) : Event
@@ -51,12 +57,13 @@ data class ScreenMode(
         data class PlayerExpanded(val expanded: Boolean) : Event
         data class AutoRotateChanged(val enabled: Boolean) : Event
         data object PlaybackEnded : Event
+        data class VideoShape(val vertical: Boolean) : Event
     }
 
     val orientation: ScreenOrientation
         get() = when {
             !playerExpanded -> ScreenOrientation.FollowSystem
-            fullscreen -> ScreenOrientation.Landscape
+            fullscreen && !verticalVideo -> ScreenOrientation.Landscape
             else -> ScreenOrientation.Portrait
         }
 
@@ -66,23 +73,36 @@ data class ScreenMode(
         is Event.PhoneHeld -> {
             val held = copy(hold = event.hold)
             when {
-                !playerExpanded || !autoRotate -> held
+                !playerExpanded || !autoRotate || verticalVideo -> held
                 buttonOverride -> if (held.matchesHold(fullscreen)) held.copy(buttonOverride = false) else held
                 else -> held.copy(fullscreen = event.hold == Hold.Landscape)
             }
         }
         Event.ButtonPressed -> if (!playerExpanded) {
             this
+        } else if (verticalVideo) {
+            copy(fullscreen = !fullscreen, buttonOverride = false)
         } else {
             val full = !fullscreen
             copy(fullscreen = full, buttonOverride = !matchesHold(full))
         }
         is Event.PlayerExpanded -> if (event.expanded) {
-            if (playerExpanded) this else copy(playerExpanded = true, fullscreen = autoRotate && hold == Hold.Landscape, buttonOverride = false)
+            if (playerExpanded) this else copy(playerExpanded = true, fullscreen = !verticalVideo && autoRotate && hold == Hold.Landscape, buttonOverride = false)
         } else {
             copy(playerExpanded = false, fullscreen = false, buttonOverride = false)
         }
         is Event.AutoRotateChanged -> copy(autoRotate = event.enabled)
-        Event.PlaybackEnded -> if (!fullscreen) this else copy(fullscreen = false, buttonOverride = !matchesHold(false))
+        Event.PlaybackEnded -> when {
+            !fullscreen -> this
+            verticalVideo -> copy(fullscreen = false, buttonOverride = false)
+            else -> copy(fullscreen = false, buttonOverride = !matchesHold(false))
+        }
+        is Event.VideoShape -> when {
+            event.vertical == verticalVideo -> this
+            event.vertical -> copy(verticalVideo = true, buttonOverride = false)
+            !playerExpanded -> copy(verticalVideo = false)
+            fullscreen -> copy(verticalVideo = false, buttonOverride = !matchesHold(true))
+            else -> copy(verticalVideo = false, fullscreen = autoRotate && hold == Hold.Landscape, buttonOverride = false)
+        }
     }
 }

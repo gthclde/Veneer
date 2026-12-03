@@ -69,6 +69,12 @@ data class PlayerState(
     val isLive: Boolean = false,
     /** For a live stream: playing at the live edge (not behind after a pause or a seek back). */
     val atLiveHead: Boolean = true,
+    /**
+     * The video is taller than wide (Shorts and other vertical videos): full screen is then
+     * upright. Kept from one video to the next until the next one's size is known, so a queue
+     * of Shorts does not turn the screen sideways in between.
+     */
+    val verticalVideo: Boolean = false,
 ) {
     val isPlaying get() = phase == Phase.Playing
 }
@@ -519,6 +525,7 @@ class PlayerController(
                 )
             }
             is PageEvent.CaptionsShowing -> onCaptionsShowing(event)
+            is PageEvent.VideoSize -> _state.update { it.copy(verticalVideo = event.height > event.width) }
             is PageEvent.Died -> if (_state.value.phase == Phase.Playing || _state.value.phase == Phase.Loading) revive(event.reason)
         }
     }
