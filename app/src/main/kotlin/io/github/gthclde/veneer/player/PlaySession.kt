@@ -1,5 +1,6 @@
 package io.github.gthclde.veneer.player
 
+import android.os.SystemClock
 import io.github.gthclde.veneer.diagnostics.DebugLog
 import org.json.JSONObject
 import org.mozilla.geckoview.GeckoResult
@@ -8,6 +9,7 @@ import org.mozilla.geckoview.GeckoSession.PermissionDelegate
 import org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission
 import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.WebExtension
+import java.util.Locale
 
 /** What the adapter reports from the page, already typed. */
 sealed interface PageEvent {
@@ -180,7 +182,20 @@ class PlaySession(
             }
             "meta" -> msg.optJSONObject("meta")?.let(::metadata)
             "video" -> when (msg.optString("ev")) {
-                "playing" -> PageEvent.Started(msg.finite("pos"))
+                "playing" -> {
+                    logStallEnd(msg)
+                    PageEvent.Started(msg.finite("pos"))
+                }
+                "waiting" -> {
+                    // The player ran out of data: the picture stops and the sound drops out
+                    // (issue #9). Logged with its length when it plays again.
+                    if (waitingSince == 0L) waitingSince = SystemClock.elapsedRealtime()
+                    progress(msg)
+                }
+                "pause", "seeked" -> {
+                    waitingSince = 0L
+                    progress(msg)
+                }
                 "ended" -> PageEvent.Ended
                 else -> progress(msg)
             }
@@ -242,6 +257,23 @@ class PlaySession(
         playability = Playability.classify(meta.stringOrNull("playability"), meta.stringOrNull("playabilityReason")),
         details = details,
     )
+
+    /** When the player last started waiting for data; 0 while it is not. */
+    private var waitingSince = 0L
+
+    private var playedOnce = false
+
+    private fun logStallEnd(msg: JSONObject) {
+        val first = !playedOnce
+        playedOnce = true
+        val since = waitingSince.takeIf { it > 0 } ?: return
+        waitingSince = 0L
+        val seconds = "%.1f".format(Locale.ROOT, (SystemClock.elapsedRealtime() - since) / 1000.0)
+        DebugLog.add(
+            if (first) "video buffered $seconds s before starting"
+            else "video stalled $seconds s at ${"%.1f".format(Locale.ROOT, msg.optDouble("pos"))} s",
+        )
+    }
 
     private fun progress(msg: JSONObject) = PageEvent.Progress(
         positionSec = msg.finite("pos"),
