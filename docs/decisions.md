@@ -642,6 +642,14 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   - The adapter changes add a field and a command; an older app or adapter ignores them, so the
     adapter protocol stays 1.
   - Smoke test: Lofi Girl's Live tab must show a stream on air.
+- **2026-12-03 — Search results without a channel name (smoke test, now and then).** YouTube
+  sometimes answers a search with all results in the newer list format, in which the first
+  row holds the channel's picture with the name inside it, then views and age, and a
+  description snippet follows as a row of its own. The parser took the channel from plain text
+  in the first row and views and age from the last row, so it found no channel and took the
+  snippet for the views. Caught in the build container (one of six searches); the result is
+  now a test fixture (`search-lockup.json`). The parser reads the name from the avatar stack,
+  views and age from the same row, and skips snippet rows; the earlier layouts are unchanged.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
