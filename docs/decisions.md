@@ -706,6 +706,16 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   - Streams on air can be ordered four ways: most or fewest viewers, newest or oldest
     (owner: reversible). One setting for the feed and channel pages, most viewers first by
     default; the 0.22.0 choice carries over. Unreadable viewer counts go last both ways.
+- **2026-12-03 — Vertical videos are full screen upright (owner's request).** The page
+  reports the video's picture size (the `resize` event of the video element, now also sent
+  once when the element is found already sized); a video taller than wide is "vertical". The
+  full-screen machine takes the shape as an input: a vertical video's full screen is upright
+  and only the button switches it (holding the phone sideways does nothing, as in YouTube's
+  app); when the next video has the other shape, full screen stays and turns with it, and a
+  horizontal one that follows outside full screen goes by how the phone is held. The shape is
+  kept between videos until the next one's size is known, so a queue of Shorts does not turn
+  the screen sideways in between. Picture-in-picture uses 9:16 for vertical videos. The
+  adapter only sends an existing message once more, so the adapter protocol stays 1.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

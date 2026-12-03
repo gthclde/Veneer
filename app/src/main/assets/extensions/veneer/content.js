@@ -445,7 +445,10 @@ let lastTimeSent = 0;
 function hookVideo(v) {
   if (hookedVideo === v) return;
   hookedVideo = v;
-  v.addEventListener("resize", () => send("resize", { w: v.videoWidth, h: v.videoHeight, pos: v.currentTime }));
+  const sendSize = () => send("resize", { w: v.videoWidth, h: v.videoHeight, pos: v.currentTime });
+  v.addEventListener("resize", sendSize);
+  // Already sized when found: the app needs the shape (vertical videos are full screen upright).
+  if (v.videoWidth > 0) sendSize();
   v.addEventListener("ended", () => reportEnded("element"));
   v.addEventListener("playing", () => {
     endReported = false;

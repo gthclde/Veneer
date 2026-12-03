@@ -42,6 +42,9 @@ sealed interface PageEvent {
      */
     data class QualityPlaying(val label: String?, val level: VideoQuality?, val available: List<VideoQuality>) : PageEvent
 
+    /** The size of the video picture, whenever it is known or changes (in pixels). */
+    data class VideoSize(val width: Int, val height: Int) : PageEvent
+
     /** The subtitles YouTube really shows ([lang] null: none), whenever that changes. */
     data class CaptionsShowing(val lang: String?, val kind: String?, val name: String?) : PageEvent
 }
@@ -202,6 +205,12 @@ class PlaySession(
                 } else {
                     null
                 }
+            }
+            "resize" -> {
+                val width = msg.optInt("w")
+                val height = msg.optInt("h")
+                DebugLog.add("video size ${width}x$height")
+                if (width > 0 && height > 0) PageEvent.VideoSize(width, height) else null
             }
             "captionsShowing" -> {
                 DebugLog.add("captions showing: $msg")

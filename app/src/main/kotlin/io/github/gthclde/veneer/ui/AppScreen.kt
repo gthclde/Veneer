@@ -235,11 +235,12 @@ fun AppScreen(
         // moving towards its target (placement only, so the animation stays cheap).
         fun Density.videoY(): Int = (offsetPx + (keyboardTargetPx - keyboard.getBottom(this)) * f).roundToInt()
         val expandedVideoWidth = width
-        val expandedVideoHeight = if (landscape) height else minOf(width * 9f / 16f, height)
+        // Full screen fills the screen, upright too (vertical videos).
+        val expandedVideoHeight = if (landscape || fullscreen) height else minOf(width * 9f / 16f, height)
         val miniVideoWidth = MINI_HEIGHT * 16f / 9f
 
         // Expanded page behind the video: title and queue.
-        if (f < 1f && !landscape) {
+        if (f < 1f && !landscape && !fullscreen) {
             ExpandedPage(
                 watchHistory = watchHistory,
                 player = player,

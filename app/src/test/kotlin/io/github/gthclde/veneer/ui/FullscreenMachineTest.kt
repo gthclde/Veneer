@@ -106,4 +106,61 @@ class FullscreenMachineTest {
         // Not in full screen: nothing changes.
         assertEquals(ScreenMode(), ScreenMode().reduce(ScreenMode.Event.PlaybackEnded))
     }
+
+    private val vertical = Event.VideoShape(vertical = true)
+    private val horizontal = Event.VideoShape(vertical = false)
+
+    @Test
+    fun aVerticalVideoIsFullScreenUprightAndOnlyTheButtonSwitchesIt() {
+        val short = expanded.then(vertical)
+        assertFalse("turning the phone does nothing", short.then(sideways).fullscreen)
+        assertEquals(ScreenOrientation.Portrait, short.then(sideways).orientation)
+        val full = short.then(Event.ButtonPressed)
+        assertTrue(full.fullscreen)
+        assertEquals(ScreenOrientation.Portrait, full.orientation)
+        assertFalse(full.buttonOverride)
+        assertTrue("held sideways and upright again: still full screen", full.then(sideways, upright).fullscreen)
+        assertFalse(full.then(Event.ButtonPressed).fullscreen)
+    }
+
+    @Test
+    fun fullScreenTurnsWithTheShapeOfTheNextVideo() {
+        val landscape = expanded.then(sideways)
+        val short = landscape.then(vertical)
+        assertTrue(short.fullscreen)
+        assertEquals(ScreenOrientation.Portrait, short.orientation)
+        // Back to a horizontal video while the phone is still sideways: landscape, held to match.
+        val wide = short.then(horizontal)
+        assertTrue(wide.fullscreen)
+        assertEquals(ScreenOrientation.Landscape, wide.orientation)
+        assertFalse(wide.buttonOverride)
+        // Held upright meanwhile: landscape until the phone is turned to match.
+        val wideUpright = short.then(upright, horizontal)
+        assertTrue(wideUpright.fullscreen)
+        assertTrue(wideUpright.buttonOverride)
+        assertFalse(wideUpright.then(sideways, upright).fullscreen)
+    }
+
+    @Test
+    fun aHorizontalVideoAfterAVerticalOneOutsideFullScreenGoesByTheHold() {
+        val short = expanded.then(vertical, sideways)
+        assertFalse(short.fullscreen)
+        assertTrue(short.then(horizontal).fullscreen)
+        assertFalse(expanded.then(vertical, horizontal).fullscreen)
+    }
+
+    @Test
+    fun theEndOfAVerticalVideoLeavesFullScreen() {
+        val ended = expanded.then(vertical, Event.ButtonPressed, Event.PlaybackEnded)
+        assertFalse(ended.fullscreen)
+        assertFalse(ended.buttonOverride)
+        assertEquals(ScreenOrientation.Portrait, ended.orientation)
+    }
+
+    @Test
+    fun expandingWithAVerticalVideoWhileSidewaysStaysUpright() {
+        val collapsed = ScreenMode().then(vertical, sideways, Event.PlayerExpanded(true))
+        assertFalse(collapsed.fullscreen)
+        assertEquals(ScreenOrientation.Portrait, collapsed.orientation)
+    }
 }
