@@ -62,6 +62,10 @@ import io.github.gthclde.veneer.player.AppSettings
 import io.github.gthclde.veneer.player.PlayerController
 import io.github.gthclde.veneer.web.RemoteChannel
 import io.github.gthclde.veneer.web.SearchItem
+import io.github.gthclde.veneer.web.RemoteVideo
+import io.github.gthclde.veneer.feed.ChannelRef
+import io.github.gthclde.veneer.feed.LinkTarget
+import io.github.gthclde.veneer.feed.LinkTargets
 import io.github.gthclde.veneer.web.SearchPage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -103,14 +107,24 @@ class SearchModel(
         private set
     private var job: Job? = null
 
-    fun submit(text: String) {
+    /**
+     * Searches for [text]. A YouTube address opens what it points at instead: a video shows as
+     * the only result, a channel or playlist opens its page ([open]). Addresses are not kept in
+     * the search history.
+     */
+    fun submit(text: String, open: (Route) -> Unit) {
         val normalized = text.trim().replace(Regex("\\s+"), " ")
         if (normalized.isEmpty()) return
         field.setTextAndPlaceCursorAtEnd(normalized)
-        editing = false
-        query = normalized
         job?.cancel()
         more = Load.Idle
+        val link = LinkTargets.parseAddress(normalized)
+        if (link != null) {
+            openLink(normalized, link, open)
+            return
+        }
+        editing = false
+        query = normalized
         job = scope.launch {
             history.record(normalized)
             results = Load.Loading
@@ -129,7 +143,55 @@ class SearchModel(
         }
     }
 
-    fun retry() = query?.let(::submit)
+    private fun openLink(text: String, link: LinkTarget, open: (Route) -> Unit) {
+        when (link) {
+            is LinkTarget.Playlist -> open(Route.RemotePlaylist(link.playlistId, null))
+            is LinkTarget.Channel -> when (val ref = link.ref) {
+                is ChannelRef.Id -> open(Route.Channel(ref.channelId, null))
+                is ChannelRef.Path -> {
+                    editing = false
+                    query = text
+                    results = Load.Loading
+                    job = scope.launch {
+                        val id = try {
+                            http.resolveChannelId(ref.path)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            DebugLog.add("search: channel link not resolved: $e")
+                            null
+                        }
+                        if (id == null) {
+                            results = Load.Failed
+                        } else {
+                            results = Load.Idle
+                            editing = true
+                            open(Route.Channel(id, null))
+                        }
+                    }
+                }
+            }
+            is LinkTarget.Video -> {
+                editing = false
+                query = text
+                results = Load.Loading
+                job = scope.launch {
+                    val video = try {
+                        http.videoFromLink(link.link.videoId)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // Private, removed or not embeddable: still offered, under its address.
+                        DebugLog.add("search: video link details failed: $e")
+                        RemoteVideo(link.link.videoId, text, null, null, null, isLive = false, isShort = false, viewsText = null, publishedText = null)
+                    }
+                    results = Load.Done(SearchPage(listOf(SearchItem.Video(video)), continuation = null))
+                }
+            }
+        }
+    }
+
+    fun retry(open: (Route) -> Unit) = query?.let { submit(it, open) }
 
     /** Appends the next page of results; called when the end of the list comes into view. */
     fun loadMore() {
@@ -175,6 +237,7 @@ fun SearchScreen(
     watchHistory: HistoryRepository,
     player: PlayerController,
     onOpenChannel: (channelId: String, name: String?) -> Unit,
+    onOpen: (Route) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier,
 ) {
@@ -204,7 +267,7 @@ fun SearchScreen(
                 lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 onKeyboardAction = {
-                    model.submit(model.field.text.toString())
+                    model.submit(model.field.text.toString(), onOpen)
                     focusManager.clearFocus()
                 },
                 trailingIcon = {
@@ -230,11 +293,11 @@ fun SearchScreen(
         HorizontalDivider()
         if (model.editing) {
             Suggestions(model, history, onPick = { text ->
-                model.submit(text)
+                model.submit(text, onOpen)
                 focusManager.clearFocus()
             }, modifier = Modifier.weight(1f))
         } else {
-            Results(model, watchHistory, player, onOpenChannel, Modifier.weight(1f))
+            Results(model, watchHistory, player, onOpenChannel, onOpen, Modifier.weight(1f))
         }
     }
 }
@@ -276,12 +339,13 @@ private fun Results(
     watchHistory: HistoryRepository,
     player: PlayerController,
     onOpenChannel: (channelId: String, name: String?) -> Unit,
+    onOpen: (Route) -> Unit,
     modifier: Modifier,
 ) {
     when (val results = model.results) {
         Load.Idle -> Spacer(modifier)
         Load.Loading -> Centered(modifier) { CircularProgressIndicator(color = Neon) }
-        Load.Failed -> LoadFailed(modifier, onRetry = { model.retry() })
+        Load.Failed -> LoadFailed(modifier, onRetry = { model.retry(onOpen) })
         is Load.Done -> {
             if (results.value.items.isEmpty()) {
                 Centered(modifier) { Text(stringResource(R.string.search_no_results)) }

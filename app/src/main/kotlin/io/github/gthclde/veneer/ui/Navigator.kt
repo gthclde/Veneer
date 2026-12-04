@@ -9,6 +9,8 @@ sealed interface Route {
     data object Settings : Route
     data class Channel(val channelId: String, val name: String?) : Route
     data class Playlist(val playlistId: Long) : Route
+    /** A playlist on YouTube (not one of Veneer's own). */
+    data class RemotePlaylist(val playlistId: String, val title: String?) : Route
 }
 
 /**

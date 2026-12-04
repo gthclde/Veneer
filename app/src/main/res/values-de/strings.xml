@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Startseite -->
-    <string name="link_invalid">In diesem Text wurde kein YouTube-Video gefunden.</string>
+    <string name="link_invalid">In diesem Text wurde kein YouTube-Video, keine Playlist und kein Kanal gefunden.</string>
     <string name="queue_title">Warteschlange</string>
     <string name="queue_remove">Aus der Warteschlange entfernen</string>
     <string name="queue_now_playing">Läuft gerade</string>
@@ -65,7 +65,7 @@
     <!-- Suche, Kanal- und Videoseiten -->
     <string name="navigate_back">Zurück</string>
     <string name="search_open">Suchen</string>
-    <string name="search_hint">Auf YouTube suchen</string>
+    <string name="search_hint">Suchen oder Link einfügen</string>
     <string name="search_clear">Leeren</string>
     <string name="search_use_suggestion">Ins Suchfeld übernehmen</string>
     <string name="search_remove_history">Aus dem Suchverlauf entfernen</string>
@@ -325,4 +325,15 @@
     <string name="diagnostics_draw_in_background">Video im Hintergrund weiter zeichnen</string>
     <string name="diagnostics_draw_in_background_hint">Das Verhalten vor 0.20.1, zum Vergleichen: das Log zeigt im Hintergrund jede Minute die verbrauchte CPU-Zeit. Gilt ab dem nächsten Verlassen der App.</string>
     <string name="player_go_live">Zur Live-Position springen</string>
+    <string name="settings_links">Links</string>
+    <string name="settings_open_links">YouTube-Links mit Veneer öffnen</string>
+    <string name="settings_open_links_all">An für alle YouTube-Adressen.</string>
+    <string name="settings_open_links_some">An für %1$d von %2$d YouTube-Adressen. Tippen, dann „Link hinzufügen“, um die übrigen hinzuzufügen.</string>
+    <string name="settings_open_links_off">Aus. Tippen, dann „Link hinzufügen“ und die YouTube-Adressen auswählen. Eine Adresse, die schon eine andere App (etwa NewPipe) öffnet, muss dort zuerst ausgeschaltet werden.</string>
+    <string name="playlists_saved">Von YouTube gemerkt</string>
+    <string name="playlist_save">Playlist merken</string>
+    <string name="playlist_unsave">Nicht mehr merken</string>
+    <string name="playlist_saved">In Playlists gemerkt</string>
+    <string name="playlist_loading_all">Lade die ganze Playlist …</string>
+    <string name="playlist_remote_empty">Diese Playlist hat keine abspielbaren Videos.</string>
 </resources>

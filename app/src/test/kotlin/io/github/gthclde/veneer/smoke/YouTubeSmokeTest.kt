@@ -138,6 +138,24 @@ class YouTubeSmokeTest {
     }
 
     @Test
+    fun playlistPageHasHeaderAndMore() {
+        val page = live { http.playlist(CODING_CHALLENGES) }
+        assertEquals("Coding Challenges", page.playlist.title)
+        assertEquals("UCvjgXvBlbQiydffZU7m1_aw", page.playlist.channelId)
+        assertTrue("videos: ${page.videos.size}", page.videos.size >= 50)
+        assertTrue("continues", page.hasMore)
+        val more = live { http.playlistMore(page) }
+        assertTrue("more: ${more.videos.size}", more.videos.size > page.videos.size)
+    }
+
+    @Test
+    fun videoLinkHasTitle() {
+        val video = live { http.videoFromLink(STABLE_VIDEO) }
+        assertEquals("Me at the zoo", video.title)
+        assertEquals("jawed", video.channelName)
+    }
+
+    @Test
     fun channelPageHasHeaderAndVideos() {
         val page = live { http.channel(KURZGESAGT) }
         assertTrue("name", page.channel.name.isNotBlank())
@@ -257,6 +275,7 @@ class YouTubeSmokeTest {
 
     private companion object {
         /** Kurzgesagt: a large, long-lived channel with both videos and Shorts. */
+        const val CODING_CHALLENGES = "PLRqwX-V7Uu6ZiZxtDDRCi6uhfTH4FilpH"
         const val KURZGESAGT = "UCsXVk37bltHxD1rDPwtNM8Q"
         const val LOFI_GIRL = "UCSJ4gkVC6NrvII8umztf0Ow"
         /** "Me at the zoo", the first YouTube video: not going anywhere. */

@@ -3,7 +3,7 @@
     <string name="app_name" translatable="false">Veneer</string>
 
     <!-- Home -->
-    <string name="link_invalid">No YouTube video found in that text.</string>
+    <string name="link_invalid">No YouTube video, playlist or channel found in that text.</string>
     <string name="queue_title">Queue</string>
     <string name="queue_remove">Remove from queue</string>
     <string name="queue_now_playing">Now playing</string>
@@ -71,7 +71,7 @@
     <!-- Search, channel and video pages -->
     <string name="navigate_back">Back</string>
     <string name="search_open">Search</string>
-    <string name="search_hint">Search YouTube</string>
+    <string name="search_hint">Search or paste a link</string>
     <string name="search_clear">Clear</string>
     <string name="search_use_suggestion">Put in search field</string>
     <string name="search_remove_history">Remove from search history</string>
@@ -333,4 +333,15 @@
     <string name="diagnostics_draw_in_background">Keep drawing the video in the background</string>
     <string name="diagnostics_draw_in_background_hint">The behaviour before 0.20.1, to compare: the log shows the CPU time used every minute in the background. Applies from the next time the app leaves the screen.</string>
     <string name="player_go_live">Go to the live edge</string>
+    <string name="settings_links">Links</string>
+    <string name="settings_open_links">Open YouTube links with Veneer</string>
+    <string name="settings_open_links_all">On for all YouTube addresses.</string>
+    <string name="settings_open_links_some">On for %1$d of %2$d YouTube addresses. Tap, then “Add link” to add the others.</string>
+    <string name="settings_open_links_off">Off. Tap, then “Add link” and select the YouTube addresses. An address another app (such as NewPipe) already opens must be turned off there first.</string>
+    <string name="playlists_saved">Saved from YouTube</string>
+    <string name="playlist_save">Save playlist</string>
+    <string name="playlist_unsave">Remove from saved playlists</string>
+    <string name="playlist_saved">Saved in Playlists</string>
+    <string name="playlist_loading_all">Loading the whole playlist …</string>
+    <string name="playlist_remote_empty">This playlist has no videos that can be played.</string>
 </resources>

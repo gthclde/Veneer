@@ -5,6 +5,7 @@ import io.github.gthclde.veneer.web.CommentParsers
 import io.github.gthclde.veneer.web.CommentsPage
 import io.github.gthclde.veneer.web.LiveInfo
 import io.github.gthclde.veneer.web.PageParsers
+import io.github.gthclde.veneer.web.PlaylistPage
 import io.github.gthclde.veneer.web.RemoteVideo
 import io.github.gthclde.veneer.web.SearchItem
 import io.github.gthclde.veneer.web.SearchPage
@@ -72,6 +73,37 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
             val data = PageParsers.initialData(html) ?: throw noPageData("channel page", html)
             (PageParsers.channelPage(data, tab.path) ?: throw IOException("Channel page not understood"))
                 .copy(client = PageParsers.webClient(html))
+        }
+    }
+
+    /** A YouTube playlist: its title, owner and the first part of its videos. */
+    suspend fun playlist(playlistId: String): PlaylistPage = withContext(Dispatchers.IO) {
+        get("https://www.youtube.com/playlist?list=${playlistId.urlEncoded()}", pageLanguage()) { body ->
+            val html = body.string()
+            val data = PageParsers.initialData(html) ?: throw noPageData("playlist page", html)
+            (PageParsers.playlistPage(data, playlistId) ?: throw IOException("Playlist page not understood"))
+                .copy(client = PageParsers.webClient(html))
+        }
+    }
+
+    /** The next part of a playlist. */
+    suspend fun playlistMore(page: PlaylistPage): PlaylistPage {
+        val token = page.continuation ?: return page
+        val client = page.client ?: return page
+        val more = PageParsers.continuation(post("browse", token, client))
+        val videos = more.items.filterIsInstance<SearchItem.Video>().map { it.video }
+        return page.copy(
+            videos = (page.videos + videos).distinctBy { it.id },
+            continuation = more.continuation.takeIf { videos.isNotEmpty() && it != token },
+        )
+    }
+
+    /** A video's title and channel, for a video link typed into the search. */
+    suspend fun videoFromLink(videoId: String): RemoteVideo = withContext(Dispatchers.IO) {
+        val watch = "https://www.youtube.com/watch?v=$videoId"
+        get("https://www.youtube.com/oembed?format=json&url=${watch.urlEncoded()}", pageLanguage()) { body ->
+            PageParsers.oembedVideo(YtJson.parser.parseToJsonElement(body.string()), videoId)
+                ?: throw IOException("oEmbed answer without a title")
         }
     }
 

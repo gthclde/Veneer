@@ -628,16 +628,18 @@ private fun MainContent(
                 watchHistory = watchHistory,
                 playlists = playlists,
                 onOpenPlaylist = { navigator.open(Route.Playlist(it)) },
+                onOpenRemotePlaylist = { id, title -> navigator.open(Route.RemotePlaylist(id, title)) },
                 player, settings, subscriptions, refresher, http,
                 onOpenSearch = { navigator.open(Route.Search) },
                 onOpenSettings = { navigator.open(Route.Settings) },
                 onOpenChannel = openChannel,
                 modifier = modifier,
             )
-            Route.Search -> SearchScreen(search, searchHistory, watchHistory, player, openChannel, onBack = navigator::back, modifier)
+            Route.Search -> SearchScreen(search, searchHistory, watchHistory, player, openChannel, onOpen = navigator::open, onBack = navigator::back, modifier = modifier)
             Route.Settings -> SettingsScreen(settings, player, refresher, watchHistory, searchHistory, onOpenDiagnostics, onImport, onBack = navigator::back, modifier)
             is Route.Channel -> ChannelScreen(route.channelId, route.name, http, subscriptions, refresher, watchHistory, player, settings, onBack = navigator::back, modifier)
             is Route.Playlist -> PlaylistScreen(route.playlistId, playlists, watchHistory, player, openChannel, onBack = navigator::back, modifier)
+            is Route.RemotePlaylist -> RemotePlaylistScreen(route.playlistId, route.title, http, playlists, watchHistory, player, openChannel, onBack = navigator::back, modifier)
         }
     }
 }
@@ -655,6 +657,7 @@ private fun HomeTabs(
     watchHistory: HistoryRepository,
     playlists: PlaylistRepository,
     onOpenPlaylist: (Long) -> Unit,
+    onOpenRemotePlaylist: (playlistId: String, title: String?) -> Unit,
     player: PlayerController,
     settings: AppSettings,
     subscriptions: SubscriptionRepository,
@@ -741,7 +744,7 @@ private fun HomeTabs(
             HomeTab.Feed -> FeedScreen(player, subscriptions, refresher, settings, watchHistory, onOpenChannel, Modifier.weight(1f))
             HomeTab.Subscriptions -> SubscriptionsScreen(player, subscriptions, refresher, http, onOpenChannel, Modifier.weight(1f))
             HomeTab.History -> HistoryScreen(watchHistory, player, onOpenChannel, Modifier.weight(1f))
-            HomeTab.Playlists -> PlaylistsScreen(playlists, onOpenPlaylist, Modifier.weight(1f))
+            HomeTab.Playlists -> PlaylistsScreen(playlists, onOpenPlaylist, onOpenRemotePlaylist, Modifier.weight(1f))
         }
     }
 }

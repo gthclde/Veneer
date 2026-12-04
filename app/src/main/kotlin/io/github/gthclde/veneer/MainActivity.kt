@@ -26,10 +26,10 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import io.github.gthclde.veneer.diagnostics.DebugLog
 import io.github.gthclde.veneer.playback.PlaybackService
-import io.github.gthclde.veneer.feed.ChannelLinks
+import io.github.gthclde.veneer.feed.LinkTarget
+import io.github.gthclde.veneer.feed.LinkTargets
 import io.github.gthclde.veneer.feed.ChannelRef
 import io.github.gthclde.veneer.player.Phase
-import io.github.gthclde.veneer.player.YouTubeLinks
 import androidx.compose.runtime.CompositionLocalProvider
 import io.github.gthclde.veneer.ui.ImportDialog
 import io.github.gthclde.veneer.ui.LocalPlaylistPicker
@@ -177,28 +177,36 @@ class MainActivity : ComponentActivity() {
         handleLink(intent)
     }
 
-    /** A YouTube video link opened with, or shared to, Veneer plays right away; a channel link opens the channel. */
+    /**
+     * A YouTube link opened with, or shared to, Veneer: a video plays right away, a playlist or
+     * channel opens its page.
+     */
     private fun handleLink(intent: Intent) {
         val text = when (intent.action) {
             Intent.ACTION_VIEW -> intent.dataString
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
             else -> null
         } ?: return
-        val link = YouTubeLinks.parse(text)
-        if (link == null) {
-            when (val channel = ChannelLinks.parse(text)) {
+        when (val target = LinkTargets.parse(text)) {
+            is LinkTarget.Video -> {
+                DebugLog.add("opened link ${target.link.videoId}")
+                showDiagnostics = false
+                app.player.playNow(listOf(app.player.newItem(target.link.videoId, startSeconds = target.link.startSeconds)))
+            }
+            is LinkTarget.Playlist -> {
+                DebugLog.add("opened playlist link ${target.playlistId}")
+                showDiagnostics = false
+                navigator.open(Route.RemotePlaylist(target.playlistId, null))
+            }
+            is LinkTarget.Channel -> when (val channel = target.ref) {
                 is ChannelRef.Id -> openChannel(channel.channelId)
                 is ChannelRef.Path -> lifecycleScope.launch {
                     val id = runCatching { app.youTubeHttp.resolveChannelId(channel.path) }.getOrNull()
                     if (id != null) openChannel(id) else Toast.makeText(this@MainActivity, R.string.subscriptions_resolve_failed, Toast.LENGTH_LONG).show()
                 }
-                null -> Toast.makeText(this, R.string.link_invalid, Toast.LENGTH_LONG).show()
             }
-            return
+            null -> Toast.makeText(this, R.string.link_invalid, Toast.LENGTH_LONG).show()
         }
-        DebugLog.add("opened link ${link.videoId}")
-        showDiagnostics = false
-        app.player.playNow(listOf(app.player.newItem(link.videoId, startSeconds = link.startSeconds)))
     }
 
     private fun openChannel(channelId: String) {
