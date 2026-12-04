@@ -45,7 +45,7 @@
     <!-- Tabs, feed and subscriptions -->
     <string name="tab_feed" translatable="false">Feed</string>
     <string name="tab_subscriptions">Subscriptions</string>
-    <string name="feed_empty_no_subscriptions">Your feed shows the newest videos of the channels you subscribe to. Add a channel in the Subscriptions tab, or tap Subscribe below a video you are watching.</string>
+    <string name="feed_empty_no_subscriptions">Your feed shows the newest videos of the channels you subscribe to. Find a channel with the search and tap Subscribe on its page, or tap Subscribe below a video you are watching.</string>
     <string name="feed_videos" translatable="false">Videos</string>
     <string name="feed_shorts" translatable="false">Shorts</string>
     <string name="feed_show_shorts">Show Shorts</string>
@@ -58,12 +58,8 @@
     <string name="video_short" translatable="false">Short</string>
     <string name="subscribe">Subscribe</string>
     <string name="subscribed">Subscribed</string>
-    <string name="subscriptions_hint">Channel or video link</string>
-    <string name="subscriptions_add">Add</string>
-    <string name="subscriptions_invalid">No YouTube channel or video found in that text.</string>
     <string name="subscriptions_resolve_failed">Could not open that channel. Check the link and your connection.</string>
-    <string name="subscriptions_added">Subscribed to %1$s.</string>
-    <string name="subscriptions_empty">No subscriptions yet. Paste a channel link above (for example youtube.com/@name), or subscribe from the player.</string>
+    <string name="subscriptions_empty">No subscriptions yet. Find a channel with the search, or paste its link there, and tap Subscribe on its page. You can also subscribe from the player.</string>
     <string name="unsubscribe">Unsubscribe</string>
     <string name="unsubscribe_confirm">Unsubscribe from %1$s?</string>
     <string name="cancel">Cancel</string>

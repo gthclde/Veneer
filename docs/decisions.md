@@ -804,6 +804,15 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
     addresses count: an ID or "@name" typed on its own stays a search. Addresses are not kept
     in the search history. The subscriptions page keeps its own field until the owner decides
     whether it should go.
+- **2026-12-04 — Only video, playlist and channel addresses open in Veneer; no link field on
+  the subscriptions page (owner: youtube.com itself opened Veneer, which said it was no
+  video; "remove the redundant link field").** Veneer used to take every address on YouTube's
+  hosts, so with links allowed, YouTube's home page could not be opened in the browser. The
+  link filter now lists only the paths Veneer opens: `/watch`, `/shorts/`, `/live/`,
+  `/embed/`, `/v/`, `/playlist`, `/channel/`, `/c/`, `/user/` and `/@…`, plus every
+  youtu.be address but its bare host. Everything else on YouTube stays with the browser.
+  The subscriptions page lost its link field: the search takes links now, and a channel is
+  subscribed from its page or from the player.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
