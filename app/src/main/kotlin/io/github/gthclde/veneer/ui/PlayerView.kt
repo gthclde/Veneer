@@ -1,5 +1,14 @@
 package io.github.gthclde.veneer.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import android.os.SystemClock
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -176,6 +185,8 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
     val tapJob = remember { arrayOfNulls<Job>(1) }
     var seekSeconds by remember { mutableDoubleStateOf(0.0) }
     var seeking by remember { mutableStateOf(false) }
+    var seekTapCount by remember { mutableIntStateOf(0) }
+    var seekTapForward by remember { mutableStateOf(true) }
     Box(
         Modifier
             .fillMaxSize()
@@ -184,8 +195,11 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
                     onTap = { offset ->
                         lastTouch = System.nanoTime()
                         tapJob[0]?.cancel()
-                        if (taps.tap(forward = offset.x >= size.width / 2, nowMs = SystemClock.uptimeMillis())) {
+                        val forward = offset.x >= size.width / 2
+                        if (taps.tap(forward = forward, nowMs = SystemClock.uptimeMillis())) {
                             seekSeconds = taps.seconds
+                            seekTapForward = forward
+                            seekTapCount++
                             seeking = true
                             tapJob[0] = scope.launch {
                                 delay(SEEK_TAPS_DONE_MS)
@@ -228,9 +242,7 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
                 modifier = Modifier.align(Alignment.TopStart).padding(8.dp).background(Color(0x99000000)).padding(4.dp),
             )
         }
-        if (seeking) {
-            SeekBadge(seekSeconds, Modifier.align(if (seekSeconds < 0) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 32.dp))
-        }
+        SeekPulse(seeking, seekSeconds, forward = if (seekSeconds == 0.0) seekTapForward else seekSeconds > 0, taps = seekTapCount)
         if (!visible) return@Box
         // Soft shades behind the controls instead of a grey wash over the whole picture.
         Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().fillMaxHeight(0.3f).background(Brush.verticalGradient(listOf(Color(0x66000000), Color.Transparent))))
@@ -667,14 +679,59 @@ private fun formatRate(rate: Float, locale: Locale): String =
         maximumFractionDigits = 2
     }.format(rate)
 
-/** The seek added up so far ("−40 s", "+20 s"), on the side being tapped. */
+/**
+ * The seek added up so far ("−40 s", "+20 s") over the third of the video on its side, with a
+ * pulse at every counted tap, so each tap is seen to count (owner's request, like YouTube's app).
+ */
 @Composable
-private fun SeekBadge(seconds: Double, modifier: Modifier) {
-    val whole = abs(seconds).toLong()
-    Text(
-        (if (seconds < 0) "−" else "+") + "$whole s",
-        color = Color.White,
-        fontWeight = FontWeight.Medium,
-        modifier = modifier.clip(RoundedCornerShape(50)).background(Color(0x99000000)).padding(horizontal = 14.dp, vertical = 8.dp),
-    )
+private fun BoxScope.SeekPulse(shown: Boolean, seconds: Double, forward: Boolean, taps: Int) {
+    val pulse = remember { Animatable(0f) }
+    LaunchedEffect(taps) {
+        if (taps == 0) return@LaunchedEffect
+        pulse.snapTo(1f)
+        pulse.animateTo(0f, tween(durationMillis = 450))
+    }
+    AnimatedVisibility(
+        visible = shown,
+        enter = fadeIn(tween(80)),
+        exit = fadeOut(tween(300)),
+        modifier = Modifier.align(if (forward) Alignment.CenterEnd else Alignment.CenterStart).fillMaxHeight().fillMaxWidth(1f / 3f),
+    ) {
+        // An arc that bulges towards the middle, as on YouTube's app.
+        val shape = if (forward) RoundedCornerShape(topStartPercent = 50, bottomStartPercent = 50) else RoundedCornerShape(topEndPercent = 50, bottomEndPercent = 50)
+        Box(
+            Modifier.fillMaxSize()
+                .clip(shape)
+                .drawBehind { drawRect(Color.White.copy(alpha = 0.14f + 0.22f * pulse.value)) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.graphicsLayer {
+                    val scale = 1f + 0.18f * pulse.value
+                    scaleX = scale
+                    scaleY = scale
+                },
+            ) {
+                Row(Modifier.graphicsLayer { if (!forward) scaleX = -1f }) {
+                    repeat(3) { i ->
+                        Icon(
+                            painterResource(R.drawable.ic_play),
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = if (i == 2 - (taps % 3)) 1f else 0.45f),
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+                val whole = abs(seconds).toLong()
+                Text(
+                    (if (seconds < 0) "−" else "+") + "$whole s",
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
+    }
 }

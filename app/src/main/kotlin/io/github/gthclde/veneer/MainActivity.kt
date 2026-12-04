@@ -84,7 +84,10 @@ class MainActivity : ComponentActivity() {
         controller = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java)))
             .buildAsync()
 
-        addOnPictureInPictureModeChangedListener { info -> inPictureInPicture = info.isInPictureInPictureMode }
+        addOnPictureInPictureModeChangedListener { info ->
+            inPictureInPicture = info.isInPictureInPictureMode
+            player.onPictureInPictureChanged(info.isInPictureInPictureMode)
+        }
         lifecycleScope.launch {
             player.state.map { it.isPlaying }.distinctUntilChanged().collectLatest { playing ->
                 autoEnterPip = playing
