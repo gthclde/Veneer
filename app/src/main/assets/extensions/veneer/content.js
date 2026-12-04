@@ -328,11 +328,65 @@ function play() {
   }
 }
 
-function seek(to) {
+function jumpTo(to) {
   const ended = isEnded();
   if (player()) api("seekTo", Math.max(0, to), true);
   else if (video()) video().currentTime = Math.max(0, to);
   if (ended) play();
+}
+
+// Seeks without a tick: cutting the sound off mid-wave clicks (owner's report), so the volume
+// is faded out over a few milliseconds before the jump and faded in once sound comes again.
+// The volume to return to is kept while a fade runs, so quick seeks in a row cannot ratchet it
+// down, and it is put back after 3 s whatever happens.
+const FADE_OUT_MS = 40;
+const FADE_IN_MS = 60;
+const FADE_STEPS = 5;
+let fadeBase = null;
+let fadeToken = 0;
+
+function rampVolume(v, from, to, ms, token) {
+  return new Promise((resolve) => {
+    let i = 0;
+    const step = () => {
+      if (token !== fadeToken) return resolve(false);
+      i++;
+      // Never quite 0: YouTube's player may take a 0 for "muted".
+      v.volume = Math.max(0.001, from + (to - from) * (i / FADE_STEPS));
+      if (i >= FADE_STEPS) return resolve(true);
+      setTimeout(step, ms / FADE_STEPS);
+    };
+    step();
+  });
+}
+
+function seek(to) {
+  const v = video();
+  if (!v || v.paused || isEnded() || v.muted || (fadeBase === null && v.volume === 0)) return jumpTo(to);
+  const token = ++fadeToken;
+  if (fadeBase === null) fadeBase = v.volume;
+  const base = fadeBase;
+  const restore = () => {
+    if (token !== fadeToken || fadeBase === null) return;
+    v.volume = base;
+    fadeBase = null;
+  };
+  setTimeout(restore, 3000);
+  rampVolume(v, v.volume, 0, FADE_OUT_MS, token).then((faded) => {
+    if (!faded) return;
+    jumpTo(to);
+    // In again when sound comes: right after the jump if the new spot is buffered, else when
+    // the player plays again after loading it.
+    let started = false;
+    const fadeIn = () => {
+      if (started) return;
+      started = true;
+      v.removeEventListener("playing", fadeIn);
+      rampVolume(v, 0, base, FADE_IN_MS, token).then((done) => { if (done) restore(); });
+    };
+    v.addEventListener("playing", fadeIn);
+    v.addEventListener("seeked", () => { if (v.readyState >= 3 && !v.paused) fadeIn(); }, { once: true });
+  });
 }
 
 port.onMessage.addListener((msg) => {

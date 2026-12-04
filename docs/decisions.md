@@ -765,6 +765,16 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   10 s in its own direction (six taps on the left: 50 s back). The sum shows on that side
   ("−50 s") and is skipped 0.7 s after the last tap, in one seek. A single tap still shows or
   hides the controls.
+- **2026-12-04 — Seeks fade the sound; a bigger mark for seek taps (owner's requests).**
+  - *Fade:* every seek made a slight tick, the sound being cut off mid-wave. The adapter now
+    lowers the video element's volume to almost nothing over 40 ms before the jump and raises
+    it again over 60 ms once sound comes back (at once if the new spot is buffered, else when
+    the player plays again). The volume to return to is kept while a fade runs, so quick seeks
+    in a row cannot lower it step by step, and it is put back after 3 s whatever happens.
+    Paused or muted videos are seeked without a fade. Not quite 0, as YouTube's player may take
+    a 0 for "muted".
+  - *Seek taps:* the third of the video on the tapped side lights up as an arc with arrows and
+    the sum ("−50 s"), and pulses at every counted tap, instead of the small label.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
