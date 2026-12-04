@@ -72,3 +72,26 @@ data class ChannelPage(
 
 /** A stream's state from its video page; [status] is one of `LiveStatus`. */
 data class LiveInfo(val status: String, val startAt: Long?, val durationSeconds: Long? = null)
+
+/** A YouTube playlist as its page shows it. */
+data class RemotePlaylist(
+    val id: String,
+    val title: String,
+    val channelId: String?,
+    val channelName: String?,
+    val description: String?,
+    /** YouTube's wording in the page language ("246 videos"). */
+    val videoCountText: String?,
+    val thumbnailUrl: String?,
+)
+
+/** A playlist's videos so far; [continuation] and [client] fetch the next part. */
+data class PlaylistPage(
+    val playlist: RemotePlaylist,
+    val videos: List<RemoteVideo>,
+    val continuation: String?,
+    val client: WebClient? = null,
+) {
+    val hasMore: Boolean get() = continuation != null && client != null
+}
+

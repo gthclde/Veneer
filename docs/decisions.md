@@ -765,6 +765,29 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   10 s in its own direction (six taps on the left: 50 s back). The sum shows on that side
   ("−50 s") and is skipped 0.7 s after the last tap, in one seek. A single tap still shows or
   hides the controls.
+- **2026-12-04 — YouTube links of every kind; one input for search and links (owner: links
+  still open in NewPipe; "one input for all of the stuff").**
+  - *Links:* Veneer has listed itself for youtube.com, m., music. and youtu.be addresses since
+    the start, but cannot own them (no verified App Link for someone else's domain), so
+    Android sends them to Veneer only after the user allows it under "Open by default" →
+    "Add link". Settings → Links shows how many of the addresses are allowed and opens that
+    system page. An address another app already opens must be released there first.
+  - *What opens:* a video plays (a video inside a playlist link plays that video), a playlist
+    (`/playlist?list=…`) opens its page, a channel (`/channel/…`, `/@handle`, `/c/…`,
+    `/user/…`) opens the channel. Shared text works the same way.
+  - *YouTube playlists:* a new page with the playlist's picture, title, owner (tap: channel),
+    count and description, its videos in parts of 100 as you scroll, "Play all" and "Shuffle"
+    (they load the rest first, up to 1,000 videos), and a bookmark that keeps it under "Saved
+    from YouTube" in the Playlists tab. Only the name, owner, count and picture are kept; the
+    videos are read from YouTube each time. Bookmarks imported from NewPipe show there too.
+    A playlist page can end with a second "load more" token for other sections; the one right
+    after the videos is used.
+  - *Search:* the search field also takes a pasted address (with or without `https://`). A
+    video shows as the only result, with title and channel from YouTube's oEmbed answer (the
+    video's address alone if that fails); a channel or playlist opens its page. Only real
+    addresses count: an ID or "@name" typed on its own stays a search. Addresses are not kept
+    in the search history. The subscriptions page keeps its own field until the owner decides
+    whether it should go.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

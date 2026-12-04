@@ -66,10 +66,16 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.zIndex
 
-/** The local playlists, by name; tap one to open it. */
+/** The local playlists, by name, then the saved YouTube playlists; tap one to open it. */
 @Composable
-fun PlaylistsScreen(playlists: PlaylistRepository, onOpen: (Long) -> Unit, modifier: Modifier) {
+fun PlaylistsScreen(
+    playlists: PlaylistRepository,
+    onOpen: (Long) -> Unit,
+    onOpenRemote: (playlistId: String, title: String?) -> Unit,
+    modifier: Modifier,
+) {
     val all by remember { playlists.observePlaylists() }.collectAsState(initial = null)
+    val saved by remember { playlists.observeSaved() }.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var naming by remember { mutableStateOf(false) }
     Column(modifier) {
@@ -78,7 +84,7 @@ fun PlaylistsScreen(playlists: PlaylistRepository, onOpen: (Long) -> Unit, modif
             OutlinedButton(onClick = { naming = true }) { Text(stringResource(R.string.playlist_new)) }
         }
         val items = all.orEmpty()
-        if (all != null && items.isEmpty()) {
+        if (all != null && items.isEmpty() && saved.isEmpty()) {
             Text(
                 stringResource(R.string.playlists_empty),
                 style = MaterialTheme.typography.bodyMedium,
@@ -104,6 +110,36 @@ fun PlaylistsScreen(playlists: PlaylistRepository, onOpen: (Long) -> Unit, modif
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+                }
+            }
+            if (saved.isNotEmpty()) {
+                item(key = "saved-header") {
+                    Text(
+                        stringResource(R.string.playlists_saved),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp),
+                    )
+                }
+                items(saved, key = { "saved:" + it.id }) { playlist ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onOpenRemote(playlist.id, playlist.name) }.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.width(160.dp).aspectRatio(16f / 9f).background(Color.Black)) {
+                            playlist.thumbnailUrl?.let {
+                                AsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            }
+                        }
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(playlist.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            val count = playlist.itemCount?.let { pluralStringResource(R.plurals.playlist_count, it, it) }
+                            val details = listOfNotNull(playlist.channelName, count).joinToString(" · ")
+                            if (details.isNotEmpty()) {
+                                Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                            }
+                        }
                     }
                 }
             }

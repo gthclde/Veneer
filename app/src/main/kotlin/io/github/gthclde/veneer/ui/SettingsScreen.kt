@@ -8,6 +8,10 @@ import androidx.compose.ui.platform.LocalContext
 import android.provider.Settings
 import android.net.Uri
 import android.content.Intent
+import android.content.Context
+import android.content.pm.verify.domain.DomainVerificationManager
+import android.content.pm.verify.domain.DomainVerificationUserState
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.foundation.clickable
 import io.github.gthclde.veneer.data.repo.SearchHistoryRepository
 import io.github.gthclde.veneer.data.repo.HistoryRepository
@@ -230,6 +234,9 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth().clickable { confirm = action }.padding(horizontal = 16.dp, vertical = 12.dp),
                 )
             }
+            SectionTitle(R.string.settings_links)
+            OpenLinksRow()
+
             SectionTitle(R.string.settings_import)
             ClickRow(stringResource(R.string.settings_import_newpipe), stringResource(R.string.settings_import_newpipe_hint), onClick = onImport)
 
@@ -418,4 +425,38 @@ private fun <T> ChoiceRow(
             dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+}
+
+/**
+ * Whether Android sends YouTube links to Veneer, and a shortcut to the system page that
+ * changes it. Veneer cannot own youtube.com, so Android leaves the choice to the user:
+ * "Open by default", then "Add link". Read again whenever the page comes back into view.
+ */
+@Composable
+private fun OpenLinksRow() {
+    val context = LocalContext.current
+    var status by remember { mutableStateOf(linkStatus(context)) }
+    LifecycleResumeEffect(Unit) {
+        status = linkStatus(context)
+        onPauseOrDispose { }
+    }
+    val (on, all) = status
+    val hint = when {
+        all > 0 && on == all -> stringResource(R.string.settings_open_links_all)
+        on > 0 -> stringResource(R.string.settings_open_links_some, on, all)
+        else -> stringResource(R.string.settings_open_links_off)
+    }
+    ClickRow(stringResource(R.string.settings_open_links), hint) {
+        val intent = Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, Uri.fromParts("package", context.packageName, null))
+        runCatching { context.startActivity(intent) }
+    }
+}
+
+/** How many of Veneer's YouTube addresses the user allowed, out of all of them. */
+private fun linkStatus(context: Context): Pair<Int, Int> {
+    val manager = context.getSystemService(DomainVerificationManager::class.java) ?: return 0 to 0
+    val state = runCatching { manager.getDomainVerificationUserState(context.packageName) }.getOrNull() ?: return 0 to 0
+    if (!state.isLinkHandlingAllowed) return 0 to state.hostToStateMap.size
+    val hosts = state.hostToStateMap
+    return hosts.values.count { it != DomainVerificationUserState.DOMAIN_STATE_NONE } to hosts.size
 }

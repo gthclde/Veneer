@@ -40,11 +40,81 @@ object PageParsers {
         fun take(item: JsonElement) {
             item["itemSectionRenderer"]?.let { section -> section["contents"].array.forEach(::take); return }
             item["richItemRenderer"]?.let { rich -> rich["content"]?.let(::take); return }
-            val next = item.at("continuationItemRenderer", "continuationEndpoint", "continuationCommand", "token").string
+            val next = continuationToken(item)
             if (next != null) token = next else searchItem(item, channel)?.let(items::add)
         }
         data.findAll("continuationItems").forEach { it.array.forEach(::take) }
         return SearchPage(items.distinctBy { it.key }, token)
+    }
+
+    /**
+     * The token in a list's last item: `continuationItemRenderer` (search, channels) or the
+     * newer `continuationItemViewModel` (playlists, seen from December 2026).
+     */
+    private fun continuationToken(item: JsonElement): String? =
+        item.at("continuationItemRenderer", "continuationEndpoint", "continuationCommand", "token").string
+            ?: item["continuationItemViewModel"]?.findFirst("continuationCommand")?.let { command ->
+                command["token"].string ?: command.findFirst("continuationCommand")["token"].string
+            }
+
+    // ---- Playlists ---------------------------------------------------------------------------
+
+    /**
+     * A playlist page (`/playlist?list=…`): its header (title, owner, video count) and the
+     * first part of its videos. Null when the page has no playlist (a wrong or private list).
+     */
+    fun playlistPage(data: JsonElement, playlistId: String): PlaylistPage? {
+        val header = data.findFirst("pageHeaderViewModel")
+        val metadata = data.at("metadata", "playlistMetadataRenderer")
+        val title = header.at("title", "dynamicTextViewModel", "text").text ?: metadata["title"].string ?: return null
+        val parts = header.at("metadata", "contentMetadataViewModel", "metadataRows").array.flatMap { it["metadataParts"].array }
+        val ownerPart = parts.firstOrNull { it["avatarStack"] != null }?.get("avatarStack").findFirst("avatarStackViewModel")
+        val ownerId = ownerPart.findAll("browseId").mapNotNull { it.string }.firstOrNull { it.startsWith("UC") }
+        val list = data.at("contents", "twoColumnBrowseResultsRenderer").findFirst("sectionListRenderer")["contents"].array
+        val videos = ArrayList<RemoteVideo>()
+        var token: String? = null
+        fun take(item: JsonElement) {
+            item["itemSectionRenderer"]?.let { section -> section["contents"].array.forEach(::take); return }
+            item["playlistVideoListRenderer"]?.let { inner -> inner["contents"].array.forEach(::take); return }
+            // The first token continues the videos; a later one (after the list) brings other sections.
+            continuationToken(item)?.let { if (token == null) token = it; return }
+            (item["lockupViewModel"]?.let { lockup(it) } ?: item["playlistVideoRenderer"]?.let(::playlistVideo))?.let(videos::add)
+        }
+        list.forEach(::take)
+        val byline = ownerPart["text"].text
+        // The header says "by <channel>" in the page language; the videos carry the plain name.
+        val ownerName = videos.firstOrNull { ownerId != null && it.channelId == ownerId }?.channelName ?: byline
+        return PlaylistPage(
+            playlist = RemotePlaylist(
+                id = playlistId,
+                title = title,
+                channelId = ownerId,
+                channelName = ownerName,
+                description = header.at("description", "descriptionPreviewViewModel", "description").text?.takeIf { it.isNotBlank() }
+                    ?: metadata["description"].string?.takeIf { it.isNotBlank() },
+                videoCountText = parts.filter { it["avatarStack"] == null }.mapNotNull { it["text"].text }.firstOrNull { text -> text.any(Char::isDigit) },
+                thumbnailUrl = header.findFirst("contentPreviewImageViewModel")["image"].bestImageUrl()
+                    ?: data.at("microformat", "microformatDataRenderer", "thumbnail").bestImageUrl(),
+            ),
+            videos = videos.distinctBy { it.id },
+            continuation = token,
+        )
+    }
+
+    /** The older playlist row, `playlistVideoRenderer`. */
+    private fun playlistVideo(r: JsonElement): RemoteVideo? {
+        val id = r["videoId"].string ?: return null
+        return RemoteVideo(
+            id = id,
+            title = r["title"].text ?: return null,
+            channelId = r["shortBylineText"].findFirst("browseId").string,
+            channelName = r["shortBylineText"].text,
+            durationSeconds = r["lengthSeconds"].string?.toLongOrNull() ?: r["lengthText"].text?.let(::parseDuration),
+            isLive = false,
+            isShort = false,
+            viewsText = r["videoInfo"].text,
+            publishedText = null,
+        )
     }
 
     // ---- Search ------------------------------------------------------------------------------
@@ -80,6 +150,25 @@ object PageParsers {
         item["lockupViewModel"]?.let { return lockup(it, channel)?.let(SearchItem::Video) }
         item["shortsLockupViewModel"]?.let { return shortsLockup(it, channel)?.let(SearchItem::Video) }
         return null
+    }
+
+    /**
+     * A video from YouTube's oEmbed answer (title and channel name; no channel ID, views or
+     * date). Used for a video link typed into the search.
+     */
+    fun oembedVideo(data: JsonElement, videoId: String): RemoteVideo? {
+        val title = data["title"].string?.takeIf { it.isNotBlank() } ?: return null
+        return RemoteVideo(
+            id = videoId,
+            title = title,
+            channelId = null,
+            channelName = data["author_name"].string,
+            durationSeconds = null,
+            isLive = false,
+            isShort = false,
+            viewsText = null,
+            publishedText = null,
+        )
     }
 
     /** Suggestions from YouTube's suggest service, which answers `window.google.ac.h([...])`. */
