@@ -373,6 +373,25 @@ class PlayerController(
         }
     }
 
+    private var pipExitJob: Job? = null
+
+    /**
+     * Back from picture-in-picture, the video was found shifted down, the top of the player
+     * black (owner's screenshot, 2026-12-04; turning the phone fixed it). The page is put back
+     * at its top left once the window has its full size again, and once more after the window
+     * animation; the log says whether it was off.
+     */
+    fun onPictureInPictureChanged(inPictureInPicture: Boolean) {
+        pipExitJob?.cancel()
+        if (inPictureInPicture) return
+        pipExitJob = scope.launch {
+            delay(PIP_EXIT_FIRST_CHECK_MS)
+            session?.resetViewport("back from picture-in-picture")
+            delay(PIP_EXIT_SECOND_CHECK_MS)
+            session?.resetViewport("back from picture-in-picture, after the animation")
+        }
+    }
+
     /** Puts the current page on the view, unless the app is in the background and must not draw. */
     private fun showSessionOnView() {
         val target = view ?: return
@@ -731,6 +750,8 @@ class PlayerController(
 
     companion object {
         private const val CPU_LOG_INTERVAL_MS = 60_000L
+        private const val PIP_EXIT_FIRST_CHECK_MS = 300L
+        private const val PIP_EXIT_SECOND_CHECK_MS = 1_200L
         /** How long the app is away before the video drops to the lowest step (issue #9). */
         private const val BACKGROUND_QUALITY_DELAY_MS = 30_000L
         private const val FIRST_CPU_LOG_MS = 30_000L
