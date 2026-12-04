@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
  *   when it is given back;
  * - another app takes it for good (music player): pause;
  * - headphones are unplugged ("becoming noisy"): pause.
+ * Each of these goes on a little earlier when playback goes on again (issue #21).
  */
 class AudioFocusKeeper(context: Context, private val player: PlayerController) {
     private val appContext = context.applicationContext
@@ -45,8 +46,7 @@ class AudioFocusKeeper(context: Context, private val player: PlayerController) {
     private val noisy = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY && player.state.value.isPlaying) {
-                DebugLog.add("audio becoming noisy: pause")
-                player.pause()
+                player.pauseForInterruption("audio becoming noisy")
             }
         }
     }
@@ -87,14 +87,12 @@ class AudioFocusKeeper(context: Context, private val player: PlayerController) {
         when (change) {
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
                 resumeOnGain = player.state.value.isPlaying
-                DebugLog.add("audio focus lost for a moment: pause (resume later=$resumeOnGain)")
-                player.pause()
+                player.pauseForInterruption("audio focus lost for a moment (resume later=$resumeOnGain)")
             }
             AudioManager.AUDIOFOCUS_LOSS -> {
-                DebugLog.add("audio focus lost: pause")
                 held = false
                 resumeOnGain = false
-                player.pause()
+                player.pauseForInterruption("audio focus lost")
             }
             AudioManager.AUDIOFOCUS_GAIN -> {
                 if (resumeOnGain) {

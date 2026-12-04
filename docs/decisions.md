@@ -813,6 +813,17 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   youtu.be address but its bare host. Everything else on YouTube stays with the browser.
   The subscriptions page lost its link field: the search takes links now, and a channel is
   subscribed from its page or from the player.
+- **2026-12-04 — Going on after an interruption goes back 2 s (issue #21, owner's request).**
+  When something outside the app pauses the video, the next play goes on 2 s earlier, so the
+  word or sound that was cut off is heard again. Interruptions are: another app taking the
+  sound for a moment and giving it back (a call, a notification, voice typing, navigation;
+  playback goes on by itself), another app taking it for good, and headphones unplugged (the
+  user presses play). The user's own pause, a seek, or another video cancel it; a live
+  stream at its live edge is not rewound. The seek is made while still paused, so it needs
+  no fade. If the page had to be reloaded in the meantime, it is reloaded 2 s earlier. Not
+  done after the user's own pause, as asked; a rewind that grows with the length of the
+  pause (as some podcast players do) can follow if wanted. The log says "going on after an
+  interruption: back 2.0s".
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
