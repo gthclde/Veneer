@@ -35,7 +35,8 @@
             </intent-filter>
             <!-- "Open with" for YouTube links. Not a verified App Link (Veneer cannot own
                  youtube.com): the user can allow these links for Veneer in Android's
-                 "Open by default" settings. -->
+                 "Open by default" settings. Only addresses of videos, playlists and channels;
+                 the rest of YouTube (its home page, settings, sign-in) stays with the browser. -->
             <intent-filter android:autoVerify="false">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -46,7 +47,26 @@
                 <data android:host="youtube.com" />
                 <data android:host="m.youtube.com" />
                 <data android:host="music.youtube.com" />
+                <data android:path="/watch" />
+                <data android:pathPrefix="/shorts/" />
+                <data android:pathPrefix="/live/" />
+                <data android:pathPrefix="/embed/" />
+                <data android:pathPrefix="/v/" />
+                <data android:path="/playlist" />
+                <data android:pathPrefix="/channel/" />
+                <data android:pathPrefix="/c/" />
+                <data android:pathPrefix="/user/" />
+                <data android:pathPrefix="/@" />
+            </intent-filter>
+            <!-- youtu.be addresses are all videos. -->
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
                 <data android:host="youtu.be" />
+                <data android:pathPattern="/..*" />
             </intent-filter>
         </activity>
 
