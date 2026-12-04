@@ -116,6 +116,8 @@ class PlayerController(
     private var loadJob: Job? = null
     private var fallbackJob: Job? = null
     private var playWatchdog: Job? = null
+    /** A pause by an interruption, to go back a little when playback goes on (issue #21). */
+    private val interruption = Interruption()
     /** Revivals since playback last ran; reset by playing. */
     private var revivals = 0
     private var revivedUid: Long? = null
@@ -221,17 +223,41 @@ class PlayerController(
 
     override fun play() {
         val current = session
-        val phase = _state.value.phase
+        val state = _state.value
+        val phase = state.phase
+        val rewind = if (phase == Phase.Paused) {
+            interruption.resume(state.queue.current?.uid, liveAtHead = state.isLive && state.atLiveHead)
+        } else {
+            interruption.clear()
+            0.0
+        }
         when {
             current == null && (phase == Phase.Idle || phase == Phase.Ended) -> loadCurrent()
             // A long pause in the background can cost the page: Android may kill Gecko's
             // content process, and YouTube's stream links expire after some hours.
-            current == null || !current.connected -> revive("page gone")
+            current == null || !current.connected -> revive("page gone", rewind)
             else -> {
+                if (rewind > 0) {
+                    DebugLog.add("going on after an interruption: back ${rewind}s")
+                    // Seeked while still paused, so the fade around seeks is not needed.
+                    current.seekBy(-rewind)
+                }
                 current.play()
                 if (phase == Phase.Paused) watchPlay(current)
             }
         }
+    }
+
+    /**
+     * Pauses for something outside the app (another app's sound, unplugged headphones). When
+     * playback goes on, it goes on [Interruption.REWIND_SECONDS] earlier.
+     */
+    fun pauseForInterruption(why: String) {
+        val state = _state.value
+        val uid = state.queue.current?.uid
+        if (state.isPlaying && uid != null) interruption.paused(uid)
+        DebugLog.add("$why: pause")
+        session?.pause()
     }
 
     /** If pressing play does not start playback soon, the page is reloaded where it was. */
@@ -244,9 +270,9 @@ class PlayerController(
     }
 
     /** Loads the current video again in a fresh session, at the position it was paused at. */
-    private fun revive(why: String) {
+    private fun revive(why: String, rewind: Double = 0.0) {
         val item = _state.value.queue.current ?: return
-        val position = _state.value.positionSec.toLong()
+        val position = (_state.value.positionSec - rewind).toLong().coerceAtLeast(0)
         if (item.uid != revivedUid) {
             revivedUid = item.uid
             revivals = 0
@@ -265,21 +291,25 @@ class PlayerController(
     }
 
     override fun pause() {
+        interruption.clear()
         session?.pause()
     }
 
     fun togglePlay() = if (_state.value.isPlaying) pause() else play()
 
     override fun seekTo(positionMs: Long) {
+        interruption.clear()
         session?.seekTo(positionMs / 1000.0)
     }
 
     /** Live streams: back to the live edge. */
     fun goLive() {
+        interruption.clear()
         session?.seekLive()
     }
 
     fun seekBy(seconds: Double) {
+        interruption.clear()
         session?.seekBy(seconds)
     }
 
