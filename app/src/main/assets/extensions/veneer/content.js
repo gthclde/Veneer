@@ -339,9 +339,9 @@ function jumpTo(to) {
 // is faded out over a few milliseconds before the jump and faded in once sound comes again.
 // The volume to return to is kept while a fade runs, so quick seeks in a row cannot ratchet it
 // down, and it is put back after 3 s whatever happens.
-const FADE_OUT_MS = 40;
-const FADE_IN_MS = 60;
-const FADE_STEPS = 5;
+const FADE_OUT_MS = 70;
+const FADE_IN_MS = 100;
+const FADE_STEPS = 7;
 let fadeBase = null;
 let fadeToken = 0;
 
