@@ -39,12 +39,18 @@ const expectedVideoId = new URLSearchParams(location.search).get("v");
 // track there as soon as the page's player data arrives, before the player is built, makes
 // the first audio the wanted one: no switch, no reload. applyAudioPreference stays as the
 // check and the fallback.
-let audioPreselected = null;
+// The page may assign the player data more than once, the first time without any formats
+// (owner's test of 0.29.1-local.1: nothing was preselected), so assignments without audio
+// tracks are only counted and the first one that has them decides.
+let audioPreselected = null;   // null: no tracks seen yet; "": nothing to choose; else the id written
+let audioAssignments = [];     // per assignment: the number of audio tracks it listed
 function preselectAudio(pr) {
-  if (!launch.audio || audioPreselected !== null) return;
+  if (!launch.audio) return;
   const formats = audioFormatsOf(pr);
   const ids = [...new Set(formats.map((f) => f.audioTrack.id))];
-  if (ids.length < 2) { audioPreselected = ""; return; }
+  if (audioAssignments.length < 10) audioAssignments.push(ids.length);
+  if (audioPreselected !== null || ids.length === 0) return;
+  if (ids.length === 1) { audioPreselected = ""; return; }
   const target = resolveAudioTarget(ids, formats);
   audioPreselected = target || "";
   const youtubeDefault = formats.find((f) => f.audioTrack.audioIsDefault)?.audioTrack?.id || null;
@@ -60,7 +66,7 @@ function preselectAudio(pr) {
       storage.setItem("yt-player-user-settings", JSON.stringify({ data: JSON.stringify(items), expiration: now + 30 * 86400000, creation: now }));
     } catch (e) { error = String(e); }
   }
-  send("audio", { phase: "preselect", wanted: launch.audio, target, youtubeDefault, available: ids, error });
+  send("audio", { phase: "preselect", wanted: launch.audio, target, youtubeDefault, available: ids, assignments: audioAssignments, error });
 }
 function audioFormatsOf(pr) {
   return (pr?.streamingData?.adaptiveFormats || []).filter((f) => f.audioTrack && f.audioTrack.id);
@@ -647,7 +653,7 @@ function applyAudioPreference(v) {
   const currentId = trackLangId(p.getAudioTrack());
   if (!currentId || currentId === "und") return;
   if (audioTargetId === null) audioTargetId = resolveAudioTarget(ids);
-  const base = { wanted: launch.audio, target: audioTargetId, available: ids, current: currentId, attempt: audioAttempts, preselected: audioPreselected };
+  const base = { wanted: launch.audio, target: audioTargetId, available: ids, current: currentId, attempt: audioAttempts, preselected: audioPreselected, assignments: audioAssignments };
   if (!audioTargetId) {
     audioState = "done";
     send("audio", { ...base, result: tracks.length > 1 ? "no matching track" : "single track" });

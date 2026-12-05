@@ -851,7 +851,9 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   default (often an automatic dub) played first. The adapter now catches the page's player
   data as it is assigned (a setter on `ytInitialPlayerResponse`), picks the track with the
   same rules as before (original, then the preferred language) and writes it there, before
-  the player exists. There is no cookie or URL parameter for this (read in YouTube's player
+  the player exists. The page can assign that data more than once, the first time without
+  formats (first test build: nothing was preselected), so only an assignment that lists
+  audio tracks decides; the log records how many tracks each assignment had. There is no cookie or URL parameter for this (read in YouTube's player
   code, base.js 05692067; the same approach as the open-source extensions ytAudioSelector and
   youtube-original-audio). The check after playback starts stays as the safety net, and its
   switch now passes YouTube's second argument (`setAudioTrack(track, true)`), which changes
