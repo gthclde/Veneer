@@ -48,10 +48,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.gthclde.veneer.R
+import io.github.gthclde.veneer.adapter.AdapterUpdates
 import io.github.gthclde.veneer.feed.FeedRefresher
 import io.github.gthclde.veneer.player.AppSettings
 import io.github.gthclde.veneer.player.ThemeMode
-import io.github.gthclde.veneer.VeneerApp
 import androidx.compose.runtime.collectAsState
 
 /** The app's settings (Phase 2 step 6). */
@@ -60,6 +60,7 @@ fun SettingsScreen(
     settings: AppSettings,
     player: PlayerController,
     refresher: FeedRefresher,
+    adapterUpdates: AdapterUpdates,
     watchHistory: HistoryRepository,
     searchHistory: SearchHistoryRepository,
     onOpenDiagnostics: () -> Unit,
@@ -82,7 +83,6 @@ fun SettingsScreen(
     var mobileCap by remember { mutableStateOf(settings.mobileDataMaxQuality) }
     var remoteSuggestions by remember { mutableStateOf(settings.remoteSuggestions) }
     val context = LocalContext.current
-    val adapterUpdates = remember { (context.applicationContext as VeneerApp).adapterUpdates }
     val adapterStatus by adapterUpdates.status.collectAsState()
     var adapterUpdatesOn by remember { mutableStateOf(settings.remoteAdapterUpdates) }
     var confirmAdapterUpdates by remember { mutableStateOf(false) }

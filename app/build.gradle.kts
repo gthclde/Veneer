@@ -174,6 +174,7 @@ tasks.withType<Test>().configureEach {
         systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2/")
         systemProperty("robolectric.dependency.repo.id", "maven-central-google-mirror")
         systemProperty("veneer.screenshotDir", rootProject.layout.projectDirectory.dir("fastlane/metadata/android").asFile.absolutePath)
+        systemProperty("veneer.reviewDir", layout.buildDirectory.dir("review-screenshots").get().asFile.absolutePath)
     }
     // In smoke runs, every check's result (and why one was skipped) goes to the log.
     if (smoke.get() == "true") {

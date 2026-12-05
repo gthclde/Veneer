@@ -1,0 +1,147 @@
+package io.github.gthclde.veneer.screenshots
+
+import androidx.activity.ComponentActivity
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
+import coil3.annotation.ExperimentalCoilApi
+import coil3.compose.LocalAsyncImagePreviewHandler
+import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.gthclde.veneer.player.Chapter
+import io.github.gthclde.veneer.player.Phase
+import io.github.gthclde.veneer.player.PlayQueue
+import io.github.gthclde.veneer.player.PlayerState
+import io.github.gthclde.veneer.player.QueueItem
+import io.github.gthclde.veneer.player.VideoDetails
+import io.github.gthclde.veneer.ui.AppScreen
+import io.github.gthclde.veneer.ui.LocalPlaylistPicker
+import io.github.gthclde.veneer.ui.Navigator
+import io.github.gthclde.veneer.ui.PlaylistPicker
+import io.github.gthclde.veneer.ui.PlaylistPickerDialog
+import io.github.gthclde.veneer.ui.VeneerTheme
+import io.github.gthclde.veneer.web.CommentsEntry
+import io.github.gthclde.veneer.web.RemoteVideo
+import io.github.gthclde.veneer.web.WebClient
+import org.junit.Rule
+import org.robolectric.RuntimeEnvironment
+import java.io.File
+import java.time.LocalDate
+
+/** The whole app screen on sample data, and a way to save what it shows. */
+abstract class ScreenshotBase {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    protected fun world(fill: Boolean = true, fixtures: Boolean = false): SampleWorld =
+        SampleWorld(RuntimeEnvironment.getApplication(), fixtures).also { if (fill) it.fill() }
+
+    protected fun text(@StringRes id: Int): String = compose.activity.getString(id)
+
+    private val picker = PlaylistPicker()
+
+    @OptIn(ExperimentalCoilApi::class)
+    protected fun show(world: SampleWorld, dark: Boolean = true, navigator: Navigator = Navigator(), landscape: Boolean = false) {
+        compose.setContent {
+            Sample(dark, picker) {
+                AppScreen(
+                    player = world.player,
+                    settings = world.settings,
+                    subscriptions = world.subscriptions,
+                    searchHistory = world.searchHistory,
+                    watchHistory = world.history,
+                    playlists = world.playlists,
+                    refresher = world.refresher,
+                    adapterUpdates = world.adapterUpdates,
+                    http = world.http,
+                    navigator = navigator,
+                    pictureInPicture = false,
+                    landscape = landscape,
+                    fullscreen = landscape,
+                    onToggleFullscreen = {},
+                    onPlayerExpandedChange = {},
+                    onPlayerBounds = {},
+                    onOpenDiagnostics = {},
+                    onImport = {},
+                )
+                PlaylistPickerDialog(picker, world.playlists)
+            }
+        }
+        settle()
+    }
+
+    /**
+     * Lets the database and the (sample) network answer: they run on their own threads, which
+     * the test clock does not wait for. Without this a page could be drawn before its data.
+     */
+    protected fun settle() {
+        repeat(20) {
+            compose.mainClock.advanceTimeBy(250)
+            Thread.sleep(50)
+        }
+        compose.waitForIdle()
+    }
+
+    /** Saves the screen as [dir]/[name].png. */
+    protected fun capture(dir: File, name: String) {
+        compose.waitForIdle()
+        dir.mkdirs()
+        compose.onRoot().captureRoboImage(File(dir, "$name.png").path)
+    }
+
+    /** Puts the first sample video in the player, with details, a queue and related videos. */
+    protected fun play(world: SampleWorld, withComments: Boolean = false) {
+        val video = world.playing
+        val item = QueueItem(uid = 1, videoId = video.id, title = video.title, channelName = video.channelName, durationSeconds = video.durationSeconds)
+        val related = world.feed.drop(1).take(6).map {
+            RemoteVideo(it.id, it.title, it.channelId, it.channelName, it.durationSeconds, isLive = false, isShort = false, viewsText = null, publishedText = null)
+        }
+        world.player.showForScreenshot(
+            PlayerState(
+                queue = PlayQueue().replaced(listOf(item) + world.feed.drop(2).take(3).mapIndexed { i, v -> QueueItem(uid = 2L + i, videoId = v.id, title = v.title, channelName = v.channelName, durationSeconds = v.durationSeconds) }),
+                phase = Phase.Playing,
+                title = video.title,
+                channelName = video.channelName,
+                channelId = video.channelId,
+                positionSec = 534.0,
+                durationSec = video.durationSeconds!!.toDouble(),
+                details = VideoDetails(
+                    description = "Two old satellite dishes, a bit of copper and a lot of patience: this is how the backyard " +
+                        "radio telescope came together, and what it can hear from the Milky Way.",
+                    viewCount = 184_312,
+                    publishDate = LocalDate.now().minusDays(2),
+                    chapters = listOf(
+                        Chapter("Why build one", 0),
+                        Chapter("The dishes", 95),
+                        Chapter("Feed horn and amplifier", 412),
+                        Chapter("First light: the hydrogen line", 860),
+                        Chapter("What's next", 1310),
+                    ),
+                    related = related,
+                    comments = CommentsEntry(countText = "1.2K", top = "sample", newest = "sample", message = null),
+                    client = if (withComments) WebClient("WEB", "1", "2.20261201.00.00", "en", "US", null) else null,
+                ),
+            ),
+        )
+    }
+
+    protected fun back() {
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.mainClock.advanceTimeBy(2_000)
+    }
+}
+
+/** The app's theme, the sample pictures, and previews' stand-in for the browser view. */
+@OptIn(ExperimentalCoilApi::class)
+@Composable
+private fun Sample(dark: Boolean, picker: PlaylistPicker, content: @Composable () -> Unit) {
+    VeneerTheme(dark = dark) {
+        CompositionLocalProvider(
+            LocalInspectionMode provides true,
+            LocalAsyncImagePreviewHandler provides SampleImages.handler,
+            LocalPlaylistPicker provides picker,
+            content = content,
+        )
+    }
+}

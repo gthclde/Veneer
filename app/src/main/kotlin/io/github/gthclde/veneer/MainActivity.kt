@@ -131,6 +131,7 @@ class MainActivity : ComponentActivity() {
                             watchHistory = app.history,
                             playlists = app.playlists,
                             refresher = app.feedRefresher,
+                            adapterUpdates = app.adapterUpdates,
                             http = app.youTubeHttp,
                             navigator = navigator,
                             pictureInPicture = inPictureInPicture,

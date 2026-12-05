@@ -843,6 +843,23 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   and only for `org.robolectric` (owner's OK). Small changes in the app for this:
   `GeckoHost` can be made without starting Gecko, and `PlayerController` has a test-only
   way to set its state. The settings page is not shown yet: it needs the real app object.
+- **2026-12-05 — Review screenshots of every screen, English and German (owner: so the UI can
+  be looked at and improved, in each language).** `ReviewScreenshots` renders 27 screens per
+  language into `app/build/review-screenshots/<en|de>/`:
+  - feed with mini player, light feed, Streams, the feed and video menus;
+  - player, scrolled, light, comments, full screen;
+  - subscriptions, history, playlists, a playlist, the new-playlist and add-to-playlist dialogs;
+  - a YouTube playlist, a channel, search and results;
+  - settings (four parts, plus light);
+  - the first start.
+
+  Search, channel, YouTube playlist and comments are answered from the parser tests' saved
+  pages, so they show real YouTube content and stay out of the store listing; everything
+  else is the invented sample data. Run with `--tests '*Review*' -Pveneer.screenshots=true`.
+  Each shot waits for the database, which runs on its own threads. Settings now gets the
+  adapter updates passed in instead of reading them from the app object, which is what kept
+  it out of the screenshots. The first review by four reviewer agents (design, UX,
+  language, accessibility) became issues #51–#67.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

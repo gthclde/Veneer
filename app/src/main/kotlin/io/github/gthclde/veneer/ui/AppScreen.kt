@@ -84,6 +84,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import io.github.gthclde.veneer.R
+import io.github.gthclde.veneer.adapter.AdapterUpdates
 import io.github.gthclde.veneer.data.repo.HistoryRepository
 import io.github.gthclde.veneer.data.repo.PlaylistRepository
 import io.github.gthclde.veneer.data.repo.SearchHistoryRepository
@@ -140,6 +141,7 @@ fun AppScreen(
     watchHistory: HistoryRepository,
     playlists: PlaylistRepository,
     refresher: FeedRefresher,
+    adapterUpdates: AdapterUpdates,
     http: YouTubeHttp,
     navigator: Navigator,
     pictureInPicture: Boolean,
@@ -209,6 +211,7 @@ fun AppScreen(
             watchHistory = watchHistory,
             playlists = playlists,
             refresher = refresher,
+            adapterUpdates = adapterUpdates,
             http = http,
             navigator = navigator,
             onOpenDiagnostics = onOpenDiagnostics,
@@ -610,6 +613,7 @@ private fun MainContent(
     watchHistory: HistoryRepository,
     playlists: PlaylistRepository,
     refresher: FeedRefresher,
+    adapterUpdates: AdapterUpdates,
     http: YouTubeHttp,
     navigator: Navigator,
     onOpenDiagnostics: () -> Unit,
@@ -636,7 +640,7 @@ private fun MainContent(
                 modifier = modifier,
             )
             Route.Search -> SearchScreen(search, searchHistory, watchHistory, player, openChannel, onOpen = navigator::open, onBack = navigator::back, modifier = modifier)
-            Route.Settings -> SettingsScreen(settings, player, refresher, watchHistory, searchHistory, onOpenDiagnostics, onImport, onBack = navigator::back, modifier)
+            Route.Settings -> SettingsScreen(settings, player, refresher, adapterUpdates, watchHistory, searchHistory, onOpenDiagnostics, onImport, onBack = navigator::back, modifier)
             is Route.Channel -> ChannelScreen(route.channelId, route.name, http, subscriptions, refresher, watchHistory, player, settings, onBack = navigator::back, modifier)
             is Route.Playlist -> PlaylistScreen(route.playlistId, playlists, watchHistory, player, openChannel, onBack = navigator::back, modifier)
             is Route.RemotePlaylist -> RemotePlaylistScreen(route.playlistId, route.title, http, playlists, watchHistory, player, openChannel, onBack = navigator::back, modifier)
