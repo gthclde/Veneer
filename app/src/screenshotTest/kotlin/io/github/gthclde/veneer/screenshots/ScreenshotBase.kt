@@ -42,7 +42,13 @@ abstract class ScreenshotBase {
     private val picker = PlaylistPicker()
 
     @OptIn(ExperimentalCoilApi::class)
-    protected fun show(world: SampleWorld, dark: Boolean = true, navigator: Navigator = Navigator(), landscape: Boolean = false) {
+    protected fun show(
+        world: SampleWorld,
+        dark: Boolean = true,
+        navigator: Navigator = Navigator(),
+        landscape: Boolean = false,
+        onPlayerExpandedChange: (Boolean) -> Unit = {},
+    ) {
         compose.setContent {
             Sample(dark, picker) {
                 AppScreen(
@@ -60,7 +66,7 @@ abstract class ScreenshotBase {
                     landscape = landscape,
                     fullscreen = landscape,
                     onToggleFullscreen = {},
-                    onPlayerExpandedChange = {},
+                    onPlayerExpandedChange = onPlayerExpandedChange,
                     onPlayerBounds = {},
                     onOpenDiagnostics = {},
                     onImport = {},
