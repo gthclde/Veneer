@@ -23,6 +23,7 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.concurrent.TimeUnit
 
 /** A sample channel; everything here is made up. */
@@ -56,12 +57,15 @@ class SampleWorld(context: Context, fixtures: Boolean = false) {
     /** While set, requests wait for it: a feed refresh that is still running. */
     @Volatile var hold: CountDownLatch? = null
     val adapterUpdates = AdapterUpdates(context.filesDir, settings, bundledVersion = 1)
+    /** The device's network, for the offline player (issue #81). */
+    val online = MutableStateFlow(true)
     val refresher = FeedRefresher(subscriptions, http, includeShorts = { false })
     val player = PlayerController(
         GeckoHost(context, adapterScript = { error("no adapter in screenshots") }, start = false),
         history,
         settings,
         isMetered = { false },
+        online = online,
     )
 
     val orbitLab = SampleChannel("UCsampleOrbitLab0000000", "Orbit Lab", 215)

@@ -967,6 +967,16 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   n channels…" instead of "No videos yet. Pull down to refresh.". "n channels could not be
   refreshed" has a "Show" button that opens Subscriptions, where those channels are marked.
   The look of the empty states themselves is #57.
+- **2026-12-05 — Without a network the player waits (issue #81).** In airplane mode the
+  player used to show the YouTube page (the browser's "no connection" page) after 15 s, and
+  the same timeout counted as "the downloaded adapter does not work": two offline tries in a
+  row dropped a working adapter update for good. Now a video asked for without a network,
+  or still not playing at the timeout while the network is gone, puts the player in an
+  Offline state: "No connection. The video starts when you're back online." with Try again,
+  and only "Offline" in the mini player. It loads by itself when the network comes back,
+  and the adapter is not blamed. "A network" means one with Internet capability, not a
+  validated one: where Android's own connection check is blocked, YouTube may still work,
+  and the player must not refuse to try.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

@@ -62,7 +62,7 @@ class AudioFocusKeeper(context: Context, private val player: PlayerController) {
             player.state.map { it.phase }.distinctUntilChanged().collect { phase ->
                 when (phase) {
                     Phase.Playing -> acquire()
-                    Phase.Idle, Phase.Ended, Phase.Blocked -> release()
+                    Phase.Idle, Phase.Ended, Phase.Blocked, Phase.Offline -> release()
                     // Paused (also by us, waiting to resume), loading, page shown: keep it.
                     else -> Unit
                 }

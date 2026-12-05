@@ -20,6 +20,9 @@
     <string name="player_ad">Ad</string>
     <string name="player_loading">Loading…</string>
     <string name="player_ended">End of queue</string>
+    <string name="player_offline">No connection. The video starts when you\'re back online.</string>
+    <!-- In the mini player, where there is room for one word. -->
+    <string name="player_offline_short">Offline</string>
     <string name="player_retry">Try again</string>
     <string name="player_skip">Skip to next</string>
     <string name="player_showing_page">The YouTube page is shown because the video did not start.</string>
