@@ -76,6 +76,11 @@ data class PlayerState(
      * of Shorts does not turn the screen sideways in between.
      */
     val verticalVideo: Boolean = false,
+    /**
+     * Counts "play now" requests (Play, a shared link). Each new value opens the player sheet;
+     * adding to the queue or moving through it does not.
+     */
+    val playRequests: Int = 0,
 ) {
     val isPlaying get() = phase == Phase.Playing
 }
@@ -163,7 +168,7 @@ class PlayerController(
     fun playNow(items: List<QueueItem>, startIndex: Int = 0) {
         if (items.isEmpty()) return
         val marked = items.mapIndexed { i, item -> if (i == startIndex) item.copy(resume = true) else item }
-        _state.update { it.copy(queue = it.queue.replaced(marked, startIndex)) }
+        _state.update { it.copy(queue = it.queue.replaced(marked, startIndex), playRequests = it.playRequests + 1) }
         loadCurrent()
     }
 

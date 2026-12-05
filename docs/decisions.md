@@ -878,6 +878,13 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   adapter updates passed in instead of reading them from the app object, which is what kept
   it out of the screenshots. The first review by four reviewer agents (design, UX,
   language, accessibility) became issues #51–#67.
+- **2026-12-05 — Play opens the player again (issue #40, found in the code audit).** The sheet
+  was meant to open whenever a new video starts from Play or a shared link, but the trigger
+  watched the player state through `snapshotFlow`, which only sees Compose state, so it fired
+  once at start and never again: with the mini bar showing, Play kept the player collapsed.
+  The player state now counts "play now" requests (`playRequests`), and the screen opens the
+  sheet on each new count. Adding to the queue, Play next, skipping and removing do not open
+  it. `PlayerSheetTest` (with the screenshots) checks both and fails on the old trigger.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

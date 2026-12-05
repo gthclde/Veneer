@@ -98,6 +98,11 @@ import io.github.gthclde.veneer.player.PlayerState
 import io.github.gthclde.veneer.player.QueueItem
 import io.github.gthclde.veneer.player.VideoDetails
 import io.github.gthclde.veneer.player.YouTubeLinks
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.time.format.DateTimeFormatter
@@ -160,10 +165,13 @@ fun AppScreen(
     // Snaps to either end; a fast swipe (fling) or passing the threshold decides which.
     val sheet = remember { AnchoredDraggableState(Sheet.Expanded) }
 
-    // A new queue (play now, shared link) opens the player.
+    // Play (or a shared link) opens the player. The sheet starts expanded, so only later
+    // requests count; it is laid out once the queue has items, so wait for its anchors.
     LaunchedEffect(player) {
-        snapshotFlow { player.state.value.queue.items.firstOrNull()?.uid to player.state.value.queue.isEmpty }
-            .collect { (_, empty) -> if (!empty && sheet.anchors.size > 0) sheet.animateTo(Sheet.Expanded) }
+        player.state.map { it.playRequests }.distinctUntilChanged().drop(1).collectLatest {
+            snapshotFlow { sheet.anchors.size > 0 }.first { it }
+            sheet.animateTo(Sheet.Expanded)
+        }
     }
     // The keyboard belongs to the link field, which the expanded player covers.
     val keyboardController = LocalSoftwareKeyboardController.current
