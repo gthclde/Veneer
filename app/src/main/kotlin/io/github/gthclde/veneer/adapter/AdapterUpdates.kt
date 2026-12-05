@@ -36,7 +36,35 @@ class AdapterUpdates(
     private val settings: AppSettings,
     private val bundledVersion: Long,
 ) {
-    data class Status(val inUse: AdapterScript, val lastCheck: Long, val lastResult: String?)
+    data class Status(val inUse: AdapterScript, val lastCheck: Long, val lastResult: CheckResult?)
+
+    /** What an update check found. Settings shows it translated; [log] is the English line for the log. */
+    sealed interface CheckResult {
+        val log: String
+
+        data class UpToDate(val version: Long) : CheckResult {
+            override val log get() = "up to date ($version)"
+        }
+
+        data class Installed(val version: Long) : CheckResult {
+            override val log get() = "installed $version"
+        }
+
+        /** The newest release has no adapter, or misses one of its files. */
+        data class NotPublished(val missing: String) : CheckResult {
+            override val log get() = "no $missing in the newest release"
+        }
+
+        /** Signature, version or size check failed: the download is not used. */
+        data class Rejected(val reason: String) : CheckResult {
+            override val log get() = "not used: $reason"
+        }
+
+        /** No connection, or the server answered with an error. */
+        data class Failed(val message: String?) : CheckResult {
+            override val log get() = "failed: $message"
+        }
+    }
 
     private val dir = File(filesDir, "adapter")
     private val manifestFile = File(dir, MANIFEST)
@@ -47,6 +75,11 @@ class AdapterUpdates(
     private var failuresInARow = 0
 
     private val _status = MutableStateFlow(Status(current(), settings.adapterLastCheck, null))
+
+    /** For the review screenshots: a check result without going online. */
+    internal fun showForScreenshot(lastCheck: Long, result: CheckResult) {
+        _status.value = Status(current(), lastCheck, result)
+    }
     val status: StateFlow<Status> = _status
 
     /** Set by the app: makes the adapter extension use [current] for the next pages. */
@@ -75,35 +108,35 @@ class AdapterUpdates(
     }
 
     /** Looks for a newer adapter now (also from Settings, "Check now"); returns what happened. */
-    suspend fun check(): String = checking.withLock {
+    suspend fun check(): CheckResult = checking.withLock {
         val result = try {
             download()
         } catch (e: IOException) {
-            "failed: ${e.message}"
+            CheckResult.Failed(e.message)
         }
         settings.adapterLastCheck = System.currentTimeMillis()
-        DebugLog.add("adapter update: $result")
+        DebugLog.add("adapter update: ${result.log}")
         _status.value = Status(current(), settings.adapterLastCheck, result)
         result
     }
 
-    private suspend fun download(): String = withContext(Dispatchers.IO) {
+    private suspend fun download(): CheckResult = withContext(Dispatchers.IO) {
         val stored = runCatching { AdapterRelease.parse(manifestFile.readBytes())?.version }.getOrNull() ?: 0L
-        val manifest = fetch(MANIFEST, MAX_MANIFEST_BYTES) ?: return@withContext "no adapter in the newest release"
-        val signature = fetch(SIGNATURE, MAX_SIGNATURE_BYTES) ?: return@withContext "no signature in the newest release"
+        val manifest = fetch(MANIFEST, MAX_MANIFEST_BYTES) ?: return@withContext CheckResult.NotPublished("adapter")
+        val signature = fetch(SIGNATURE, MAX_SIGNATURE_BYTES) ?: return@withContext CheckResult.NotPublished("signature")
         when (val first = AdapterRelease.check(manifest, signature, null, bundledVersion, atLeast = stored)) {
-            is AdapterRelease.Result.Rejected -> return@withContext "not used: ${first.reason}"
+            is AdapterRelease.Result.Rejected -> return@withContext CheckResult.Rejected(first.reason)
             is AdapterRelease.Result.Accepted -> if (first.manifest.version == stored && scriptFile.isFile) {
-                return@withContext "up to date (${first.manifest.version})"
+                return@withContext CheckResult.UpToDate(first.manifest.version)
             }
         }
-        val script = fetch(SCRIPT, MAX_SCRIPT_BYTES) ?: return@withContext "no page script in the newest release"
+        val script = fetch(SCRIPT, MAX_SCRIPT_BYTES) ?: return@withContext CheckResult.NotPublished("page script")
         when (val full = AdapterRelease.check(manifest, signature, script, bundledVersion, atLeast = stored)) {
-            is AdapterRelease.Result.Rejected -> "not used: ${full.reason}"
+            is AdapterRelease.Result.Rejected -> CheckResult.Rejected(full.reason)
             is AdapterRelease.Result.Accepted -> {
                 store(manifest, signature, script)
                 withContext(Dispatchers.Main) { onChanged() }
-                "installed ${full.manifest.version}"
+                CheckResult.Installed(full.manifest.version)
             }
         }
     }

@@ -977,6 +977,21 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   and the adapter is not blamed. "A network" means one with Internet capability, not a
   validated one: where Android's own connection check is blocked, YouTube may still work,
   and the player must not refuse to try.
+- **2026-12-05 — Settings: order, calmer colours, switches (issues #55, #61, with #41, #47
+  point 4 and #62 point 1).**
+  - **Order:** Appearance, Playback, Feed, History and privacy, Your data, Links, Search,
+    Updates, About. Import, the first thing a newcomer from NewPipe needs, moves up from near
+    the bottom into "Your data" / "Deine Daten", where the export (#28) will go too.
+  - **Colours:** section titles use a quieter green (dark `#8FCF84`; light keeps `#0D7A00`).
+    Current values (None, Off, Auto) are grey like the hints, not neon. The neon stays for
+    the switches, as the brand rule says (2026-11-23: neon used sparingly).
+  - **Switches:** a 16dp gap keeps long German labels off the switch. The whole row is
+    `toggleable` with the switch role, so TalkBack says "on/off". The feed menu's switches
+    say it too. Show Shorts uses the shared row.
+  - **Adapter updates:** "Last checked …" shows the result in the app's language ("aktuell",
+    "Prüfung fehlgeschlagen") instead of the log's English. The check returns a typed result
+    and the log keeps the English line.
+  - Wording (#65) and the light theme's switch contrast (#64) stay with their issues.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

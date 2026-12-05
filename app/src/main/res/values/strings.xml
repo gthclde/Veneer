@@ -233,7 +233,8 @@
     <string name="settings_remote_suggestions_hint">Sends what you type to YouTube while you type. Earlier searches are always suggested.</string>
 
     <!-- Import -->
-    <string name="settings_import">Import</string>
+    <!-- Settings section with Import (and later Export, issue #28). -->
+    <string name="settings_your_data">Your data</string>
     <string name="settings_import_newpipe">Import from NewPipe or Google Takeout</string>
     <string name="settings_import_newpipe_hint">NewPipe backup (ZIP), NewPipe subscriptions (JSON), or Takeout subscriptions (CSV or ZIP).</string>
     <string name="import_reading">Reading the file…</string>
@@ -333,6 +334,13 @@
     <string name="settings_adapter_downloaded">In use: a downloaded adapter (from %1$s)</string>
     <string name="settings_adapter_never_checked">Not checked yet</string>
     <string name="settings_adapter_last_check">Last checked %1$s: %2$s</string>
+    <string name="settings_adapter_last_check_only">Last checked %1$s</string>
+    <!-- After "Last checked 2 hr. ago:" -->
+    <string name="settings_adapter_result_up_to_date">up to date</string>
+    <string name="settings_adapter_result_installed">new version installed</string>
+    <string name="settings_adapter_result_none">no update published</string>
+    <string name="settings_adapter_result_rejected">update rejected (failed the security check)</string>
+    <string name="settings_adapter_result_failed">check failed (no connection?)</string>
     <string name="settings_adapter_check_now">Check now</string>
     <string name="settings_adapter_confirm_title">Turn on adapter updates?</string>
     <string name="settings_adapter_confirm_text">Veneer will look for a newer YouTube adapter once a day, in the releases of github.com/gthclde/Veneer, and use it for the next videos. The adapter is the script that finds and controls YouTube\'s player in the page. It is signed by Veneer\'s developer, checked before use, and only used with an app version it fits. It is code that F-Droid or the app store you installed Veneer from has not checked. You can switch this off at any time; the built-in adapter is then used again.</string>
