@@ -146,6 +146,7 @@
     <string name="feed_show_hidden">Show hidden videos</string>
     <string name="tab_history">History</string>
     <string name="history_empty">Videos you play appear here.</string>
+    <string name="age_just_now">just now</string>
     <string name="history_watched_ago">Watched %1$s</string>
     <string name="history_remove">Remove from history</string>
     <string name="history_clear">Clear watch history</string>

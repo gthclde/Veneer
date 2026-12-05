@@ -107,8 +107,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import kotlin.math.roundToInt
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.material3.DropdownMenu
@@ -483,7 +481,7 @@ private fun VideoFacts(details: VideoDetails) {
         details.viewCount?.let { count ->
             pluralStringResource(R.plurals.video_views, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), NumberFormat.getIntegerInstance(textLocale()).format(count))
         },
-        details.publishDate?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
+        details.publishDate?.let { dateText(it) },
     )
     if (parts.isNotEmpty()) {
         Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -1,6 +1,5 @@
 package io.github.gthclde.veneer.ui
 
-import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -78,7 +77,7 @@ fun HistoryScreen(
             items(items, key = { it.video.id }) { entry ->
                 val watched = entry.finishedAt != null
                 val video = entry.video
-                val ago = DateUtils.getRelativeTimeSpanString(entry.lastWatchedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+                val ago = relativeAge(entry.lastWatchedAt)
                 VideoRow(
                     video = video,
                     positionMs = entry.positionMs,
