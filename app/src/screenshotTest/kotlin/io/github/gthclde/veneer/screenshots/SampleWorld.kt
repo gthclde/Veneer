@@ -22,6 +22,7 @@ import io.github.gthclde.veneer.player.PlayerController
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /** A sample channel; everything here is made up. */
@@ -48,9 +49,12 @@ class SampleWorld(context: Context, fixtures: Boolean = false) {
     val searchHistory = SearchHistoryRepository(database, settings, clock)
     val http = YouTubeHttp(
         OkHttpClient.Builder().addInterceptor { chain ->
+            hold?.await(20, TimeUnit.SECONDS)
             if (fixtures) SampleAnswers.answer(chain.request()) else throw IOException("no network in screenshots")
         }.build(),
     )
+    /** While set, requests wait for it: a feed refresh that is still running. */
+    @Volatile var hold: CountDownLatch? = null
     val adapterUpdates = AdapterUpdates(context.filesDir, settings, bundledVersion = 1)
     val refresher = FeedRefresher(subscriptions, http, includeShorts = { false })
     val player = PlayerController(
@@ -104,6 +108,11 @@ class SampleWorld(context: Context, fixtures: Boolean = false) {
 
     /** The video the player screenshots show. */
     val playing get() = feed.first()
+
+    /** Subscribed, but no channel refreshed yet: right after subscribing or an import. */
+    fun subscribeOnly() = runBlocking {
+        for (channel in channels) subscriptions.subscribe(channel.id, channel.name, avatarUrl = channel.avatarUrl)
+    }
 
     fun fill() = runBlocking {
         for (channel in channels) {

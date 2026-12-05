@@ -20,6 +20,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.util.concurrent.CountDownLatch
 
 /**
  * Every screen of the app, in each language, for reviewing the design (not for the stores:
@@ -217,6 +218,31 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         compose.onNodeWithText(text(R.string.tab_playlists)).performClick()
         settle()
         capture(dir, "27_first_start_playlists")
+    }
+
+    @Test fun feedLoading() {
+        val world = world(fill = false).also { it.subscribeOnly() }
+        val hold = CountDownLatch(1).also { world.hold = it }
+        try {
+            show(world)
+            compose.waitUntil(5_000) { world.refresher.progress.value.running }
+            settle()
+            capture(dir, "28_feed_loading")
+        } finally {
+            hold.countDown()
+            compose.waitUntil(20_000) { !world.refresher.progress.value.running }
+        }
+    }
+
+    @Test fun feedRefreshFailed() {
+        val world = world(fill = false).also { it.subscribeOnly() }
+        show(world)
+        compose.waitUntil(20_000) { world.refresher.progress.value.let { !it.running && it.failed > 0 } }
+        settle()
+        capture(dir, "29_feed_refresh_failed")
+        compose.onNodeWithText(text(R.string.feed_refresh_failed_show)).performClick()
+        settle()
+        capture(dir, "30_subscriptions_failing")
     }
 
 }

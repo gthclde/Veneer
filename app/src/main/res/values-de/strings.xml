@@ -108,6 +108,12 @@
     <string name="diagnostics_ublock">Filterlisten von uBlock Origin</string>
     <string name="diagnostics_log_header">Protokoll (neueste zuerst)</string>
     <string name="diagnostics_log_subject">Veneer-Diagnoseprotokoll</string>
+    <plurals name="feed_loading">
+        <item quantity="one">Die neuesten Videos von %1$d Kanal werden geladen…</item>
+        <item quantity="other">Die neuesten Videos von %1$d Kanälen werden geladen…</item>
+    </plurals>
+    <!-- After "n channels could not be refreshed": opens the subscription list, where they are marked. -->
+    <string name="feed_refresh_failed_show">Anzeigen</string>
     <plurals name="feed_refresh_failed">
         <item quantity="one">%1$d Kanal konnte nicht aktualisiert werden.</item>
         <item quantity="other">%1$d Kanäle konnten nicht aktualisiert werden.</item>

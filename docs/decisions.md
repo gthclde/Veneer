@@ -952,6 +952,21 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   view count before it shrinks first. View counts from YouTube's own text in search,
   channel and playlist rows are parsed and written like the feed's ("8.7M views",
   "8,7 Mio. Aufrufe").
+- **2026-12-05 — UI changes are checked with screenshots (owner's rule).** Before a change to
+  a screen starts, the open design, translation and cleanup issues for that screen are
+  looked at: they are fixed first or together, or the dependency is noted, so two changes
+  don't fight. Every new state or feature gets its own review screenshot, drawn in English
+  and German; they are looked at for correctness and for how they read and feel, and the
+  layout checks must pass. Before and after pictures go to the owner with the test build.
+- **2026-12-05 — Nothing says "empty" before the data is there (issue #54).** The playlist
+  page, the playlist list, Subscriptions and the feed's Streams tab started from an empty
+  list, so for a moment they said "0 videos", "empty" or "No subscriptions yet" for lists
+  that had content. They now start from "not loaded" and say nothing until the database
+  answers, as History and the feed already did. While the first refresh runs on an empty
+  feed (just after subscribing or an import), the feed says "Loading the newest videos from
+  n channels…" instead of "No videos yet. Pull down to refresh.". "n channels could not be
+  refreshed" has a "Show" button that opens Subscriptions, where those channels are marked.
+  The look of the empty states themselves is #57.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

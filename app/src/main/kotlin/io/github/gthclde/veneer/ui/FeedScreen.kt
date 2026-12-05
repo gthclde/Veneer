@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -78,6 +79,7 @@ fun FeedScreen(
     settings: AppSettings,
     history: HistoryRepository,
     onOpenChannel: (channelId: String, name: String?) -> Unit,
+    onOpenSubscriptions: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -86,14 +88,16 @@ fun FeedScreen(
     var showHidden by rememberSaveable { mutableStateOf(false) }
     var showStreams by remember { mutableStateOf(settings.showStreams) }
     var liveOrder by remember { mutableStateOf(settings.liveOrder) }
-    val live by remember(hideWatched, showHidden) { subscriptions.observeLiveNow(hideWatched, showHidden) }.collectAsState(initial = emptyList())
-    val upcoming by remember(hideWatched, showHidden) { subscriptions.observeUpcoming(hideWatched, showHidden) }.collectAsState(initial = emptyList())
+    val liveLoaded by remember(hideWatched, showHidden) { subscriptions.observeLiveNow(hideWatched, showHidden) }.collectAsState(initial = null)
+    val upcomingLoaded by remember(hideWatched, showHidden) { subscriptions.observeUpcoming(hideWatched, showHidden) }.collectAsState(initial = null)
+    val live = liveLoaded.orEmpty()
+    val upcoming = upcomingLoaded.orEmpty()
     var tab by rememberSaveable { mutableStateOf(FeedTab.Videos) }
     val shortsFeed = tab == FeedTab.Shorts
     val feed by remember(shortsFeed, hideWatched, showHidden) {
         subscriptions.observeFeed(shorts = shortsFeed, hideWatched = hideWatched, showHidden = showHidden)
     }.collectAsState(initial = null)
-    val channels by subscriptions.observeSubscriptions().collectAsState(initial = null)
+    val channels by remember { subscriptions.observeSubscriptions() }.collectAsState(initial = null)
     val progress by refresher.progress.collectAsState()
     val scope = rememberCoroutineScope()
 
@@ -210,26 +214,37 @@ fun FeedScreen(
             val items = feed.orEmpty()
             LazyColumn(Modifier.fillMaxSize()) {
                 if (!progress.running && progress.failed > 0) {
+                    // The channels that failed are marked on the subscription list.
                     item {
-                        Text(
-                            pluralStringResource(R.plurals.feed_refresh_failed, progress.failed, progress.failed),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        )
+                        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                pluralStringResource(R.plurals.feed_refresh_failed, progress.failed, progress.failed),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = onOpenSubscriptions) { Text(stringResource(R.string.feed_refresh_failed_show)) }
+                        }
                     }
                 }
-                val shown = if (tab == FeedTab.Streams) live + upcoming else items
-                if (feed != null && shown.isEmpty()) {
+                // Nothing is said until the database has answered: an "empty" flash would be wrong.
+                val shown = if (tab == FeedTab.Streams) liveLoaded?.let { l -> upcomingLoaded?.let { l + it } } else feed
+                if (shown != null && channels != null && shown.isEmpty()) {
                     item {
                         Box(Modifier.padding(24.dp)) {
-                            val empty = when {
-                                channels.isNullOrEmpty() -> R.string.feed_empty_no_subscriptions
-                                tab == FeedTab.Streams -> R.string.feed_streams_empty
-                                shortsFeed -> R.string.feed_shorts_empty
-                                else -> R.string.feed_empty
+                            val message = when {
+                                channels.isNullOrEmpty() -> stringResource(R.string.feed_empty_no_subscriptions)
+                                // The first refresh after subscribing or importing.
+                                progress.running && progress.total > 0 ->
+                                    pluralStringResource(R.plurals.feed_loading, progress.total, progress.total)
+                                progress.running -> null
+                                tab == FeedTab.Streams -> stringResource(R.string.feed_streams_empty)
+                                shortsFeed -> stringResource(R.string.feed_shorts_empty)
+                                else -> stringResource(R.string.feed_empty)
                             }
-                            Text(stringResource(empty), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (message != null) {
+                                Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }
