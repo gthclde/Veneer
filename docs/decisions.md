@@ -992,6 +992,13 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
     "Prüfung fehlgeschlagen") instead of the log's English. The check returns a typed result
     and the log keeps the English line.
   - Wording (#65) and the light theme's switch contrast (#64) stay with their issues.
+- **2026-12-05 — The app keeps the screen on, not Gecko (issue #85).** Gecko held a system
+  screen wake lock (`SCREEN_BRIGHT_WAKE_LOCK`) while a video played in a document it thought
+  visible. The page stays active in the background for background playback, so the screen
+  stayed on with the app out of sight (owner's report). Gecko's `media.video-wakelock` is now
+  off, and `PlayerView` sets the window's keep-screen-on flag while the player state is
+  Playing: on in the full player, the mini player and picture-in-picture, off when paused,
+  and dropped by Android when the app leaves the screen.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
