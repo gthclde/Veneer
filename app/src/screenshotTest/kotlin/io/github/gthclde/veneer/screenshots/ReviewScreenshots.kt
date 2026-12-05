@@ -64,6 +64,7 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         val world = world()
         play(world, withComments = true)
         show(world)
+        revealControls()
         capture(dir, "06_player")
     }
 
@@ -80,6 +81,7 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         val world = world()
         play(world, withComments = true)
         show(world, dark = false)
+        revealControls()
         capture(dir, "08_player_light")
     }
 
@@ -97,6 +99,7 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         val world = world()
         play(world)
         show(world, landscape = true)
+        revealControls()
         capture(dir, "10_player_fullscreen_controls")
     }
 

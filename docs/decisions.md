@@ -899,6 +899,12 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
     dates differ from run to run, and changing the look is often the point of a change.
   CI's clean-up of older test builds now deletes only APKs, so a pull request's screenshots
   stay. No version bump: the app does not change.
+- **2026-12-05 — Screenshots on the repository's front page (owner's request; part of #30).**
+  The README shows four store pictures (feed with mini player, player, subscriptions,
+  playlists) right under the introduction, with a note that the content is made up. The
+  first CI screenshot run showed that the player pictures had lost their controls since
+  every screen waits for the database (#69): that wait lets the controls' three seconds run
+  out. `revealControls()` taps the video before those pictures are taken.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

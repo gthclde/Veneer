@@ -7,6 +7,16 @@ YouTube's own web player runs in a hidden GeckoView with a bundled
 its own controls. When YouTube changes its pages, the player keeps working as long as the
 website does.
 
+<p>
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1_feed.png" width="24%" alt="Feed with the mini player">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2_player.png" width="24%" alt="Player with chapters and the queue">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3_subscriptions.png" width="24%" alt="Subscriptions">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4_playlists.png" width="24%" alt="Local playlists">
+</p>
+
+<sub>Screens of the app drawn with made-up sample content (see
+<code>app/src/screenshotTest</code>).</sub>
+
 ## Features
 
 - **Subscriptions and feed** from YouTube's RSS feeds: Videos, Shorts and Upcoming tabs, live

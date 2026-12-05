@@ -4,12 +4,17 @@ import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
 import coil3.annotation.ExperimentalCoilApi
 import coil3.compose.LocalAsyncImagePreviewHandler
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.gthclde.veneer.R
 import io.github.gthclde.veneer.player.Chapter
 import io.github.gthclde.veneer.player.Phase
 import io.github.gthclde.veneer.player.PlayQueue
@@ -25,10 +30,10 @@ import io.github.gthclde.veneer.ui.VeneerTheme
 import io.github.gthclde.veneer.web.CommentsEntry
 import io.github.gthclde.veneer.web.RemoteVideo
 import io.github.gthclde.veneer.web.WebClient
-import org.junit.Rule
-import org.robolectric.RuntimeEnvironment
 import java.io.File
 import java.time.LocalDate
+import org.junit.Rule
+import org.robolectric.RuntimeEnvironment
 
 /** The whole app screen on sample data, and a way to save what it shows. */
 abstract class ScreenshotBase {
@@ -130,6 +135,16 @@ abstract class ScreenshotBase {
                 ),
             ),
         )
+    }
+
+    /**
+     * The player's controls hide after a few seconds of playing, which [settle] lets pass: a tap
+     * on the video brings them back, and the picture is taken before they hide again.
+     */
+    protected fun revealControls() {
+        if (compose.onAllNodesWithContentDescription(text(R.string.player_pause)).fetchSemanticsNodes().isNotEmpty()) return
+        compose.onRoot().performTouchInput { click(Offset(centerX, height * 0.1f)) }
+        compose.mainClock.advanceTimeBy(1_000)
     }
 
     protected fun back() {
