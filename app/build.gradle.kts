@@ -162,8 +162,19 @@ androidComponents {
 // Smoke tests against live YouTube (app/src/test/.../smoke) run only when asked for:
 // ./gradlew :app:testDebugUnitTest --tests 'io.github.gthclde.veneer.smoke.*' -Pveneer.smoke=true --rerun
 val smoke = providers.gradleProperty("veneer.smoke").orElse("false")
+val screenshotRun = providers.gradleProperty("veneer.screenshots").orNull == "true"
 tasks.withType<Test>().configureEach {
     systemProperty("veneer.smoke", smoke.get())
+    if (screenshotRun) {
+        systemProperty("roborazzi.test.record", "true")
+        // Robolectric draws with Android's real graphics code, needed for screenshots, and
+        // fetches its Android jars from the same mirror as in settings.gradle.kts.
+        systemProperty("robolectric.graphicsMode", "NATIVE")
+        systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+        systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2/")
+        systemProperty("robolectric.dependency.repo.id", "maven-central-google-mirror")
+        systemProperty("veneer.screenshotDir", rootProject.layout.projectDirectory.dir("fastlane/metadata/android").asFile.absolutePath)
+    }
     // In smoke runs, every check's result (and why one was skipped) goes to the log.
     if (smoke.get() == "true") {
         testLogging {
@@ -219,4 +230,23 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)
+}
+
+// Screenshots of the app's screens with sample data (app/src/screenshotTest), drawn on the JVM
+// by Robolectric and Roborazzi. Only in screenshot runs, so ordinary builds, CI and F-Droid
+// never download these test tools:
+// ./gradlew :app:testDebugUnitTest --tests '*Screenshots*' -Pveneer.screenshots=true
+if (screenshotRun) {
+    android.sourceSets.getByName("test").kotlin.directories.add("src/screenshotTest/kotlin")
+    android.testOptions.unitTests.isIncludeAndroidResources = true
+    dependencies {
+        testImplementation(platform(libs.compose.bom))
+        testImplementation(libs.compose.ui.test.junit4)
+        testImplementation(libs.robolectric)
+        testImplementation(libs.roborazzi)
+        testImplementation(libs.roborazzi.compose)
+        // Android's own SQLite (Robolectric's), for the sample database.
+        testImplementation(libs.sqlite.framework)
+        debugImplementation(libs.compose.ui.test.manifest)
+    }
 }

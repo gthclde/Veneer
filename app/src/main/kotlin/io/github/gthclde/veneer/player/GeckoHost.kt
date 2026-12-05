@@ -41,23 +41,30 @@ private fun geckoPrefsFile(context: Context): String {
  * The one GeckoRuntime of the process, with the two built-in extensions: uBlock Origin and the
  * Veneer adapter (all YouTube-specific CSS, JS and parsing, brainstorm Q12).
  */
-class GeckoHost(context: Context, private val adapterScript: () -> AdapterScript) {
-    val runtime: GeckoRuntime = GeckoRuntime.create(
-        context,
-        GeckoRuntimeSettings.Builder()
-            .configFilePath(geckoPrefsFile(context))
-            .consoleOutput(false)
-            .aboutConfigEnabled(false)
-            .remoteDebuggingEnabled(false)
-            // No crash handler and no telemetry delegate are registered: nothing is reported.
-            .contentBlocking(
-                ContentBlocking.Settings.Builder()
-                    .antiTracking(ContentBlocking.AntiTracking.NONE) // uBlock Origin does the blocking
-                    .safeBrowsing(ContentBlocking.SafeBrowsing.NONE) // no list downloads from Google
-                    .build(),
-            )
-            .build(),
-    )
+class GeckoHost(
+    context: Context,
+    private val adapterScript: () -> AdapterScript,
+    /** False only for screenshots of the app's screens, where Gecko cannot run. */
+    start: Boolean = true,
+) {
+    val runtime: GeckoRuntime by lazy {
+        GeckoRuntime.create(
+            context,
+            GeckoRuntimeSettings.Builder()
+                .configFilePath(geckoPrefsFile(context))
+                .consoleOutput(false)
+                .aboutConfigEnabled(false)
+                .remoteDebuggingEnabled(false)
+                // No crash handler and no telemetry delegate are registered: nothing is reported.
+                .contentBlocking(
+                    ContentBlocking.Settings.Builder()
+                        .antiTracking(ContentBlocking.AntiTracking.NONE) // uBlock Origin does the blocking
+                        .safeBrowsing(ContentBlocking.SafeBrowsing.NONE) // no list downloads from Google
+                        .build(),
+                )
+                .build(),
+        )
+    }
 
     private val _adapter = MutableStateFlow<WebExtension?>(null)
 
@@ -81,8 +88,10 @@ class GeckoHost(context: Context, private val adapterScript: () -> AdapterScript
     var onBackgroundEvent: (JSONObject) -> Unit = {}
 
     init {
-        clearLeftovers()
-        installExtensions()
+        if (start) {
+            clearLeftovers()
+            installExtensions()
+        }
     }
 
     /**

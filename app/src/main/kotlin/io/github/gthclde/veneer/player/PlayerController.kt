@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.mozilla.geckoview.GeckoView
 import java.util.concurrent.atomic.AtomicLong
+import androidx.annotation.VisibleForTesting
 import io.github.gthclde.veneer.diagnostics.ProcessCpu
 import kotlinx.coroutines.withContext
 
@@ -145,6 +146,12 @@ class PlayerController(
     init {
         host.onBackgroundEvent = { DebugLog.add("background: $it") }
         _state.update { it.copy(quality = settings.videoQuality) }
+    }
+
+    /** Screenshots of the app's screens: shows [state] without loading anything. */
+    @VisibleForTesting
+    internal fun showForScreenshot(state: PlayerState) {
+        _state.value = state
     }
 
     fun newItem(videoId: String, title: String = "", channelName: String? = null, durationSeconds: Long? = null, startSeconds: Long? = null) =

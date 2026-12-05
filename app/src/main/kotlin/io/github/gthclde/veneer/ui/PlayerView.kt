@@ -93,6 +93,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import androidx.compose.ui.platform.LocalInspectionMode
 import io.github.gthclde.veneer.R
 import io.github.gthclde.veneer.player.Phase
 import io.github.gthclde.veneer.player.Playability
@@ -137,14 +140,26 @@ fun PlayerView(
     onCompactTap: () -> Unit = player::togglePlay,
 ) {
     Box(modifier.background(Color.Black).clipToBounds()) {
-        AndroidView(
-            // TextureView backend: the view can be scaled (a SurfaceView cannot).
-            factory = { context ->
-                GeckoView(context).apply { setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW) }.also(player::attachView)
-            },
-            onRelease = player::detachView,
-            modifier = if (videoSize == null) Modifier.fillMaxSize() else Modifier.scaledToFit(videoSize),
-        )
+        if (LocalInspectionMode.current) {
+            // Previews and screenshots: no browser, the video's picture stands in for it.
+            state.queue.current?.let { item ->
+                AsyncImage(
+                    model = thumbnailUrl(item.videoId),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        } else {
+            AndroidView(
+                // TextureView backend: the view can be scaled (a SurfaceView cannot).
+                factory = { context ->
+                    GeckoView(context).apply { setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW) }.also(player::attachView)
+                },
+                onRelease = player::detachView,
+                modifier = if (videoSize == null) Modifier.fillMaxSize() else Modifier.scaledToFit(videoSize),
+            )
+        }
         when (state.phase) {
             // Fallback: the page is shown and may need a touch (for example a consent form).
             Phase.ShowingPage -> PageNotice(player, Modifier.align(Alignment.BottomCenter))

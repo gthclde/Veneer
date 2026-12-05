@@ -824,6 +824,25 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   done after the user's own pause, as asked; a rewind that grows with the length of the
   pause (as some podcast players do) can follow if wanted. The log says "going on after an
   interruption: back 2.0s".
+- **2026-12-05 — Store screenshots are drawn from the app's own screens with made-up sample
+  data (owner: "start with the screenshots").** `app/src/screenshotTest` renders the real
+  Compose screens on the JVM with Robolectric (Android's own graphics code) and Roborazzi,
+  and writes them to `fastlane/metadata/android/en-US/images/phoneScreenshots/`, where
+  F-Droid looks for them. Shots: feed with the mini player, player with details and queue,
+  subscriptions, playlists, and the feed in the light theme. Everything shown is invented:
+  eight channels, their videos, history, playlists; thumbnails and avatars are coloured
+  shapes drawn by the test (Coil's preview handler), so no YouTube content, logo or face is
+  in the store listing and nothing is fetched. The video picture in the player is such a
+  thumbnail (in inspection mode the player shows the thumbnail instead of GeckoView).
+  Regenerate with `./gradlew :app:testDebugUnitTest --tests '*Screenshots*'
+  -Pveneer.screenshots=true`. The test tools and that source folder are only added with the
+  property, so normal builds, CI and F-Droid builds never download them. For the same
+  reason, Robolectric's Android jars (hundreds of MB, which Maven Central answers with
+  HTTP 429 after a few downloads) come from Google's official copy of Maven Central
+  (`maven-central.storage-download.googleapis.com`, same files), only in screenshot runs
+  and only for `org.robolectric` (owner's OK). Small changes in the app for this:
+  `GeckoHost` can be made without starting Gecko, and `PlayerController` has a test-only
+  way to set its state. The settings page is not shown yet: it needs the real app object.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
