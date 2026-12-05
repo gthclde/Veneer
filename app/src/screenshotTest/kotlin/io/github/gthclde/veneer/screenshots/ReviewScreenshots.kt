@@ -103,18 +103,21 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
     @Test fun subscriptions() {
         home()
         compose.onNodeWithText(text(R.string.tab_subscriptions)).performClick()
+        settle()
         capture(dir, "11_subscriptions")
     }
 
     @Test fun history() {
         home()
         compose.onNodeWithText(text(R.string.tab_history)).performClick()
+        settle()
         capture(dir, "12_history")
     }
 
     @Test fun playlists() {
         home()
         compose.onNodeWithText(text(R.string.tab_playlists)).performClick()
+        settle()
         capture(dir, "13_playlists")
     }
 
@@ -122,6 +125,7 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         home()
         compose.onNodeWithText(text(R.string.tab_playlists)).performClick()
         compose.onNodeWithText("Weekend projects").performClick()
+        settle()
         capture(dir, "14_playlist")
     }
 
@@ -208,17 +212,10 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
     @Test fun firstStartPlaylists() {
         show(world(fill = false))
         compose.onNodeWithText(text(R.string.tab_playlists)).performClick()
+        settle()
         capture(dir, "27_first_start_playlists")
     }
 
-    /** Lets a page that loads from the (sample) network finish. */
-    private fun settle() {
-        repeat(20) {
-            compose.mainClock.advanceTimeBy(250)
-            Thread.sleep(50)
-        }
-        compose.waitForIdle()
-    }
 }
 
 @RunWith(RobolectricTestRunner::class)

@@ -68,6 +68,18 @@ abstract class ScreenshotBase {
                 PlaylistPickerDialog(picker, world.playlists)
             }
         }
+        settle()
+    }
+
+    /**
+     * Lets the database and the (sample) network answer: they run on their own threads, which
+     * the test clock does not wait for. Without this a page could be drawn before its data.
+     */
+    protected fun settle() {
+        repeat(20) {
+            compose.mainClock.advanceTimeBy(250)
+            Thread.sleep(50)
+        }
         compose.waitForIdle()
     }
 
