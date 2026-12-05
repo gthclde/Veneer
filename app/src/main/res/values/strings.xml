@@ -41,6 +41,7 @@
     <string name="player_expand">Open player</string>
     <string name="player_close">Close player</string>
     <string name="queue_clear">Clear queue</string>
+    <string name="queue_clear_short">Clear</string>
 
     <!-- Tabs, feed and subscriptions -->
     <string name="tab_feed" translatable="false">Feed</string>

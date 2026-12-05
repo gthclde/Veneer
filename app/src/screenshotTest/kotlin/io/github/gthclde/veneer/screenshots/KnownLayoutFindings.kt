@@ -11,8 +11,6 @@ object KnownLayoutFindings {
         // The home tab row does not fit: Playlists is hidden (English) or cut to "Play"
         // (German), and on the right-hand tabs Feed is cut or scrolled away.
         Regex(".* \\| text (cut|hidden) at the side \\| (Playlists|Feed)") to 51,
-        // "Warteschlange" split without a hyphen next to "Als Playlist speichern".
-        Regex("de/.* \\| word broken \\| Warteschl/ange") to 52,
     )
 
     fun covers(finding: LayoutFinding): Boolean = known.any { (pattern, _) -> pattern.matches(finding.key) }

@@ -39,6 +39,7 @@
     <string name="player_expand">Player öffnen</string>
     <string name="player_close">Player schließen</string>
     <string name="queue_clear">Warteschlange leeren</string>
+    <string name="queue_clear_short">Leeren</string>
 
     <!-- Tabs, Feed und Abos -->
     <string name="tab_subscriptions">Abos</string>
