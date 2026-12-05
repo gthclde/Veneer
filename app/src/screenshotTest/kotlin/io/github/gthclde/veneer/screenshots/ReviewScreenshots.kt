@@ -15,6 +15,7 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.geometry.Offset
 import io.github.gthclde.veneer.R
+import io.github.gthclde.veneer.player.Phase
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -243,6 +244,18 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         compose.onNodeWithText(text(R.string.feed_refresh_failed_show)).performClick()
         settle()
         capture(dir, "30_subscriptions_failing")
+    }
+
+    @Test fun playerOffline() {
+        val world = world()
+        play(world)
+        world.player.showForScreenshot(world.player.state.value.copy(phase = Phase.Offline))
+        show(world)
+        settle()
+        capture(dir, "31_player_offline")
+        back()
+        settle()
+        capture(dir, "32_mini_player_offline")
     }
 
 }

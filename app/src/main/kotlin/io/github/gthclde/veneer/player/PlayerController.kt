@@ -40,6 +40,9 @@ enum class Phase {
 
     /** The adapter did not recognise the page, so it is shown as it is (fallback). */
     ShowingPage,
+
+    /** No network (airplane mode, no signal): the video loads when it comes back (issue #81). */
+    Offline,
 }
 
 data class PlayerState(
@@ -98,9 +101,23 @@ class PlayerController(
     private val isMetered: () -> Boolean,
     /** Reads the app's CPU use for the background log (issue #7); null in tests. */
     private val processCpu: ProcessCpu? = null,
+    /** Whether the device has a network at all (NetworkWatch). */
+    private val online: StateFlow<Boolean> = MutableStateFlow(true),
 ) : PlayerCommands {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val _state = MutableStateFlow(PlayerState())
+
+    init {
+        // Back online: the video that was waiting for the network loads by itself.
+        scope.launch {
+            online.collect { isOnline ->
+                if (isOnline && _state.value.phase == Phase.Offline) {
+                    DebugLog.add("back online: loading again")
+                    loadCurrent()
+                }
+            }
+        }
+    }
 
     /**
      * Told whether videos start, so a downloaded adapter update under which they do not can be
@@ -244,7 +261,7 @@ class PlayerController(
             0.0
         }
         when {
-            current == null && (phase == Phase.Idle || phase == Phase.Ended) -> loadCurrent()
+            current == null && (phase == Phase.Idle || phase == Phase.Ended || phase == Phase.Offline) -> loadCurrent()
             // A long pause in the background can cost the page: Android may kill Gecko's
             // content process, and YouTube's stream links expire after some hours.
             current == null || !current.connected -> revive("page gone", rewind)
@@ -539,6 +556,10 @@ class PlayerController(
             scope.launch { closeSession() }
             return
         }
+        if (!online.value) {
+            offline("no network")
+            return
+        }
         loadJob = scope.launch {
             closeSession()
             host.awaitPrivateDataGone()
@@ -559,8 +580,13 @@ class PlayerController(
             fallbackJob = scope.launch {
                 delay(FALLBACK_AFTER_MS)
                 if (session === newSession && _state.value.phase == Phase.Loading) {
-                    showPage("nothing played after ${FALLBACK_AFTER_MS / 1000} s")
-                    onVideoFailed("nothing played")
+                    if (!online.value) {
+                        // Not the adapter's fault: it must not count against an update.
+                        offline("nothing played after ${FALLBACK_AFTER_MS / 1000} s, no network")
+                    } else {
+                        showPage("nothing played after ${FALLBACK_AFTER_MS / 1000} s")
+                        onVideoFailed("nothing played")
+                    }
                 }
             }
         }
@@ -572,6 +598,17 @@ class PlayerController(
         savePosition(old.videoId, force = true)
         if (view?.session === old.gecko) view?.releaseSession()
         old.close()
+    }
+
+    /** Waits for the network instead of showing the browser's "no connection" page. */
+    private fun offline(why: String) {
+        DebugLog.add("offline: $why")
+        loadJob?.cancel()
+        fallbackJob?.cancel()
+        playWatchdog?.cancel()
+        scope.launch { closeSession() }
+        _state.update { it.copy(phase = Phase.Offline, adShowing = false) }
+        publish()
     }
 
     private fun showPage(why: String) {

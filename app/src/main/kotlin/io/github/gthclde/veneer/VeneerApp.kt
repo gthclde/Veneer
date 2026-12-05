@@ -14,6 +14,7 @@ import io.github.gthclde.veneer.data.repo.SearchHistoryRepository
 import io.github.gthclde.veneer.data.repo.SubscriptionRepository
 import io.github.gthclde.veneer.adapter.AdapterUpdates
 import io.github.gthclde.veneer.diagnostics.ProcessCpu
+import io.github.gthclde.veneer.playback.NetworkWatch
 import io.github.gthclde.veneer.feed.FeedRefreshWorker
 import io.github.gthclde.veneer.feed.CheckTimes
 import io.github.gthclde.veneer.feed.MissingLists
@@ -72,7 +73,14 @@ class VeneerApp : Application() {
     val gecko: GeckoHost by lazy { GeckoHost(this, adapterScript = { adapterUpdates.current() }) }
     val player: PlayerController by lazy {
         val connectivity = getSystemService(ConnectivityManager::class.java)
-        PlayerController(gecko, history, settings, isMetered = { connectivity.isActiveNetworkMetered }, processCpu = ProcessCpu(this))
+        PlayerController(
+            gecko,
+            history,
+            settings,
+            isMetered = { connectivity.isActiveNetworkMetered },
+            processCpu = ProcessCpu(this),
+            online = NetworkWatch(connectivity).online,
+        )
             .also { controller ->
                 audioFocus = AudioFocusKeeper(this, controller)
                 controller.onVideoStarted = { adapterUpdates.working() }

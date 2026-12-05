@@ -164,6 +164,17 @@ fun PlayerView(
             // Fallback: the page is shown and may need a touch (for example a consent form).
             Phase.ShowingPage -> PageNotice(player, Modifier.align(Alignment.BottomCenter))
             Phase.Blocked -> BlockedNotice(player, state)
+            // The mini player has room for one word; a tap opens the player with the whole message.
+            Phase.Offline -> if (compact) {
+                Box(Modifier.fillMaxSize().background(Color(0xE6000000)), contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.player_offline_short), color = Color.White, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                }
+                Shield(onCompactTap)
+            } else {
+                CenterMessage(R.string.player_offline) {
+                    FilledTonalButton(onClick = player::retry) { Text(stringResource(R.string.player_retry)) }
+                }
+            }
             else -> if (!compact) Controls(player, state, fullscreen, onToggleFullscreen) else Shield(onCompactTap)
         }
     }

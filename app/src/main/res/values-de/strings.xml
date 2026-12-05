@@ -18,6 +18,9 @@
     <string name="player_ad">Werbung</string>
     <string name="player_loading">Wird geladen …</string>
     <string name="player_ended">Ende der Warteschlange</string>
+    <string name="player_offline">Keine Verbindung. Das Video startet, sobald du wieder online bist.</string>
+    <!-- In the mini player, where there is room for one word. -->
+    <string name="player_offline_short">Offline</string>
     <string name="player_retry">Erneut versuchen</string>
     <string name="player_skip">Zum nächsten</string>
     <string name="player_showing_page">Die YouTube-Seite wird angezeigt, weil das Video nicht gestartet ist.</string>
