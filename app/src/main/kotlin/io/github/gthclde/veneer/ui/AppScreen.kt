@@ -76,6 +76,8 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -397,10 +399,21 @@ private fun ExpandedPage(
             }
             item {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.queue_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Text(
+                        stringResource(R.string.queue_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
                     val picker = LocalPlaylistPicker.current
                     TextButton(onClick = { picker.open(state.queue.items.map { it.toEntity() }) }) { Text(stringResource(R.string.queue_save)) }
-                    TextButton(onClick = player::clearQueue) { Text(stringResource(R.string.queue_clear)) }
+                    // Short on screen, since the header says "Queue" (issue #52: the long label
+                    // left the header too little room); TalkBack gets the full name.
+                    val clearLabel = stringResource(R.string.queue_clear)
+                    TextButton(onClick = player::clearQueue, modifier = Modifier.semantics { contentDescription = clearLabel }) {
+                        Text(stringResource(R.string.queue_clear_short))
+                    }
                 }
             }
             itemsIndexed(state.queue.items, key = { _, item -> item.uid }) { index, item ->
