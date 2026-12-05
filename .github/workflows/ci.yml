@@ -88,6 +88,13 @@ jobs:
       - name: Unit tests and lint
         run: ./gradlew testDebugUnitTest :data:jvmTest lintDebug --warning-mode=fail --console=plain
 
+      # Tests that need the whole app screen on the JVM (app/src/screenshotTest, classes ending
+      # in "Test", e.g. that Play opens the player). They share the screenshot setup
+      # (Robolectric), which downloads its Android jar (~240 MB) from Google's Maven mirror;
+      # the screenshots themselves run in screenshots.yml.
+      - name: Screen behaviour tests
+        run: ./gradlew :app:testDebugUnitTest --tests 'io.github.gthclde.veneer.screenshots.*Test' -Pveneer.screenshots=true --warning-mode=fail --console=plain
+
       - name: Build dev APKs
         env:
           VENEER_VERSION_NAME: ${{ steps.meta.outputs.dev_version }}
@@ -99,14 +106,14 @@ jobs:
           done
 
       # The free artifact storage of a private repository is 500 MB: keep only the newest test
-      # build of each branch.
+      # build of each branch (only APKs: the screenshots of screenshots.yml stay).
       - name: Delete older test builds of this branch
         if: github.event_name == 'pull_request'
         env:
           BRANCH: ${{ github.head_ref }}
         run: |
           gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
-            --jq ".artifacts[] | select(.workflow_run.head_branch == \"$BRANCH\") | .id" |
+            --jq ".artifacts[] | select(.workflow_run.head_branch == \"$BRANCH\" and (.name | startswith(\"Veneer-\"))) | .id" |
           while read -r id; do
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" || true
           done
