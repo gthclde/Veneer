@@ -175,6 +175,9 @@ tasks.withType<Test>().configureEach {
         systemProperty("robolectric.dependency.repo.id", "maven-central-google-mirror")
         systemProperty("veneer.screenshotDir", rootProject.layout.projectDirectory.dir("fastlane/metadata/android").asFile.absolutePath)
         systemProperty("veneer.reviewDir", layout.buildDirectory.dir("review-screenshots").get().asFile.absolutePath)
+        // The layout checks append to this report (issue #73): start each run with an empty one.
+        val layoutFindings = layout.buildDirectory.file("review-screenshots/layout-findings.txt")
+        doFirst { layoutFindings.get().asFile.delete() }
     }
     // In smoke runs, every check's result (and why one was skipped) goes to the log.
     if (smoke.get() == "true") {

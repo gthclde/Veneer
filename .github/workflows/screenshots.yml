@@ -3,8 +3,10 @@ name: Screenshots
 # Every screen of the app in English and German, drawn from the real code with sample data
 # (app/src/screenshotTest, Robolectric + Roborazzi), so the UI can be looked at without a
 # phone. Runs every night and on pull requests that change the UI; the pictures are kept as
-# the run's artifact "screenshots" for two weeks. A failed nightly run opens (or updates) an
-# issue labelled "screenshots".
+# the run's artifact "screenshots" for two weeks. Every screen is also checked for cut-off
+# text, words broken mid-word, small touch targets and unlabelled buttons (issue #73); a
+# finding without an issue fails the run. A failed nightly run opens (or updates) an issue
+# labelled "screenshots".
 on:
   schedule:
     - cron: '43 2 * * *' # 02:43 UTC every night
@@ -66,6 +68,17 @@ jobs:
               echo "- $(basename "$dir"): $(find "$dir" -name '*.png' | wc -l) pictures"
             done
             echo
+            # Layout checks (issue #73): every finding, known ones (with an issue) included.
+            if [[ -s shots/layout-findings.txt ]]; then
+              echo "#### Layout findings ($(sort -u shots/layout-findings.txt | wc -l))"
+              echo '```'
+              sort -u shots/layout-findings.txt
+              echo '```'
+              echo "Findings not listed in KnownLayoutFindings.kt fail the run."
+            else
+              echo "No layout findings."
+            fi
+            echo
             echo "Download the artifact \"screenshots\" from this run."
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -85,7 +98,7 @@ jobs:
           existing="$(gh issue list --label screenshots --state open --json number --jq '.[0].number')"
           body="The nightly screenshot run failed on $(date -u +%Y-%m-%d): $run_url
 
-          A screen could not be drawn, or a screen behaviour test failed. The run's log names it."
+          A screen could not be drawn, a screen behaviour test failed, or a layout check found a new problem. The run's summary and log name it."
           if [[ -n "$existing" ]]; then
             gh issue comment "$existing" --body "$body"
           else

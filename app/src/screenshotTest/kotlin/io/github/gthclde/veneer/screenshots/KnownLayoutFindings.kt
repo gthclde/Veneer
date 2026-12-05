@@ -1,0 +1,19 @@
+package io.github.gthclde.veneer.screenshots
+
+/**
+ * Layout findings that already have an issue, so the check stays green until they are fixed
+ * and only new ones fail it (issue #73). Each entry: a pattern for "screen | check | subject"
+ * (screen is "<en|de>/<name>") and the issue that tracks it. Remove an entry once its issue
+ * is fixed; the report then shows if it comes back.
+ */
+object KnownLayoutFindings {
+    private val known: List<Pair<Regex, Int>> = listOf(
+        // The home tab row does not fit: Playlists is hidden (English) or cut to "Play"
+        // (German), and on the right-hand tabs Feed is cut or scrolled away.
+        Regex(".* \\| text (cut|hidden) at the side \\| (Playlists|Feed)") to 51,
+        // "Warteschlange" split without a hyphen next to "Als Playlist speichern".
+        Regex("de/.* \\| word broken \\| Warteschl/ange") to 52,
+    )
+
+    fun covers(finding: LayoutFinding): Boolean = known.any { (pattern, _) -> pattern.matches(finding.key) }
+}

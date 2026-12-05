@@ -7,10 +7,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Density
 import coil3.annotation.ExperimentalCoilApi
 import coil3.compose.LocalAsyncImagePreviewHandler
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -30,10 +33,11 @@ import io.github.gthclde.veneer.ui.VeneerTheme
 import io.github.gthclde.veneer.web.CommentsEntry
 import io.github.gthclde.veneer.web.RemoteVideo
 import io.github.gthclde.veneer.web.WebClient
-import java.io.File
-import java.time.LocalDate
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.robolectric.RuntimeEnvironment
+import java.io.File
+import java.time.LocalDate
 
 /** The whole app screen on sample data, and a way to save what it shows. */
 abstract class ScreenshotBase {
@@ -99,6 +103,26 @@ abstract class ScreenshotBase {
         compose.waitForIdle()
         dir.mkdirs()
         compose.onRoot().captureRoboImage(File(dir, "$name.png").path)
+        checkLayout("${if (dir.name == "phoneScreenshots") "store" else dir.name}/$name")
+    }
+
+    /**
+     * Checks the screen just captured ([LayoutChecks], issue #73). Every finding goes to
+     * layout-findings.txt next to the pictures; one that has no issue yet (not in
+     * [KnownLayoutFindings]) fails the test.
+     */
+    private fun checkLayout(screen: String) {
+        // The screen, plus one more root for each open menu or dialog.
+        val roots = compose.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes()
+        val merged = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes()
+        val findings = LayoutChecks(compose.activity, Density(compose.activity)).check(screen, roots, merged)
+        val report = System.getProperty("veneer.reviewDir")?.let { File(it, "layout-findings.txt") }
+        if (report != null && findings.isNotEmpty()) {
+            report.parentFile?.mkdirs()
+            synchronized(LayoutChecks::class.java) { report.appendText(findings.joinToString("") { it.key + "\n" }) }
+        }
+        val unknown = findings.filterNot { KnownLayoutFindings.covers(it) }
+        assertTrue("Layout problems without an issue:\n" + unknown.joinToString("\n") { it.key }, unknown.isEmpty())
     }
 
     /** Puts the first sample video in the player, with details, a queue and related videos. */
