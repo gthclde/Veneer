@@ -843,6 +843,24 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   and only for `org.robolectric` (owner's OK). Small changes in the app for this:
   `GeckoHost` can be made without starting Gecko, and `PlayerController` has a test-only
   way to set its state. The settings page is not shown yet: it needs the real app object.
+- **2026-12-05 — The wanted audio track is chosen before the video starts (issue #50; owner:
+  the video restarted at every start to switch to the original audio).** YouTube's player
+  remembers a chosen audio track in the page's localStorage (`yt-player-user-settings`, item
+  484 when signed out, 483 signed in) and reads it before it starts loading media; every
+  Veneer page is a fresh private session, so that memory was always empty and YouTube's
+  default (often an automatic dub) played first. The adapter now catches the page's player
+  data as it is assigned (a setter on `ytInitialPlayerResponse`), picks the track with the
+  same rules as before (original, then the preferred language) and writes it there, before
+  the player exists. The page can assign that data more than once, the first time without
+  formats (first test build: nothing was preselected), so only an assignment that lists
+  audio tracks decides; the log records how many tracks each assignment had. There is no cookie or URL parameter for this (read in YouTube's player
+  code, base.js 05692067; the same approach as the open-source extensions ytAudioSelector and
+  youtube-original-audio). The check after playback starts stays as the safety net, and its
+  switch now passes YouTube's second argument (`setAudioTrack(track, true)`), which changes
+  the track at the current position instead of reloading. The log shows `audio` with
+  `phase: "preselect"` (target, YouTube's default, the tracks), then "playing wanted track"
+  without a "switching" line when it worked. The stored choice lives only in the private
+  session and is cleared with it.
 - **2026-12-05 — Review screenshots of every screen, English and German (owner: so the UI can
   be looked at and improved, in each language).** `ReviewScreenshots` renders 27 screens per
   language into `app/build/review-screenshots/<en|de>/`:
