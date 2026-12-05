@@ -13,6 +13,7 @@ import io.github.gthclde.veneer.data.repo.PlaylistRepository
 import io.github.gthclde.veneer.data.repo.SearchHistoryRepository
 import io.github.gthclde.veneer.data.repo.SubscriptionRepository
 import io.github.gthclde.veneer.data.repo.WallClock
+import io.github.gthclde.veneer.adapter.AdapterUpdates
 import io.github.gthclde.veneer.feed.FeedRefresher
 import io.github.gthclde.veneer.feed.YouTubeHttp
 import io.github.gthclde.veneer.player.AppSettings
@@ -33,7 +34,7 @@ data class SampleChannel(val id: String, val name: String, val hue: Int) {
  * videos, and a player that never starts Gecko. Nothing goes to the network: every request
  * fails at once.
  */
-class SampleWorld(context: Context) {
+class SampleWorld(context: Context, fixtures: Boolean = false) {
     private val now = System.currentTimeMillis()
     private val clock = WallClock { System.currentTimeMillis() }
 
@@ -46,8 +47,11 @@ class SampleWorld(context: Context) {
     val playlists = PlaylistRepository(database, clock)
     val searchHistory = SearchHistoryRepository(database, settings, clock)
     val http = YouTubeHttp(
-        OkHttpClient.Builder().addInterceptor { throw IOException("no network in screenshots") }.build(),
+        OkHttpClient.Builder().addInterceptor { chain ->
+            if (fixtures) SampleAnswers.answer(chain.request()) else throw IOException("no network in screenshots")
+        }.build(),
     )
+    val adapterUpdates = AdapterUpdates(context.filesDir, settings, bundledVersion = 1)
     val refresher = FeedRefresher(subscriptions, http, includeShorts = { false })
     val player = PlayerController(
         GeckoHost(context, adapterScript = { error("no adapter in screenshots") }, start = false),
@@ -113,6 +117,8 @@ class SampleWorld(context: Context) {
         history.savePosition(feed[1].id, 7 * 60_000L)
         history.onPlaybackStarted(feed[6])
         history.savePosition(feed[6].id, 13 * 60_000L)
+
+        for (query in listOf("bike touring norway", "sourdough starter", "radio telescope")) searchHistory.record(query)
 
         val weekend = playlists.createWith("Weekend projects", listOf(feed[4], feed[6], feed[0], feed[2]))
         playlists.createWith("Cooking", listOf(feed[1], feed[8]))
