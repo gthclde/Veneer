@@ -34,6 +34,7 @@ class StoreScreenshots : ScreenshotBase() {
         val world = world()
         play(world)
         show(world)
+        revealControls()
         capture(dir, "2_player")
     }
 
