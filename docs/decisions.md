@@ -924,6 +924,14 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   overflow numbers from Robolectric needed care: text laid out without a width limit
   reports line positions near 2^30, too coarse to compare, so only width-limited text is
   measured.
+- **2026-12-05 — The nightly screenshots also go to the branch `screenshots` (owner chose this
+  over allowing all of Azure's file storage).** GitHub keeps artifacts on storage hosts that
+  change from run to run, which a session's exact-host network list cannot follow. Nightly
+  and manual runs of `screenshots.yml` now replace the branch `screenshots` with a single
+  commit: the pictures (en, de, store), `layout-findings.txt`, and a README that shows each
+  screen in both languages side by side, so they can also be looked at on GitHub. Old
+  pictures do not pile up, since the branch never keeps more than one commit. The job's
+  token therefore has `contents: write`.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
