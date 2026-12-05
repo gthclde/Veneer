@@ -1,0 +1,231 @@
+package io.github.gthclde.veneer.screenshots
+
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import io.github.gthclde.veneer.R
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+
+/**
+ * Every screen of the app, in each language, for reviewing the design (not for the stores:
+ * the search, channel, playlist and comment pages show saved real YouTube pages). Run with
+ * -Pveneer.screenshots=true --tests '*Review*'; the pictures go to app/build/review-screenshots.
+ */
+abstract class ReviewScreenshots(private val language: String) : ScreenshotBase() {
+    private val dir get() = File(System.getProperty("veneer.reviewDir")!!, language)
+
+    private fun home(dark: Boolean = true, fixtures: Boolean = false) = world(fixtures = fixtures).also { show(it, dark) }
+
+    @Test fun feed() {
+        val world = world()
+        play(world)
+        show(world)
+        back()
+        capture(dir, "01_feed_mini_player")
+    }
+
+    @Test fun feedLight() { home(dark = false); capture(dir, "02_feed_light") }
+
+    @Test fun feedStreams() {
+        home()
+        compose.onNodeWithText(text(R.string.feed_streams_tab), substring = true).performClick()
+        capture(dir, "03_feed_streams")
+    }
+
+    @Test fun feedMenu() {
+        home()
+        compose.onAllNodesWithContentDescription(text(R.string.video_more))[0].performClick()
+        capture(dir, "04_feed_menu")
+    }
+
+    @Test fun videoMenu() {
+        home()
+        compose.onAllNodesWithContentDescription(text(R.string.video_more))[1].performClick()
+        capture(dir, "05_video_menu")
+    }
+
+    @Test fun player() {
+        val world = world()
+        play(world, withComments = true)
+        show(world)
+        capture(dir, "06_player")
+    }
+
+    @Test fun playerScrolled() {
+        val world = world()
+        play(world, withComments = true)
+        show(world)
+        compose.onNodeWithText(text(R.string.details_show_more)).performClick()
+        compose.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeUp() }
+        capture(dir, "07_player_scrolled")
+    }
+
+    @Test fun playerLight() {
+        val world = world()
+        play(world, withComments = true)
+        show(world, dark = false)
+        capture(dir, "08_player_light")
+    }
+
+    @Test fun comments() {
+        val world = world(fixtures = true)
+        play(world, withComments = true)
+        show(world)
+        compose.onNodeWithText(text(R.string.comments_title)).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText(text(R.string.comments_sort_newest))).fetchSemanticsNodes().isNotEmpty() }
+        compose.mainClock.advanceTimeBy(1_000)
+        capture(dir, "09_comments")
+    }
+
+    @Test @Config(qualifiers = "+land") fun landscape() {
+        val world = world()
+        play(world)
+        show(world, landscape = true)
+        capture(dir, "10_player_fullscreen_controls")
+    }
+
+    @Test fun subscriptions() {
+        home()
+        compose.onNodeWithText(text(R.string.tab_subscriptions)).performClick()
+        capture(dir, "11_subscriptions")
+    }
+
+    @Test fun history() {
+        home()
+        compose.onNodeWithText(text(R.string.tab_history)).performClick()
+        capture(dir, "12_history")
+    }
+
+    @Test fun playlists() {
+        home()
+        compose.onNodeWithText(text(R.string.tab_playlists)).performClick()
+        capture(dir, "13_playlists")
+    }
+
+    @Test fun playlist() {
+        home()
+        compose.onNodeWithText(text(R.string.tab_playlists)).performClick()
+        compose.onNodeWithText("Weekend projects").performClick()
+        capture(dir, "14_playlist")
+    }
+
+    @Test fun newPlaylist() {
+        home()
+        compose.onNodeWithText(text(R.string.tab_playlists)).performClick()
+        compose.onNodeWithText(text(R.string.playlist_new)).performClick()
+        capture(dir, "15_new_playlist_dialog")
+    }
+
+    @Test fun addToPlaylist() {
+        val world = world()
+        play(world)
+        show(world)
+        compose.onNodeWithContentDescription(text(R.string.playlist_add_to)).performClick()
+        capture(dir, "16_add_to_playlist")
+    }
+
+    @Test fun remotePlaylist() {
+        home(fixtures = true)
+        compose.onNodeWithText(text(R.string.tab_playlists)).performClick()
+        compose.onNodeWithText("Space basics, start here").performClick()
+        settle()
+        capture(dir, "17_youtube_playlist")
+    }
+
+    @Test fun channel() {
+        home(fixtures = true)
+        compose.onNodeWithText(text(R.string.tab_subscriptions)).performClick()
+        compose.onNodeWithText("Orbit Lab").performClick()
+        settle()
+        capture(dir, "18_channel")
+    }
+
+    @Test fun search() {
+        home()
+        compose.onNodeWithContentDescription(text(R.string.search_open)).performClick()
+        capture(dir, "19_search")
+    }
+
+    @Test fun searchResults() {
+        home(fixtures = true)
+        compose.onNodeWithContentDescription(text(R.string.search_open)).performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("kurzgesagt")
+        compose.onNode(hasSetTextAction()).performImeAction()
+        settle()
+        capture(dir, "20_search_results")
+    }
+
+    @Test fun settingsTop() {
+        home()
+        compose.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
+        capture(dir, "21_settings_1")
+    }
+
+    @Test fun settingsMiddle() {
+        home()
+        compose.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
+        compose.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeUp(durationMillis = 300) }
+        capture(dir, "22_settings_2")
+    }
+
+    @Test fun settingsLower() {
+        home()
+        compose.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
+        repeat(2) { compose.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeUp(durationMillis = 300) } }
+        capture(dir, "23_settings_3")
+    }
+
+    @Test fun settingsBottom() {
+        home()
+        compose.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
+        repeat(6) { compose.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeUp(durationMillis = 300) } }
+        capture(dir, "24_settings_4")
+    }
+
+    @Test fun settingsLight() {
+        home(dark = false)
+        compose.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
+        capture(dir, "25_settings_light")
+    }
+
+    @Test fun firstStart() {
+        show(world(fill = false))
+        capture(dir, "26_first_start_empty_feed")
+    }
+
+    @Test fun firstStartPlaylists() {
+        show(world(fill = false))
+        compose.onNodeWithText(text(R.string.tab_playlists)).performClick()
+        capture(dir, "27_first_start_playlists")
+    }
+
+    /** Lets a page that loads from the (sample) network finish. */
+    private fun settle() {
+        repeat(20) {
+            compose.mainClock.advanceTimeBy(250)
+            Thread.sleep(50)
+        }
+        compose.waitForIdle()
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [37], qualifiers = "en-rUS-w412dp-h915dp-420dpi", application = android.app.Application::class)
+class ReviewScreenshotsEnglish : ReviewScreenshots("en")
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [37], qualifiers = "de-rDE-w412dp-h915dp-420dpi", application = android.app.Application::class)
+class ReviewScreenshotsGerman : ReviewScreenshots("de")
