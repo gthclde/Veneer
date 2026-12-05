@@ -932,6 +932,12 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   screen in both languages side by side, so they can also be looked at on GitHub. Old
   pictures do not pile up, since the branch never keeps more than one commit. The job's
   token therefore has `contents: write`.
+- **2026-12-05 — Queue header fits on one line (issue #52).** The two text buttons were measured
+  first and left the title about 45dp, so German showed "Warteschl/ange". The clear button now
+  says only "Clear" / "Leeren" (the header already names the queue); TalkBack still hears
+  "Clear queue" / "Warteschlange leeren". The title stays on one line and would end in "…"
+  rather than wrap, which the layout checks report. #52 is off the known-findings list, so a
+  split word there fails the screenshot run again.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
