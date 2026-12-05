@@ -33,8 +33,9 @@ object SampleImages {
     }
 
     private fun thumbnail(url: String): Bitmap {
-        val seed = abs(url.hashCode())
-        val hue = (seed % 360).toFloat()
+        // Spread out: similar addresses get far-apart colours.
+        val seed = abs((url.hashCode().toLong() * 2_654_435_761L).toInt() ushr 3)
+        val hue = (seed % 12) * 30f + 8f
         val w = 640
         val h = 360
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)

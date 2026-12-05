@@ -3,8 +3,8 @@ package io.github.gthclde.veneer.screenshots
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -43,7 +43,7 @@ import java.time.LocalDate
 // feed refresh.
 @Config(sdk = [37], qualifiers = "en-rUS-w412dp-h915dp-420dpi", application = android.app.Application::class)
 class StoreScreenshots {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     private lateinit var world: SampleWorld
 
@@ -123,7 +123,11 @@ class StoreScreenshots {
 
     @Test
     fun feed() {
+        play()
         show()
+        // Back lowers the player to the mini bar above the feed.
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.mainClock.advanceTimeBy(2_000)
         capture("1_feed")
     }
 
@@ -149,16 +153,9 @@ class StoreScreenshots {
     }
 
     @Test
-    fun settings() {
-        show()
-        compose.onNodeWithContentDescription("Settings").performClick()
-        capture("5_settings")
-    }
-
-    @Test
     fun feedLight() {
         show(dark = false)
-        capture("6_feed_light")
+        capture("5_feed_light")
     }
 }
 
