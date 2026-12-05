@@ -764,7 +764,7 @@ private fun HomeTabs(
             }
         }
         when (tab) {
-            HomeTab.Feed -> FeedScreen(player, subscriptions, refresher, settings, watchHistory, onOpenChannel, Modifier.weight(1f))
+            HomeTab.Feed -> FeedScreen(player, subscriptions, refresher, settings, watchHistory, onOpenChannel, onOpenSubscriptions = { tab = HomeTab.Subscriptions }, modifier = Modifier.weight(1f))
             HomeTab.Subscriptions -> SubscriptionsScreen(subscriptions, onOpenChannel, Modifier.weight(1f))
             HomeTab.History -> HistoryScreen(watchHistory, player, onOpenChannel, Modifier.weight(1f))
             HomeTab.Playlists -> PlaylistsScreen(playlists, onOpenPlaylist, onOpenRemotePlaylist, Modifier.weight(1f))

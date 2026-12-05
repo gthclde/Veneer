@@ -75,7 +75,8 @@ fun PlaylistsScreen(
     modifier: Modifier,
 ) {
     val all by remember { playlists.observePlaylists() }.collectAsState(initial = null)
-    val saved by remember { playlists.observeSaved() }.collectAsState(initial = emptyList())
+    val savedLoaded by remember { playlists.observeSaved() }.collectAsState(initial = null)
+    val saved = savedLoaded.orEmpty()
     val scope = rememberCoroutineScope()
     var naming by remember { mutableStateOf(false) }
     Column(modifier) {
@@ -84,7 +85,7 @@ fun PlaylistsScreen(
             OutlinedButton(onClick = { naming = true }) { Text(stringResource(R.string.playlist_new)) }
         }
         val items = all.orEmpty()
-        if (all != null && items.isEmpty() && saved.isEmpty()) {
+        if (all != null && savedLoaded != null && items.isEmpty() && saved.isEmpty()) {
             Text(
                 stringResource(R.string.playlists_empty),
                 style = MaterialTheme.typography.bodyMedium,
@@ -171,7 +172,9 @@ fun PlaylistScreen(
     modifier: Modifier,
 ) {
     val playlist by remember(playlistId) { playlists.observePlaylist(playlistId) }.collectAsState(initial = null)
-    val entries by remember(playlistId) { playlists.observeEntries(playlistId) }.collectAsState(initial = emptyList())
+    // null until the database has answered: no "0 videos" and "empty" flash.
+    val loaded by remember(playlistId) { playlists.observeEntries(playlistId) }.collectAsState(initial = null)
+    val entries = loaded.orEmpty()
     val scope = rememberCoroutineScope()
     var renaming by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -200,7 +203,7 @@ fun PlaylistScreen(
         }
         HorizontalDivider()
         val queue = entries.map { player.queueItem(it.video) }
-        Row(
+        if (loaded != null) Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -213,7 +216,7 @@ fun PlaylistScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (entries.isEmpty()) {
+        if (loaded != null && entries.isEmpty()) {
             Text(
                 stringResource(R.string.playlist_empty),
                 style = MaterialTheme.typography.bodyMedium,

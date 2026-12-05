@@ -41,12 +41,14 @@ fun SubscriptionsScreen(
     onOpenChannel: (channelId: String, name: String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val channels by subscriptions.observeSubscriptions().collectAsState(initial = emptyList())
+    // null until the database has answered: no "No subscriptions yet" flash.
+    val loaded by remember { subscriptions.observeSubscriptions() }.collectAsState(initial = null)
+    val channels = loaded.orEmpty()
     var confirm by remember { mutableStateOf<SubscriptionEntity?>(null) }
     val scope = rememberCoroutineScope()
 
     LazyColumn(modifier.fillMaxSize()) {
-        item {
+        if (loaded != null) item {
             Text(
                 if (channels.isEmpty()) stringResource(R.string.subscriptions_empty) else pluralStringResource(R.plurals.subscriptions_count, channels.size, channels.size),
                 style = MaterialTheme.typography.bodyMedium,
