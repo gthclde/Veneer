@@ -905,6 +905,25 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   first CI screenshot run showed that the player pictures had lost their controls since
   every screen waits for the database (#69): that wait lets the controls' three seconds run
   out. `revealControls()` taps the video before those pictures are taken.
+- **2026-12-05 — Every screenshot is also checked automatically (issue #73; owner: "who
+  would notice issues if they are not checked?").** Before each picture, `LayoutChecks`
+  walks the screen's semantics (the screen plus any open menu or dialog) and reports:
+  - app text cut off: shortened with "…", lines left out, or cut or hidden at the side (by
+    the screen or a row too narrow for it). Only text that matches one of the app's own
+    strings counts, since YouTube titles are shortened on purpose; cut at the top or bottom
+    is normal in scrolling lists and ignored;
+  - a word split at a line end without a hyphen;
+  - a touch target under 48 × 48 dp (Compose's enlarged touch area counts, which is why the
+    small-looking player buttons pass);
+  - something clickable with no text or label for TalkBack.
+
+  Findings go to `layout-findings.txt` next to the pictures and into the run's summary. One
+  not listed in `KnownLayoutFindings.kt` (pattern and issue number) fails the test, so the
+  nightly run opens its issue and a UI pull request shows a red Screenshots check. First run:
+  the tab row (#51) and "Warteschl/ange" (#52), both listed; nothing else. Text-size and
+  overflow numbers from Robolectric needed care: text laid out without a width limit
+  reports line positions near 2^30, too coarse to compare, so only width-limited text is
+  measured.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
