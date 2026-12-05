@@ -4,7 +4,6 @@ import io.github.gthclde.veneer.data.db.FeedItem
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.lazy.LazyItemScope
-import android.text.format.DateUtils
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -244,7 +243,7 @@ fun FeedScreen(
                             }
                         }
                         items(sortedLive(live, liveOrder) { it.video.liveViewers }, key = { "live:" + it.video.id }, contentType = { "video" }) { entry ->
-                            rowFor(entry, watchingText(entry.video.liveViewers) ?: entry.video.liveStartAt?.let(::relativeAge) ?: "")
+                            rowFor(entry, watchingText(entry.video.liveViewers) ?: entry.video.liveStartAt?.let { relativeAge(it) } ?: "")
                         }
                     }
                     if (upcoming.isNotEmpty()) {
@@ -358,7 +357,7 @@ private fun SectionHeader(title: String) {
 /** "4.9M views · 2 days ago", leaving out what is not known. */
 @Composable
 private fun feedFacts(video: VideoEntity): String? =
-    listOfNotNull(video.viewCount?.let { compactViews(it) }, video.publishedAt?.let(::relativeAge))
+    listOfNotNull(video.viewCount?.let { compactViews(it) }, video.publishedAt?.let { relativeAge(it) })
         .joinToString(" · ")
         .ifEmpty { null }
 
@@ -366,7 +365,5 @@ private fun feedFacts(video: VideoEntity): String? =
 @Composable
 private fun startsLine(video: VideoEntity): String? {
     val start = video.liveStartAt ?: return null
-    val context = LocalContext.current
-    val flags = DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL
-    return stringResource(R.string.stream_starts, DateUtils.formatDateTime(context, start, flags))
+    return stringResource(R.string.stream_starts, dateTimeText(start))
 }

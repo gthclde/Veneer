@@ -139,6 +139,7 @@
     <string name="feed_show_hidden">Ausgeblendete Videos zeigen</string>
     <string name="tab_history">Verlauf</string>
     <string name="history_empty">Hier erscheinen Videos, die du abspielst.</string>
+    <string name="age_just_now">gerade eben</string>
     <string name="history_watched_ago">Gesehen %1$s</string>
     <string name="history_remove">Aus dem Verlauf entfernen</string>
     <string name="history_clear">Wiedergabeverlauf löschen</string>

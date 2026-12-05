@@ -938,6 +938,20 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   "Clear queue" / "Warteschlange leeren". The title stays on one line and would end in "…"
   rather than wrap, which the layout checks report. #52 is off the known-findings list, so a
   split word there fails the screenshot run again.
+- **2026-12-05 — Dates in the app's text language, written for mid-line (issue #53, with
+  point 3 of #60).** Lists used Android's `DateUtils`, which writes the sentence-start form
+  ("184.000 Aufrufe · Vor 2 Stunden", "Gesehen Vor 0 Minuten") in the device's language,
+  while numbers follow the app's text language (2026-12-02). Now `relativeAge` uses ICU's
+  `RelativeDateTimeFormatter` in the text language, mid-sentence capitalisation and the
+  short style, with YouTube's steps (minutes, hours, days, weeks, months, years) and "just
+  now" / "gerade eben" under a minute; a time in the future reads "in 2 hr.". The short
+  style is what keeps "268.000 Aufrufe · vor 20 Std." on one line in German, which has no
+  short form for thousands; with the long style the view count got cut instead (checked in
+  the review screenshots). Stream start times and the video page's date also use the text
+  language. Under each video, the part after the last " · " (the date) is never cut; the
+  view count before it shrinks first. View counts from YouTube's own text in search,
+  channel and playlist rows are parsed and written like the feed's ("8.7M views",
+  "8,7 Mio. Aufrufe").
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

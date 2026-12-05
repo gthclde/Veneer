@@ -1,7 +1,6 @@
 package io.github.gthclde.veneer.ui
 
 import android.icu.text.CompactDecimalFormat
-import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -39,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.github.gthclde.veneer.R
+import io.github.gthclde.veneer.web.ViewerCount
 import io.github.gthclde.veneer.data.db.LiveStatus
 import io.github.gthclde.veneer.data.db.VideoEntity
 import io.github.gthclde.veneer.web.RemoteVideo
@@ -66,7 +66,7 @@ fun VideoRow(
     /** Second line: the channel (null leaves it out, e.g. on the channel's own page). */
     channelLine: String? = video.channelName,
     /** Third line: age, views, start time … as fits the list. */
-    metaLine: String? = video.publishedAt?.let(::relativeAge),
+    metaLine: String? = video.publishedAt?.let { relativeAge(it) },
     onOpenChannel: (() -> Unit)? = null,
     watched: Boolean = false,
     dimmed: Boolean = false,
@@ -136,14 +136,7 @@ fun VideoRow(
                 )
             }
             if (!metaLine.isNullOrBlank()) {
-                Text(
-                    metaLine,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = if (channelLine.isNullOrBlank()) 4.dp else 0.dp),
-                )
+                MetaLine(metaLine, Modifier.padding(top = if (channelLine.isNullOrBlank()) 4.dp else 0.dp))
             }
         }
         Box {
@@ -180,9 +173,15 @@ fun RemoteVideo.toEntity(): VideoEntity = VideoEntity(
 /** "8.7 million views · 2 weeks ago" or "8.3K watching", leaving out what is unknown. */
 @Composable
 fun RemoteVideo.metaLine(): String? =
-    listOfNotNull(if (isLive) watchingText(viewsText) else viewsText, publishedText).joinToString(" · ").ifEmpty { null }
+    listOfNotNull(if (isLive) watchingText(viewsText) else views(viewsText), publishedText).joinToString(" · ").ifEmpty { null }
 
-/** "4 hours ago", in the device language. */
+/**
+ * YouTube's view text in the app's own short form ("8.7 million views" becomes "8.7M views",
+ * as in the feed; issue #60); its own text when there is no number in it ("No views").
+ */
+@Composable
+private fun views(text: String?): String? = text?.let { ViewerCount.parse(it)?.let { count -> compactViews(count) } ?: it }
+
 /**
  * The locale numbers are written in: the language the app's texts are shown in, without the
  * device's region. With English texts and a German region, Android would write "4,9M views";
@@ -201,8 +200,33 @@ fun compactNumber(count: Long): String =
 fun compactViews(count: Long): String =
     pluralStringResource(R.plurals.video_views, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), compactNumber(count))
 
-fun relativeAge(epochMillis: Long): String =
-    DateUtils.getRelativeTimeSpanString(epochMillis, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
-
 /** Video titles: a step smaller than body text and a little heavier, so long titles fit. */
 private val TitleStyle = TextStyle(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium)
+
+/**
+ * "184K views · 2 hours ago" on one line. When it does not fit, the parts before the last
+ * one are shortened and the last one (the date, the more useful half) is never cut (#53).
+ */
+@Composable
+private fun MetaLine(text: String, modifier: Modifier = Modifier) {
+    val style = MaterialTheme.typography.bodySmall
+    val color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+    val split = text.lastIndexOf(META_SEPARATOR)
+    if (split < 0) {
+        Text(text, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
+        return
+    }
+    Row(modifier) {
+        Text(
+            text.substring(0, split),
+            style = style,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Text(text.substring(split), style = style, color = color, maxLines = 1, softWrap = false)
+    }
+}
+
+private const val META_SEPARATOR = " · "
