@@ -234,8 +234,9 @@ dependencies {
 }
 
 // Screenshots of the app's screens with sample data (app/src/screenshotTest), drawn on the JVM
-// by Robolectric and Roborazzi. Only in screenshot runs, so ordinary builds, CI and F-Droid
-// never download these test tools:
+// by Robolectric and Roborazzi. Only in screenshot runs, so ordinary builds and F-Droid never
+// download these test tools (CI uses them in its "Screen behaviour tests" step and in
+// screenshots.yml):
 // ./gradlew :app:testDebugUnitTest --tests '*Screenshots*' -Pveneer.screenshots=true
 if (screenshotRun) {
     android.sourceSets.getByName("test").kotlin.directories.add("src/screenshotTest/kotlin")

@@ -885,6 +885,20 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   The player state now counts "play now" requests (`playRequests`), and the screen opens the
   sheet on each new count. Adding to the queue, Play next, skipping and removing do not open
   it. `PlayerSheetTest` (with the screenshots) checks both and fails on the old trigger.
+- **2026-12-05 — Screenshots and screen tests in CI (owner: "definitely like it, but not if the
+  cost is too high").** Measured on a 4-core machine like GitHub's: the screen behaviour test
+  takes 20 s, all 59 pictures about 2 minutes, plus the test sources compiled again and
+  Robolectric's Android jar (~240 MB) fetched from Google's Maven mirror. So:
+  - every CI run adds the screen behaviour tests (screenshotTest classes ending in `Test`,
+    such as `PlayerSheetTest`), about one minute;
+  - `screenshots.yml` draws every screen (store pictures and both review languages) every
+    night and on pull requests that touch the UI, strings or the screenshot code, in
+    parallel to CI, and keeps them as the run's artifact `screenshots` for 14 days; a failed
+    nightly run opens an issue labelled `screenshots`;
+  - pictures are not compared against saved ones: the clock in the status bar and relative
+    dates differ from run to run, and changing the look is often the point of a change.
+  CI's clean-up of older test builds now deletes only APKs, so a pull request's screenshots
+  stay. No version bump: the app does not change.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
