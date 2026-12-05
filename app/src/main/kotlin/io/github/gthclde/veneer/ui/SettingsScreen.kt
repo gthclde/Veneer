@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -181,22 +182,11 @@ fun SettingsScreen(
             }
 
             SectionTitle(R.string.settings_feed)
-            Row(
-                Modifier.fillMaxWidth()
-                    .clickable {
-                        showShorts = !showShorts
-                        settings.showShorts = showShorts
-                        if (showShorts) refresher.start()
-                    }
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.feed_show_shorts), modifier = Modifier.weight(1f))
-                Switch(
-                    checked = showShorts,
-                    onCheckedChange = null,
-                    colors = SwitchDefaults.colors(checkedTrackColor = Neon, checkedThumbColor = MaterialTheme.colorScheme.background),
-                )
+            SwitchRow(stringResource(R.string.feed_show_shorts), showShorts) {
+                showShorts = it
+                settings.showShorts = it
+                // Fetch the channels' Shorts lists now rather than at the next refresh.
+                if (it) refresher.start()
             }
             SwitchRow(stringResource(R.string.feed_hide_watched), hideWatched) {
                 hideWatched = it
@@ -205,11 +195,6 @@ fun SettingsScreen(
             SwitchRow(stringResource(R.string.feed_show_streams), showStreams) {
                 showStreams = it
                 settings.showStreams = it
-            }
-            SectionTitle(R.string.settings_search)
-            SwitchRow(stringResource(R.string.settings_remote_suggestions), remoteSuggestions, stringResource(R.string.settings_remote_suggestions_hint)) {
-                remoteSuggestions = it
-                settings.remoteSuggestions = it
             }
 
             SectionTitle(R.string.settings_privacy)
@@ -234,11 +219,18 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth().clickable { confirm = action }.padding(horizontal = 16.dp, vertical = 12.dp),
                 )
             }
+
+            SectionTitle(R.string.settings_your_data)
+            ClickRow(stringResource(R.string.settings_import_newpipe), stringResource(R.string.settings_import_newpipe_hint), onClick = onImport)
+
             SectionTitle(R.string.settings_links)
             OpenLinksRow()
 
-            SectionTitle(R.string.settings_import)
-            ClickRow(stringResource(R.string.settings_import_newpipe), stringResource(R.string.settings_import_newpipe_hint), onClick = onImport)
+            SectionTitle(R.string.settings_search)
+            SwitchRow(stringResource(R.string.settings_remote_suggestions), remoteSuggestions, stringResource(R.string.settings_remote_suggestions_hint)) {
+                remoteSuggestions = it
+                settings.remoteSuggestions = it
+            }
 
             SectionTitle(R.string.settings_updates)
             SwitchRow(stringResource(R.string.settings_adapter_updates), adapterUpdatesOn, stringResource(R.string.settings_adapter_updates_hint)) { on ->
@@ -262,7 +254,9 @@ fun SettingsScreen(
                     if (last == 0L) {
                         stringResource(R.string.settings_adapter_never_checked)
                     } else {
-                        stringResource(R.string.settings_adapter_last_check, relativeAge(last), adapterStatus.lastResult ?: "")
+                        adapterStatus.lastResult
+                            ?.let { stringResource(R.string.settings_adapter_last_check, relativeAge(last), stringResource(it.label)) }
+                            ?: stringResource(R.string.settings_adapter_last_check_only, relativeAge(last))
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -331,6 +325,16 @@ fun SettingsScreen(
     }
 }
 
+/** What the last update check found, in the app's language (issue #41); the log keeps English. */
+private val AdapterUpdates.CheckResult.label: Int
+    get() = when (this) {
+        is AdapterUpdates.CheckResult.UpToDate -> R.string.settings_adapter_result_up_to_date
+        is AdapterUpdates.CheckResult.Installed -> R.string.settings_adapter_result_installed
+        is AdapterUpdates.CheckResult.NotPublished -> R.string.settings_adapter_result_none
+        is AdapterUpdates.CheckResult.Rejected -> R.string.settings_adapter_result_rejected
+        is AdapterUpdates.CheckResult.Failed -> R.string.settings_adapter_result_failed
+    }
+
 private enum class ClearAction(val label: Int, val question: Int) {
     WatchHistory(R.string.history_clear, R.string.history_clear_confirm),
     Positions(R.string.settings_clear_positions, R.string.settings_clear_positions_confirm),
@@ -349,18 +353,23 @@ private fun SectionTitle(text: Int) {
     Text(
         stringResource(text),
         style = MaterialTheme.typography.titleSmall,
-        color = NeonText,
+        // Quieter than the neon, which stays for the switches (issue #61).
+        color = SectionText,
         modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp),
     )
 }
 
+/** A setting that is on or off; the whole row switches it, and TalkBack hears its state (issue #62). */
 @Composable
 private fun SwitchRow(label: String, checked: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
+        // The gap keeps long (German) labels off the switch (issue #55).
+        Column(Modifier.weight(1f).padding(end = 16.dp)) {
             Text(label)
             hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
@@ -396,7 +405,7 @@ private fun <T> ChoiceRow(
     var open by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 16.dp, vertical = 10.dp)) {
         Text(label)
-        Text(optionLabel(selected), style = MaterialTheme.typography.bodySmall, color = NeonText)
+        Text(optionLabel(selected), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
     if (open) {

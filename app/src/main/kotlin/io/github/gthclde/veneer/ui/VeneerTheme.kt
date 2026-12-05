@@ -27,12 +27,14 @@ private data class BrandColors(
     val mark: Color,
     /** Small text in the brand colour; on light backgrounds a deeper green stays readable. */
     val markText: Color,
+    /** Section titles (Settings): green, but quieter than the neon (issue #61). */
+    val section: Color,
 )
 
-private val DarkBrand = BrandColors(mark = NeonOnMedia, markText = NeonOnMedia)
+private val DarkBrand = BrandColors(mark = NeonOnMedia, markText = NeonOnMedia, section = Color(0xFF8FCF84))
 
 // Pure neon is nearly invisible on white; a slightly deeper green keeps the look and shows.
-private val LightBrand = BrandColors(mark = Color(0xFF22D30A), markText = Color(0xFF0D7A00))
+private val LightBrand = BrandColors(mark = Color(0xFF22D30A), markText = Color(0xFF0D7A00), section = Color(0xFF0D7A00))
 
 private val LocalBrand = staticCompositionLocalOf { DarkBrand }
 
@@ -45,6 +47,11 @@ val Neon: Color
 val NeonText: Color
     @Composable @ReadOnlyComposable
     get() = LocalBrand.current.markText
+
+/** Section titles: a quieter green than [NeonText]. */
+val SectionText: Color
+    @Composable @ReadOnlyComposable
+    get() = LocalBrand.current.section
 
 private val DarkBase = Color(0xFF0B0F0D)
 private val DarkInk = Color(0xFFE8EEEA)

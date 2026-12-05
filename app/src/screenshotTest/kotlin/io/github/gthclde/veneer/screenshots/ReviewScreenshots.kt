@@ -15,6 +15,7 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.geometry.Offset
 import io.github.gthclde.veneer.R
+import io.github.gthclde.veneer.adapter.AdapterUpdates
 import io.github.gthclde.veneer.player.Phase
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -188,11 +189,17 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
 
     @Test fun settingsMiddle() = settingsPage(1, "22_settings_2")
     @Test fun settingsLower() = settingsPage(2, "23_settings_3")
-    @Test fun settingsBottom() = settingsPage(3, "24_settings_4")
+    @Test fun settingsBottom() = settingsPage(3, "24_settings_4") { world ->
+        // Updates on, with the last check's result (issue #41: in the app's language).
+        world.settings.remoteAdapterUpdates = true
+        world.adapterUpdates.showForScreenshot(System.currentTimeMillis() - 2 * 3_600_000, AdapterUpdates.CheckResult.UpToDate(2901))
+    }
 
     /** The settings page moved up by [pages] times half a screen. */
-    private fun settingsPage(pages: Int, name: String) {
-        home()
+    private fun settingsPage(pages: Int, name: String, setUp: (SampleWorld) -> Unit = {}) {
+        val world = world()
+        setUp(world)
+        show(world)
         compose.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
         repeat(pages) {
             compose.onAllNodes(hasScrollAction()).onFirst().performTouchInput {

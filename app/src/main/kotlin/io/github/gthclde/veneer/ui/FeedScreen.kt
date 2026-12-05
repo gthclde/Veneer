@@ -52,6 +52,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import io.github.gthclde.veneer.R
 import io.github.gthclde.veneer.data.db.VideoEntity
@@ -290,6 +295,11 @@ private fun FeedMenu(switches: List<MenuSwitch>) {
                 DropdownMenuItem(
                     text = { Text(item.label) },
                     onClick = { item.onChange(!item.checked) },
+                    // TalkBack hears "switch, on/off" (issue #62).
+                    modifier = Modifier.semantics {
+                        role = Role.Switch
+                        toggleableState = ToggleableState(item.checked)
+                    },
                     trailingIcon = {
                         Switch(
                             checked = item.checked,
