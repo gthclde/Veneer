@@ -32,6 +32,59 @@ const launch = (() => {
 })();
 const expectedVideoId = new URLSearchParams(location.search).get("v");
 
+// Audio preselect (issue #50): YouTube's player remembers a chosen audio track in
+// localStorage ("yt-player-user-settings", item 484 signed out, 483 signed in) and reads it
+// before it starts loading media. Every Veneer page is a fresh private session, so that
+// memory is empty and YouTube's default (often an automatic dub) wins. Writing the wanted
+// track there as soon as the page's player data arrives, before the player is built, makes
+// the first audio the wanted one: no switch, no reload. applyAudioPreference stays as the
+// check and the fallback.
+let audioPreselected = null;
+function preselectAudio(pr) {
+  if (!launch.audio || audioPreselected !== null) return;
+  const formats = audioFormatsOf(pr);
+  const ids = [...new Set(formats.map((f) => f.audioTrack.id))];
+  if (ids.length < 2) { audioPreselected = ""; return; }
+  const target = resolveAudioTarget(ids, formats);
+  audioPreselected = target || "";
+  const youtubeDefault = formats.find((f) => f.audioTrack.audioIsDefault)?.audioTrack?.id || null;
+  let error = null;
+  if (target) {
+    try {
+      const storage = page.localStorage;
+      let items = {};
+      try { items = JSON.parse(JSON.parse(storage.getItem("yt-player-user-settings")).data) || {}; } catch (e) { /* none yet */ }
+      items["484"] = { stringValue: target };
+      items["483"] = { stringValue: target };
+      const now = Date.now();
+      storage.setItem("yt-player-user-settings", JSON.stringify({ data: JSON.stringify(items), expiration: now + 30 * 86400000, creation: now }));
+    } catch (e) { error = String(e); }
+  }
+  send("audio", { phase: "preselect", wanted: launch.audio, target, youtubeDefault, available: ids, error });
+}
+function audioFormatsOf(pr) {
+  return (pr?.streamingData?.adaptiveFormats || []).filter((f) => f.audioTrack && f.audioTrack.id);
+}
+if (launch.audio) {
+  // The watch page assigns ytInitialPlayerResponse and builds the player in the same inline
+  // script; a setter on the page's window sees the data first.
+  try {
+    let stored = page.ytInitialPlayerResponse;
+    if (stored) preselectAudio(pageJson(stored));
+    page.Object.defineProperty(page, "ytInitialPlayerResponse", cloneInto({
+      configurable: true,
+      enumerable: true,
+      get() { return stored; },
+      set(value) {
+        stored = value;
+        try { preselectAudio(pageJson(value)); } catch (e) { send("error", { where: "audio preselect", error: String(e) }); }
+      },
+    }, page, { cloneFunctions: true }));
+  } catch (e) {
+    send("error", { where: "audio preselect hook", error: String(e) });
+  }
+}
+
 // Codec filter: hide codecs from YouTube's capability checks so its player never picks them
 // (the same trick as the h264ify extension). Audio is never filtered.
 function codecBlocked(type) {
@@ -565,10 +618,8 @@ let audioTargetId = null;
 function trackLangId(t) {
   try { return typeof t.getLanguageInfo === "function" ? pageJson(t.getLanguageInfo())?.id ?? null : null; } catch (e) { return null; }
 }
-function resolveOneAudioTarget(wanted, ids) {
+function resolveOneAudioTarget(wanted, ids, formats) {
   if (wanted === "original") {
-    const pr = pageJson(page.ytInitialPlayerResponse);
-    const formats = pr?.streamingData?.adaptiveFormats || [];
     const original = formats.find((f) => f.audioTrack && audioContent(f.xtags) === "original");
     const id = original?.audioTrack?.id || null;
     return id && ids.includes(id) ? id : null;
@@ -577,9 +628,9 @@ function resolveOneAudioTarget(wanted, ids) {
   return ids.find((id) => id === wanted)
     || ids.find((id) => id && id.split(/[.-]/)[0] === wanted) || null;
 }
-function resolveAudioTarget(ids) {
+function resolveAudioTarget(ids, formats = audioFormatsOf(pageJson(page.ytInitialPlayerResponse))) {
   for (const wanted of (launch.audio || "").split("+").filter(Boolean)) {
-    const id = resolveOneAudioTarget(wanted, ids);
+    const id = resolveOneAudioTarget(wanted, ids, formats);
     if (id) return id;
   }
   return null;
@@ -596,7 +647,7 @@ function applyAudioPreference(v) {
   const currentId = trackLangId(p.getAudioTrack());
   if (!currentId || currentId === "und") return;
   if (audioTargetId === null) audioTargetId = resolveAudioTarget(ids);
-  const base = { wanted: launch.audio, target: audioTargetId, available: ids, current: currentId, attempt: audioAttempts };
+  const base = { wanted: launch.audio, target: audioTargetId, available: ids, current: currentId, attempt: audioAttempts, preselected: audioPreselected };
   if (!audioTargetId) {
     audioState = "done";
     send("audio", { ...base, result: tracks.length > 1 ? "no matching track" : "single track" });
@@ -614,7 +665,9 @@ function applyAudioPreference(v) {
   }
   audioAttempts++;
   let error = null;
-  try { p.setAudioTrack(tracks[ids.indexOf(audioTargetId)]); } catch (e) { error = String(e); }
+  // The second argument switches at the current position instead of reloading the media
+  // (YouTube's own call when it applies a remembered track).
+  try { p.setAudioTrack(tracks[ids.indexOf(audioTargetId)], true); } catch (e) { error = String(e); }
   send("audio", { ...base, result: "switching", error });
   audioState = "waiting";
   setTimeout(() => { audioState = "idle"; }, 2000); // then the next poll verifies
