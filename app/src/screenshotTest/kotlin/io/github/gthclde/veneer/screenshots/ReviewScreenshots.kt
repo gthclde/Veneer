@@ -11,7 +11,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.geometry.Offset
 import io.github.gthclde.veneer.R
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,6 +55,7 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
 
     @Test fun videoMenu() {
         home()
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription(text(R.string.video_more)).fetchSemanticsNodes().size > 1 }
         compose.onAllNodesWithContentDescription(text(R.string.video_more))[1].performClick()
         capture(dir, "05_video_menu")
     }
@@ -174,25 +177,21 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         capture(dir, "21_settings_1")
     }
 
-    @Test fun settingsMiddle() {
-        home()
-        compose.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
-        compose.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeUp(durationMillis = 300) }
-        capture(dir, "22_settings_2")
-    }
+    @Test fun settingsMiddle() = settingsPage(1, "22_settings_2")
+    @Test fun settingsLower() = settingsPage(2, "23_settings_3")
+    @Test fun settingsBottom() = settingsPage(3, "24_settings_4")
 
-    @Test fun settingsLower() {
+    /** The settings page moved up by [pages] times half a screen. */
+    private fun settingsPage(pages: Int, name: String) {
         home()
         compose.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
-        repeat(2) { compose.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeUp(durationMillis = 300) } }
-        capture(dir, "23_settings_3")
-    }
-
-    @Test fun settingsBottom() {
-        home()
-        compose.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
-        repeat(6) { compose.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeUp(durationMillis = 300) } }
-        capture(dir, "24_settings_4")
+        repeat(pages) {
+            compose.onAllNodes(hasScrollAction()).onFirst().performTouchInput {
+                swipe(Offset(centerX, bottom * 0.85f), Offset(centerX, bottom * 0.35f), durationMillis = 1_000)
+            }
+            compose.mainClock.advanceTimeBy(1_000)
+        }
+        capture(dir, name)
     }
 
     @Test fun settingsLight() {

@@ -20,6 +20,7 @@ import io.github.gthclde.veneer.ui.AppScreen
 import io.github.gthclde.veneer.ui.LocalPlaylistPicker
 import io.github.gthclde.veneer.ui.Navigator
 import io.github.gthclde.veneer.ui.PlaylistPicker
+import io.github.gthclde.veneer.ui.PlaylistPickerDialog
 import io.github.gthclde.veneer.ui.VeneerTheme
 import io.github.gthclde.veneer.web.CommentsEntry
 import io.github.gthclde.veneer.web.RemoteVideo
@@ -38,10 +39,12 @@ abstract class ScreenshotBase {
 
     protected fun text(@StringRes id: Int): String = compose.activity.getString(id)
 
+    private val picker = PlaylistPicker()
+
     @OptIn(ExperimentalCoilApi::class)
     protected fun show(world: SampleWorld, dark: Boolean = true, navigator: Navigator = Navigator(), landscape: Boolean = false) {
         compose.setContent {
-            Sample(dark) {
+            Sample(dark, picker) {
                 AppScreen(
                     player = world.player,
                     settings = world.settings,
@@ -62,6 +65,7 @@ abstract class ScreenshotBase {
                     onOpenDiagnostics = {},
                     onImport = {},
                 )
+                PlaylistPickerDialog(picker, world.playlists)
             }
         }
         compose.waitForIdle()
@@ -119,12 +123,12 @@ abstract class ScreenshotBase {
 /** The app's theme, the sample pictures, and previews' stand-in for the browser view. */
 @OptIn(ExperimentalCoilApi::class)
 @Composable
-private fun Sample(dark: Boolean, content: @Composable () -> Unit) {
+private fun Sample(dark: Boolean, picker: PlaylistPicker, content: @Composable () -> Unit) {
     VeneerTheme(dark = dark) {
         CompositionLocalProvider(
             LocalInspectionMode provides true,
             LocalAsyncImagePreviewHandler provides SampleImages.handler,
-            LocalPlaylistPicker provides PlaylistPicker(),
+            LocalPlaylistPicker provides picker,
             content = content,
         )
     }
