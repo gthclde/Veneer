@@ -12,12 +12,19 @@ internal data class DragOrder<T>(val order: List<T>, val offset: Float) {
      * the row or list. [width] is each entry's size along the drag (a tab's width, a row's
      * height).
      */
-    fun moved(item: T, by: Float, width: (T) -> Float): DragOrder<T> {
+    fun moved(item: T, by: Float, width: (T) -> Float): DragOrder<T> = movedWithRest(item, by, width).first
+
+    /**
+     * As [moved], and how much of [by] was left over because the entry is already first or
+     * last (negative: wanted further up or back). A finger that went on past the end stays
+     * that far from the entry.
+     */
+    fun movedWithRest(item: T, by: Float, width: (T) -> Float): Pair<DragOrder<T>, Float> {
         var order = order
         var offset = offset + by
         while (true) {
             val at = order.indexOf(item)
-            if (at < 0) return this
+            if (at < 0) return this to 0f
             val next = order.getOrNull(at + 1)
             val previous = order.getOrNull(at - 1)
             when {
@@ -29,7 +36,10 @@ internal data class DragOrder<T>(val order: List<T>, val offset: Float) {
                     order = order.swapped(at, at - 1)
                     offset += width(previous)
                 }
-                else -> return DragOrder(order, offset.coerceIn(if (previous == null) 0f else -Float.MAX_VALUE, if (next == null) 0f else Float.MAX_VALUE))
+                else -> {
+                    val kept = offset.coerceIn(if (previous == null) 0f else -Float.MAX_VALUE, if (next == null) 0f else Float.MAX_VALUE)
+                    return DragOrder(order, kept) to offset - kept
+                }
             }
         }
     }

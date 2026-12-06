@@ -69,6 +69,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -172,6 +173,8 @@ fun AppScreen(
     fullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
     onPlayerExpandedChange: (Boolean) -> Unit,
+    /** A queue row is being dragged: the screen does not turn to full screen meanwhile. */
+    onReorderingChange: (Boolean) -> Unit,
     onPlayerBounds: (Rect) -> Unit,
     onOpenDiagnostics: () -> Unit,
     onImport: () -> Unit,
@@ -306,6 +309,7 @@ fun AppScreen(
                     canOpenComments = comments != null,
                     onOpenComments = { commentsOpen = true },
                     onOpenChannel = openChannel,
+                    onReorderingChange = onReorderingChange,
                     modifier = pageModifier,
                 )
             }
@@ -365,6 +369,7 @@ private fun ExpandedPage(
     canOpenComments: Boolean,
     onOpenComments: () -> Unit,
     onOpenChannel: (channelId: String, name: String?) -> Unit,
+    onReorderingChange: (Boolean) -> Unit,
     modifier: Modifier,
 ) {
     val details = state.details
@@ -373,6 +378,11 @@ private fun ExpandedPage(
     val pxDensity = LocalDensity.current
     val reorder = remember(listState) { ListReorder<Long>(listState, edgePx = with(pxDensity) { 64.dp.toPx() }) }
     LaunchedEffect(reorder.dragging) { reorder.autoScroll() }
+    val reordering = reorder.dragging != null
+    DisposableEffect(reordering) {
+        onReorderingChange(reordering)
+        onDispose { if (reordering) onReorderingChange(false) }
+    }
     var showWholeQueue by rememberSaveable { mutableStateOf(false) }
     val canShowAll = state.queue.items.size > QUEUE_PEEK + 1
     val scope = rememberCoroutineScope()

@@ -40,6 +40,9 @@ enum class ScreenOrientation { FollowSystem, Portrait, Landscape }
  *   request): only the button switches it, holding the phone does not. When the next video
  *   has the other shape, full screen stays and turns with it; a horizontal one that follows
  *   outside full screen goes by how the phone is held.
+ * - While a queue row is being dragged, turning the phone does not go full screen (owner's
+ *   report: an accidental turn ended the drag). How it is held is noted, and when the finger
+ *   lifts, the phone's position counts as if it had just been turned.
  */
 data class ScreenMode(
     val playerExpanded: Boolean = false,
@@ -50,6 +53,8 @@ data class ScreenMode(
     val autoRotate: Boolean = true,
     /** The video playing is taller than wide. */
     val verticalVideo: Boolean = false,
+    /** A row of the player page's queue is being dragged. */
+    val reordering: Boolean = false,
 ) {
     sealed interface Event {
         data class PhoneHeld(val hold: Hold) : Event
@@ -58,6 +63,7 @@ data class ScreenMode(
         data class AutoRotateChanged(val enabled: Boolean) : Event
         data object PlaybackEnded : Event
         data class VideoShape(val vertical: Boolean) : Event
+        data class Reordering(val active: Boolean) : Event
     }
 
     val orientation: ScreenOrientation
@@ -73,6 +79,7 @@ data class ScreenMode(
         is Event.PhoneHeld -> {
             val held = copy(hold = event.hold)
             when {
+                reordering -> held
                 !playerExpanded || !autoRotate || verticalVideo -> held
                 buttonOverride -> if (held.matchesHold(fullscreen)) held.copy(buttonOverride = false) else held
                 else -> held.copy(fullscreen = event.hold == Hold.Landscape)
@@ -92,6 +99,11 @@ data class ScreenMode(
             copy(playerExpanded = false, fullscreen = false, buttonOverride = false)
         }
         is Event.AutoRotateChanged -> copy(autoRotate = event.enabled)
+        is Event.Reordering -> when {
+            event.active == reordering -> this
+            event.active -> copy(reordering = true)
+            else -> copy(reordering = false).reduce(Event.PhoneHeld(hold))
+        }
         Event.PlaybackEnded -> when {
             !fullscreen -> this
             verticalVideo -> copy(fullscreen = false, buttonOverride = false)
