@@ -124,7 +124,7 @@ fun VideoRow(
         // Title, then one line each for the channel and the details, so every row reads the
         // same way and long titles get the room.
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(video.title, style = TitleStyle, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(video.title, style = ListTitleStyle, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (!channelLine.isNullOrBlank()) {
                 Text(
                     channelLine,
@@ -201,7 +201,8 @@ fun compactViews(count: Long): String =
     pluralStringResource(R.plurals.video_views, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), compactNumber(count))
 
 /** Video titles: a step smaller than body text and a little heavier, so long titles fit. */
-private val TitleStyle = TextStyle(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium)
+/** Video titles in lists (video rows, the queue). */
+internal val ListTitleStyle = TextStyle(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium)
 
 /**
  * "184K views · 2 hours ago" on one line. When it does not fit, the parts before the last

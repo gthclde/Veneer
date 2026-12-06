@@ -17,6 +17,10 @@ import androidx.compose.ui.geometry.Offset
 import io.github.gthclde.veneer.R
 import io.github.gthclde.veneer.adapter.AdapterUpdates
 import io.github.gthclde.veneer.player.Phase
+import io.github.gthclde.veneer.player.QueueItem
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.onLast
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -251,6 +255,25 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         compose.onNodeWithText(text(R.string.feed_refresh_failed_show)).performClick()
         settle()
         capture(dir, "30_subscriptions_failing")
+    }
+
+    /** A long queue (after "Play all"): the playing video and the next 3, then "Show all" (issue #56). */
+    @Test fun playerLongQueue() {
+        val world = world()
+        play(world)
+        val state = world.player.state.value
+        val more = world.feed.mapIndexed { i, v -> QueueItem(uid = 100L + i, videoId = v.id, title = v.title, channelName = v.channelName, durationSeconds = v.durationSeconds) }
+        world.player.showForScreenshot(state.copy(queue = state.queue.withAppended(more)))
+        show(world)
+        // The player page is the last list on screen (the feed's lies under it).
+        val page = compose.onAllNodes(hasScrollToNodeAction()).onLast()
+        page.performScrollToNode(hasText(text(R.string.queue_title)))
+        page.performTouchInput { swipe(Offset(centerX, bottom * 0.6f), Offset(centerX, bottom * 0.25f), durationMillis = 600) }
+        settle()
+        capture(dir, "33_player_queue")
+        compose.onNodeWithText(compose.activity.getString(R.string.queue_show_all, world.player.state.value.queue.items.size)).performClick()
+        settle()
+        capture(dir, "34_player_queue_all")
     }
 
     @Test fun playerOffline() {

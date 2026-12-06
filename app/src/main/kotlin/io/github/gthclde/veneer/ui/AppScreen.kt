@@ -1,5 +1,13 @@
 package io.github.gthclde.veneer.ui
 
+import coil3.compose.AsyncImage
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import android.graphics.Rect
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -35,7 +43,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -127,6 +134,9 @@ private val MINI_HEIGHT = 64.dp
 
 /** Past this share of the way the sheet continues to the other end when released. */
 private const val SNAP_THRESHOLD = 0.3f
+
+/** Queue rows after the playing one before "Show all" (owner's choice, issue #56). */
+private const val QUEUE_PEEK = 3
 
 private enum class Sheet { Expanded, Collapsed }
 
@@ -352,8 +362,13 @@ private fun ExpandedPage(
 ) {
     val details = state.details
     val relatedProgress = rememberProgress(watchHistory, remember(details) { details?.related.orEmpty().map { it.id } })
+    val listState = rememberLazyListState()
+    val pxDensity = LocalDensity.current
+    val reorder = remember(listState) { ListReorder<Long>(listState, edgePx = with(pxDensity) { 64.dp.toPx() }) }
+    LaunchedEffect(reorder.dragging) { reorder.autoScroll() }
+    var showWholeQueue by rememberSaveable { mutableStateOf(false) }
     Surface(modifier) {
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), state = listState) {
             item { Spacer(Modifier.height(topSpace)) }
             item {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -414,8 +429,48 @@ private fun ExpandedPage(
                     }
                 }
             }
-            itemsIndexed(state.queue.items, key = { _, item -> item.uid }) { index, item ->
-                QueueRow(player, state, item, current = index == state.queue.currentIndex)
+            // The playing video and the next few; "Show all" lists the whole queue (owner's
+            // choice, issue #56: after "Play all" on a big playlist, Related was hundreds of
+            // rows down).
+            val queueItems = state.queue.items
+            val first = if (showWholeQueue) 0 else state.queue.currentIndex.coerceAtLeast(0)
+            val last = if (showWholeQueue) queueItems.lastIndex else minOf(queueItems.lastIndex, first + QUEUE_PEEK)
+            val visible = if (queueItems.isEmpty()) emptyList() else queueItems.subList(first, last + 1)
+            val byUid = visible.associateBy { it.uid }
+            val shown = if (reorder.dragging != null) reorder.order.mapNotNull(byUid::get) else visible
+            items(shown, key = { it.uid }, contentType = { "queue" }) { item ->
+                val index = queueItems.indexOfFirst { it.uid == item.uid }
+                QueueRow(
+                    player = player,
+                    state = state,
+                    item = item,
+                    current = index == state.queue.currentIndex,
+                    reorder = reorder,
+                    onDragStart = { reorder.start(visible.map { it.uid }, item.uid) },
+                    onDragEnd = {
+                        reorder.end()?.let { (uid, to) ->
+                            val from = queueItems.indexOfFirst { it.uid == uid }
+                            if (from >= 0) player.move(from, first + to)
+                        }
+                    },
+                    canMoveUp = index > 0,
+                    canMoveDown = index < queueItems.lastIndex,
+                    onMove = { by -> player.move(index, index + by) },
+                    modifier = if (reorder.dragging == item.uid) Modifier else Modifier.animateItem(),
+                )
+            }
+            if (queueItems.size > QUEUE_PEEK + 1) {
+                item(key = "queue-toggle") {
+                    TextButton(
+                        onClick = { showWholeQueue = !showWholeQueue },
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                    ) {
+                        Text(
+                            if (showWholeQueue) stringResource(R.string.queue_show_less)
+                            else stringResource(R.string.queue_show_all, queueItems.size),
+                        )
+                    }
+                }
             }
             if (details != null && details.related.isNotEmpty()) {
                 item {
@@ -536,28 +591,112 @@ private fun Chapters(chapters: List<Chapter>, positionSec: Double, onSeek: (Long
     }
 }
 
+/**
+ * One queue entry: drag handle, a small thumbnail, the title and channel in the list style,
+ * and remove. Tap plays it. TalkBack gets "Move up" and "Move down" instead of the drag.
+ */
 @Composable
-private fun QueueRow(player: PlayerController, state: PlayerState, item: QueueItem, current: Boolean) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable { player.skipTo(item.uid) }
-            .background(if (current) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
-            .padding(start = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun QueueRow(
+    player: PlayerController,
+    state: PlayerState,
+    item: QueueItem,
+    current: Boolean,
+    reorder: ListReorder<Long>,
+    onDragStart: () -> Unit,
+    onDragEnd: () -> Unit,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onMove: (by: Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isDragged = reorder.dragging == item.uid
+    val haptics = LocalHapticFeedback.current
+    val moveUp = stringResource(R.string.playlist_move_up)
+    val moveDown = stringResource(R.string.playlist_move_down)
+    Column(
+        modifier
+            .onSizeChanged { reorder.heights[item.uid] = it.height }
+            .zIndex(if (isDragged) 1f else 0f)
+            .graphicsLayer {
+                translationY = if (isDragged) reorder.offset else 0f
+                shadowElevation = if (isDragged) 8.dp.toPx() else 0f
+            },
     ) {
-        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-            val title = if (current) state.title ?: item.title else item.title
-            Text(title.ifEmpty { item.videoId }, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (current) {
-                Text(stringResource(R.string.queue_now_playing), style = MaterialTheme.typography.labelSmall, color = NeonText)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(if (current) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
+                .clickable { player.skipTo(item.uid) }
+                .semantics {
+                    customActions = listOfNotNull(
+                        CustomAccessibilityAction(moveUp) { onMove(-1); true }.takeIf { canMoveUp },
+                        CustomAccessibilityAction(moveDown) { onMove(1); true }.takeIf { canMoveDown },
+                    )
+                },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.width(40.dp).height(56.dp)
+                    .pointerInput(item.uid) {
+                        detectDragGestures(
+                            onDragStart = {
+                                onDragStart()
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                reorder.dragBy(amount.y)
+                            },
+                            onDragEnd = onDragEnd,
+                            onDragCancel = onDragEnd,
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_drag_handle),
+                    contentDescription = stringResource(R.string.playlist_drag),
+                    tint = if (isDragged) NeonText else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Box(Modifier.padding(vertical = 6.dp).width(96.dp).aspectRatio(16f / 9f).background(Color.Black)) {
+                AsyncImage(
+                    model = thumbnailUrl(item.videoId),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                item.durationSeconds?.let { seconds ->
+                    Text(
+                        formatTime(seconds.toDouble()),
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(2.dp).background(Color(0xCC000000)).padding(horizontal = 3.dp),
+                    )
+                }
+            }
+            Column(Modifier.weight(1f).padding(start = 12.dp, top = 6.dp, bottom = 6.dp)) {
+                val title = if (current) state.title ?: item.title else item.title
+                Text(title.ifEmpty { item.videoId }, style = ListTitleStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val channel = if (current) state.channelName ?: item.channelName else item.channelName
+                if (current) {
+                    Text(stringResource(R.string.queue_now_playing), style = MaterialTheme.typography.labelSmall, color = NeonText, maxLines = 1)
+                } else if (!channel.isNullOrBlank()) {
+                    Text(
+                        channel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            IconButton(onClick = { player.remove(item.uid) }) {
+                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.queue_remove), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        IconButton(onClick = { player.remove(item.uid) }) {
-            Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.queue_remove), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        HorizontalDivider()
     }
-    HorizontalDivider()
 }
 
 @Composable

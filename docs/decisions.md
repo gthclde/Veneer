@@ -999,6 +999,17 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   off, and `PlayerView` sets the window's keep-screen-on flag while the player state is
   Playing: on in the full player, the mini player and picture-in-picture, off when paused,
   and dropped by Android when the app leaves the screen.
+- **2026-12-06 — The queue on the player page (issue #56).**
+  - **Rows:** queue rows look like the other video lists: a small thumbnail with the
+    length, the title in the shared list-title style, and the channel; "Now playing" on the
+    current one.
+  - **Reordering:** a drag handle reorders the queue (`ListReorder`, built on `DragOrder`,
+    with scrolling near the edges). TalkBack gets "Move up" and "Move down".
+  - **Length:** the page shows the playing video and the next 3, then "Show all (n)"
+    (owner's choice). After "Play all" on a big playlist, Related videos had been hundreds of
+    rows down.
+  - The playlist page keeps its own copy of the drag code for now; merging the two belongs to
+    #47.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
