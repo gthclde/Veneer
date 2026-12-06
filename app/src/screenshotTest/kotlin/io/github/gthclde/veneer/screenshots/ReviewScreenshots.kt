@@ -18,6 +18,8 @@ import io.github.gthclde.veneer.R
 import io.github.gthclde.veneer.adapter.AdapterUpdates
 import io.github.gthclde.veneer.player.Phase
 import io.github.gthclde.veneer.player.QueueItem
+import io.github.gthclde.veneer.player.RepeatMode
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.onLast
@@ -274,6 +276,20 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         compose.onNodeWithText(compose.activity.getString(R.string.queue_show_all, world.player.state.value.queue.items.size)).performClick()
         settle()
         capture(dir, "34_player_queue_all")
+        // Deep in the queue, shuffle and repeat on: the header stays under the video (#77).
+        world.player.setShuffle(true)
+        world.player.setRepeat(RepeatMode.All)
+        page.performTouchInput { swipe(Offset(centerX, bottom * 0.8f), Offset(centerX, bottom * 0.2f), durationMillis = 600) }
+        settle()
+        capture(dir, "35_player_queue_pinned")
+        // "Show less" from down there goes back to the queue.
+        compose.onNodeWithContentDescription(text(R.string.queue_show_less)).performClick()
+        settle()
+        compose.onNodeWithText(compose.activity.getString(R.string.queue_show_all, world.player.state.value.queue.items.size)).assertIsDisplayed()
+        capture(dir, "36_player_queue_less")
+        compose.onNodeWithContentDescription(text(R.string.queue_more)).performClick()
+        settle()
+        capture(dir, "37_player_queue_menu")
     }
 
     @Test fun playerOffline() {

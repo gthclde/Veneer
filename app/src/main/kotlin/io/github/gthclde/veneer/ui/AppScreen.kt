@@ -3,10 +3,17 @@ package io.github.gthclde.veneer.ui
 import coil3.compose.AsyncImage
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.draw.rotate
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.runtime.withFrameNanos
+import io.github.gthclde.veneer.player.RepeatMode
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import android.graphics.Rect
 import androidx.activity.compose.BackHandler
@@ -24,7 +31,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -367,9 +373,26 @@ private fun ExpandedPage(
     val reorder = remember(listState) { ListReorder<Long>(listState, edgePx = with(pxDensity) { 64.dp.toPx() }) }
     LaunchedEffect(reorder.dragging) { reorder.autoScroll() }
     var showWholeQueue by rememberSaveable { mutableStateOf(false) }
+    val canShowAll = state.queue.items.size > QUEUE_PEEK + 1
+    val scope = rememberCoroutineScope()
+    // "Show less" from deep in a long queue: back to the queue, not somewhere in Related.
+    fun toggleWholeQueue() {
+        val wasShowingAll = showWholeQueue
+        showWholeQueue = !showWholeQueue
+        if (wasShowingAll) scope.launch {
+            withFrameNanos { }
+            val header = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "queue-header" }
+            if (header == null || header.offset < 0) {
+                val index = queueHeaderIndex(details, canOpenComments)
+                listState.scrollToItem(index)
+            }
+        }
+    }
     Surface(modifier) {
-        LazyColumn(Modifier.fillMaxSize(), state = listState) {
-            item { Spacer(Modifier.height(topSpace)) }
+        // Below the video, not behind it: the list's top edge is where the video ends, so a
+        // dragged queue row scrolls the list near the visible top (owner's report on #56) and
+        // the queue header pins right under the video.
+        LazyColumn(Modifier.fillMaxSize().padding(top = topSpace), state = listState) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     state.title?.let { Text(it, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis) }
@@ -410,25 +433,19 @@ private fun ExpandedPage(
             if (commentsEntry != null && (canOpenComments || !commentsEntry.canLoad)) {
                 item { CommentsRow(commentsEntry, onOpen = onOpenComments) }
             }
-            item {
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(R.string.queue_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    val picker = LocalPlaylistPicker.current
-                    TextButton(onClick = { picker.open(state.queue.items.map { it.toEntity() }) }) { Text(stringResource(R.string.queue_save)) }
-                    // Short on screen, since the header says "Queue" (issue #52: the long label
-                    // left the header too little room); TalkBack gets the full name.
-                    val clearLabel = stringResource(R.string.queue_clear)
-                    TextButton(onClick = player::clearQueue, modifier = Modifier.semantics { contentDescription = clearLabel }) {
-                        Text(stringResource(R.string.queue_clear_short))
-                    }
-                }
+            // Showing the whole queue, its header stays at the top while the list scrolls under
+            // it, with "Show less" in reach however long the queue is (owner: 1,000 videos).
+            val queueHeader: @Composable () -> Unit = {
+                QueueHeader(
+                    player = player,
+                    state = state,
+                    canShowAll = canShowAll,
+                    showingAll = showWholeQueue,
+                    onToggleShowAll = ::toggleWholeQueue,
+                )
             }
+            if (showWholeQueue) stickyHeader(key = "queue-header", contentType = "queue-header") { queueHeader() }
+            else item(key = "queue-header", contentType = "queue-header") { queueHeader() }
             // The playing video and the next few; "Show all" lists the whole queue (owner's
             // choice, issue #56: after "Play all" on a big playlist, Related was hundreds of
             // rows down).
@@ -459,10 +476,10 @@ private fun ExpandedPage(
                     modifier = if (reorder.dragging == item.uid) Modifier else Modifier.animateItem(),
                 )
             }
-            if (queueItems.size > QUEUE_PEEK + 1) {
+            if (canShowAll) {
                 item(key = "queue-toggle") {
                     TextButton(
-                        onClick = { showWholeQueue = !showWholeQueue },
+                        onClick = ::toggleWholeQueue,
                         modifier = Modifier.padding(horizontal = 8.dp),
                     ) {
                         Text(
@@ -473,13 +490,16 @@ private fun ExpandedPage(
                 }
             }
             if (details != null && details.related.isNotEmpty()) {
-                item {
+                val relatedHeader: @Composable () -> Unit = {
                     Text(
                         stringResource(R.string.details_related),
                         style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
+                        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
+                            .padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
                     )
                 }
+                // A pinned queue header would stay pinned over Related; this one takes its place.
+                if (showWholeQueue) stickyHeader(key = "related-header") { relatedHeader() } else item(key = "related-header") { relatedHeader() }
                 items(details.related, key = { "related:" + it.id }) { video ->
                     val entity = video.toEntity()
                     val watched = relatedProgress[video.id]?.finished == true
@@ -588,6 +608,99 @@ private fun Chapters(chapters: List<Chapter>, positionSec: Double, onSeek: (Long
             }
         }
         HorizontalDivider()
+    }
+}
+
+/** Where the queue header sits in the player page's list; follows the items above it. */
+private fun queueHeaderIndex(details: VideoDetails?, canOpenComments: Boolean): Int {
+    var index = 1 // title, facts, channel, description
+    if (details != null && details.chapters.isNotEmpty()) index++
+    val comments = details?.comments
+    if (comments != null && (canOpenComments || !comments.canLoad)) index++
+    return index
+}
+
+/**
+ * "Queue", shuffle, repeat, show all / less, and a menu with "Save as playlist" and "Clear
+ * queue" (issue #77: the two text buttons left no room for the modes, and "Clear" no longer
+ * sits one tap away next to "Save"). Opaque, as it can be pinned over the list.
+ */
+@Composable
+private fun QueueHeader(
+    player: PlayerController,
+    state: PlayerState,
+    canShowAll: Boolean,
+    showingAll: Boolean,
+    onToggleShowAll: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(start = 16.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(R.string.queue_title),
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        val shuffled = state.queue.shuffled
+        IconToggleButton(checked = shuffled, onCheckedChange = player::setShuffle) {
+            ModeIcon(R.drawable.ic_shuffle, stringResource(R.string.queue_shuffle), on = shuffled)
+        }
+        val repeat = state.repeat
+        IconButton(onClick = { player.setRepeat(repeat.next) }) {
+            ModeIcon(
+                if (repeat == RepeatMode.One) R.drawable.ic_repeat_one else R.drawable.ic_repeat,
+                stringResource(
+                    when (repeat) {
+                        RepeatMode.Off -> R.string.queue_repeat_off
+                        RepeatMode.All -> R.string.queue_repeat_all
+                        RepeatMode.One -> R.string.queue_repeat_one
+                    },
+                ),
+                on = repeat != RepeatMode.Off,
+            )
+        }
+        if (canShowAll) {
+            IconButton(onClick = onToggleShowAll) {
+                Icon(
+                    painterResource(R.drawable.ic_expand_more),
+                    contentDescription = if (showingAll) stringResource(R.string.queue_show_less)
+                    else stringResource(R.string.queue_show_all, state.queue.items.size),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.rotate(if (showingAll) 180f else 0f),
+                )
+            }
+        }
+        var menuOpen by remember { mutableStateOf(false) }
+        Box {
+            IconButton(onClick = { menuOpen = true }) {
+                Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.queue_more), tint = MaterialTheme.colorScheme.onSurface)
+            }
+            val picker = LocalPlaylistPicker.current
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.queue_save)) },
+                    onClick = { menuOpen = false; picker.open(state.queue.items.map { it.toEntity() }) },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.queue_clear)) },
+                    onClick = { menuOpen = false; player.clearQueue() },
+                )
+            }
+        }
+    }
+}
+
+/** A mode's icon: green on a soft round patch when on (the theme's primary is plain ink). */
+@Composable
+private fun ModeIcon(icon: Int, description: String, on: Boolean) {
+    Box(
+        Modifier.size(36.dp).clip(CircleShape).background(if (on) NeonText.copy(alpha = 0.16f) else Color.Transparent),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(icon), contentDescription = description, tint = if (on) NeonText else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

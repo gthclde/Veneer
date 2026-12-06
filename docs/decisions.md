@@ -1010,6 +1010,26 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
     rows down.
   - The playlist page keeps its own copy of the drag code for now; merging the two belongs to
     #47.
+- **2026-12-06 — Shuffle and repeat; the queue header pins (issue #77, owner's notes on #56).**
+  Shuffle is a mode of the queue: on, what comes after the playing video plays in random
+  order; off brings back the order the videos were added in (the queue keeps that order
+  through every add, remove and edit; dragging changes only the playing order). A playlist's
+  "Play all" plays in order with shuffle off and its "Shuffle" starts at a random video with
+  shuffle on, so the shuffle mode itself is not remembered: the buttons say what is wanted.
+  Repeat (off / whole queue / this video) is remembered across starts. "This video" starts it
+  again on the same page (the adapter's play() restarts an ended video); "whole queue" goes
+  from the last video to the first, also with Next. Both modes are in the notification and on
+  the lock screen (Media3 buttons for its own shuffle and repeat commands); the playlist Media3
+  sees is already in playing order, and SimpleBasePlayer's timeline ignores the shuffle flag.
+  The queue header is now "Queue", shuffle, repeat, show all / less, and ⋮ with "Save as
+  playlist" and "Clear queue": the two text buttons left no room, and Clear is no longer one
+  tap away (#59 still decides between undo and a confirmation). On-states are green on a soft
+  patch, as the theme's primary colour is plain ink. Showing the whole queue, the header pins
+  under the video, so "Show less" is in reach in a queue of 1,000 (owner); "Related" pins
+  after it, so the queue header does not stay over Related. "Show less" from deep in the list
+  goes back to the queue. The player page's list now starts below the video instead of behind
+  it, so dragging a row scrolls the list near the visible top (owner: it scrolled only with
+  the finger behind the video).
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

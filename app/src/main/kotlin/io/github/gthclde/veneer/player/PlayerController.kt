@@ -45,8 +45,17 @@ enum class Phase {
     Offline,
 }
 
+/** Repeat (issue #77): nothing, the whole queue, or the playing video. */
+enum class RepeatMode {
+    Off, All, One;
+
+    /** The next mode for a repeat button that steps through them. */
+    val next: RepeatMode get() = entries[(ordinal + 1) % entries.size]
+}
+
 data class PlayerState(
     val queue: PlayQueue = PlayQueue(),
+    val repeat: RepeatMode = RepeatMode.Off,
     val phase: Phase = Phase.Idle,
     val title: String? = null,
     val channelName: String? = null,
@@ -167,7 +176,7 @@ class PlayerController(
 
     init {
         host.onBackgroundEvent = { DebugLog.add("background: $it") }
-        _state.update { it.copy(quality = settings.videoQuality) }
+        _state.update { it.copy(quality = settings.videoQuality, repeat = settings.repeatMode) }
     }
 
     /** Screenshots of the app's screens: shows [state] without loading anything. */
@@ -181,12 +190,33 @@ class PlayerController(
 
     // ---- queue ----
 
-    /** Replaces the queue and plays from [startIndex]; that video resumes where it was left. */
-    fun playNow(items: List<QueueItem>, startIndex: Int = 0) {
+    /**
+     * Replaces the queue and plays from [startIndex]; that video resumes where it was left.
+     * [shuffle] plays the others in random order (a playlist's "Shuffle"); otherwise shuffle
+     * is off, as "Play all" asks for the list's order.
+     */
+    fun playNow(items: List<QueueItem>, startIndex: Int = 0, shuffle: Boolean = false) {
         if (items.isEmpty()) return
         val marked = items.mapIndexed { i, item -> if (i == startIndex) item.copy(resume = true) else item }
-        _state.update { it.copy(queue = it.queue.replaced(marked, startIndex), playRequests = it.playRequests + 1) }
+        _state.update { it.copy(queue = it.queue.replaced(marked, startIndex, shuffle), playRequests = it.playRequests + 1) }
         loadCurrent()
+    }
+
+    /** A playlist's "Shuffle": starts with a random video, shuffle on. */
+    fun playShuffled(items: List<QueueItem>) {
+        if (items.isNotEmpty()) playNow(items, startIndex = items.indices.random(), shuffle = true)
+    }
+
+    /** Shuffle on or off while playing (issue #77); the playing video goes on. */
+    fun setShuffle(on: Boolean) {
+        _state.update { it.copy(queue = if (on) it.queue.shuffledOn() else it.queue.shuffledOff()) }
+        publish()
+    }
+
+    fun setRepeat(mode: RepeatMode) {
+        settings.repeatMode = mode
+        _state.update { it.copy(repeat = mode) }
+        publish()
     }
 
     fun playNext(items: List<QueueItem>) {
@@ -201,7 +231,12 @@ class PlayerController(
         if (wasEmpty) loadCurrent() else publish()
     }
 
-    fun next() = moveTo(_state.value.queue.next())
+    /** The next video; after the last one, the first again if the whole queue repeats. */
+    fun next() {
+        val s = _state.value
+        moveTo(if (!s.queue.hasNext && s.repeat == RepeatMode.All) s.queue.restarted() else s.queue.next())
+    }
+
     fun previous() = moveTo(_state.value.queue.previous())
     fun skipTo(uid: Long) = moveTo(_state.value.queue.skippedTo(uid))
 
@@ -786,18 +821,33 @@ class PlayerController(
         if (s.phase == Phase.Ended || s.phase == Phase.Loading) return
         // Watched to the end: next time this video starts from the beginning.
         scope.launch { history.onPlaybackFinished(source.videoId) }
-        if (s.queue.hasNext) {
-            next()
-        } else {
-            _state.update { it.copy(phase = Phase.Ended) }
-            publish()
-            // End of the queue: close the page. An open page keeps Gecko's hold on the screen
-            // (owner's report: the screen did not turn off after the last video), and it costs
-            // battery for nothing. Replay loads the video again (see play()).
-            fallbackJob?.cancel()
-            playWatchdog?.cancel()
-            scope.launch { closeSession() }
+        when {
+            s.repeat == RepeatMode.One && source === session -> {
+                // The adapter's play() starts an ended video from the beginning, on the same page.
+                DebugLog.add("repeat one: again")
+                source.play()
+                watchPlay(source)
+            }
+            s.queue.hasNext -> next()
+            s.repeat == RepeatMode.All && s.queue.items.size > 1 -> moveTo(s.queue.restarted())
+            s.repeat == RepeatMode.All -> {
+                DebugLog.add("repeat all, one video: again")
+                source.play()
+                watchPlay(source)
+            }
+            else -> endOfQueue()
         }
+    }
+
+    private fun endOfQueue() {
+        _state.update { it.copy(phase = Phase.Ended) }
+        publish()
+        // End of the queue: close the page. An open page keeps Gecko's hold on the screen
+        // (owner's report: the screen did not turn off after the last video), and it costs
+        // battery for nothing. Replay loads the video again (see play()).
+        fallbackJob?.cancel()
+        playWatchdog?.cancel()
+        scope.launch { closeSession() }
     }
 
     private suspend fun savePosition(videoId: String, force: Boolean) {
@@ -823,9 +873,27 @@ class PlayerController(
                 positionMs = (s.positionSec * 1000).toLong(),
                 durationMs = (s.durationSec * 1000).toLong().takeIf { it > 0 && !s.isLive },
                 rate = s.rate,
+                shuffle = s.queue.shuffled,
+                repeat = when (s.repeat) {
+                    RepeatMode.Off -> Player.REPEAT_MODE_OFF
+                    RepeatMode.All -> Player.REPEAT_MODE_ALL
+                    RepeatMode.One -> Player.REPEAT_MODE_ONE
+                },
             ),
         )
     }
+
+    // ---- from the system's controls (notification, lock screen) ----
+
+    override fun setShuffleMode(on: Boolean) = setShuffle(on)
+
+    override fun setRepeatMode(mode: Int) = setRepeat(
+        when (mode) {
+            Player.REPEAT_MODE_ALL -> RepeatMode.All
+            Player.REPEAT_MODE_ONE -> RepeatMode.One
+            else -> RepeatMode.Off
+        },
+    )
 
     companion object {
         private const val CPU_LOG_INTERVAL_MS = 60_000L

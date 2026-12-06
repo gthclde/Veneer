@@ -25,6 +25,9 @@ data class PlayerSnapshot(
     val positionMs: Long = 0,
     val durationMs: Long? = null,
     val rate: Float = 1f,
+    val shuffle: Boolean = false,
+    /** A Player.REPEAT_MODE_ value. */
+    val repeat: Int = Player.REPEAT_MODE_OFF,
 )
 
 /** Commands the system (notification, lock screen, headset) sends back to the app. */
@@ -35,6 +38,10 @@ interface PlayerCommands {
     fun setRate(rate: Float)
     fun skipToIndex(index: Int)
     fun stopPlayback()
+    fun setShuffleMode(on: Boolean)
+
+    /** A Player.REPEAT_MODE_ value. */
+    fun setRepeatMode(mode: Int)
 }
 
 /**
@@ -60,6 +67,10 @@ class GeckoBridgePlayer(looper: Looper, private val commands: PlayerCommands) : 
             .setPlaybackParameters(PlaybackParameters(s.rate))
             .setSeekBackIncrementMs(SEEK_STEP_MS)
             .setSeekForwardIncrementMs(SEEK_STEP_MS)
+            // The playlist below is already in playing order, so Media3's own shuffle order
+            // (none: SimpleBasePlayer's timeline ignores the flag) changes nothing.
+            .setShuffleModeEnabled(s.shuffle)
+            .setRepeatMode(s.repeat)
         if (!s.active || s.currentIndex !in s.items.indices) {
             return builder.setPlaybackState(Player.STATE_IDLE).build()
         }
@@ -110,6 +121,18 @@ class GeckoBridgePlayer(looper: Looper, private val commands: PlayerCommands) : 
         return Futures.immediateVoidFuture()
     }
 
+    override fun handleSetShuffleModeEnabled(shuffleModeEnabled: Boolean): ListenableFuture<*> {
+        commands.setShuffleMode(shuffleModeEnabled)
+        snapshot = snapshot.copy(shuffle = shuffleModeEnabled)
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleSetRepeatMode(repeatMode: Int): ListenableFuture<*> {
+        commands.setRepeatMode(repeatMode)
+        snapshot = snapshot.copy(repeat = repeatMode)
+        return Futures.immediateVoidFuture()
+    }
+
     override fun handleStop(): ListenableFuture<*> {
         commands.stopPlayback()
         return Futures.immediateVoidFuture()
@@ -132,6 +155,8 @@ class GeckoBridgePlayer(looper: Looper, private val commands: PlayerCommands) : 
             Player.COMMAND_SEEK_TO_PREVIOUS,
             Player.COMMAND_SEEK_TO_MEDIA_ITEM,
             Player.COMMAND_SET_SPEED_AND_PITCH,
+            Player.COMMAND_SET_SHUFFLE_MODE,
+            Player.COMMAND_SET_REPEAT_MODE,
             Player.COMMAND_GET_CURRENT_MEDIA_ITEM,
             Player.COMMAND_GET_METADATA,
             Player.COMMAND_GET_TIMELINE,
