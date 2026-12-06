@@ -1029,7 +1029,14 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   after it, so the queue header does not stay over Related. "Show less" from deep in the list
   goes back to the queue. The player page's list now starts below the video instead of behind
   it, so dragging a row scrolls the list near the visible top (owner: it scrolled only with
-  the finger behind the video).
+  the finger behind the video). A dragged row now stays inside the list when the finger goes
+  on past its edge: the list scrolls on and only lifting the finger drops it (owner's test:
+  the row was lost just past the video's edge). Two causes: a row dragged out of sight is
+  dropped by the LazyColumn, which ends the drag; and when the dragged row is the first one
+  shown, the LazyColumn keeps that row in place as the order changes, so the list jumped
+  with it. The row is held at the edge, and on each change of order the list keeps its
+  position by index (`requestScrollToItem`). QueueDragTest drags from deep in a long queue
+  far up over the video and holds; it fails without either part.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
