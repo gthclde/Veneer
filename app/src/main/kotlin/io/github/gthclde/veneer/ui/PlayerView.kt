@@ -96,6 +96,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.DisposableEffect
 import io.github.gthclde.veneer.R
 import io.github.gthclde.veneer.player.Phase
 import io.github.gthclde.veneer.player.Playability
@@ -139,6 +141,15 @@ fun PlayerView(
     onToggleFullscreen: () -> Unit = {},
     onCompactTap: () -> Unit = player::togglePlay,
 ) {
+    // The screen stays on while a video plays and the player is on screen (also in the mini
+    // player and picture-in-picture). A window flag, so Android drops it by itself when the
+    // app leaves the screen. Gecko's own screen lock is off (GeckoHost), since it held the
+    // screen on in the background too (owner's report, 2026-12-05).
+    val hostView = LocalView.current
+    DisposableEffect(hostView, state.isPlaying) {
+        hostView.keepScreenOn = state.isPlaying
+        onDispose { hostView.keepScreenOn = false }
+    }
     Box(modifier.background(Color.Black).clipToBounds()) {
         if (LocalInspectionMode.current) {
             // Previews and screenshots: no browser, the video's picture stands in for it.
