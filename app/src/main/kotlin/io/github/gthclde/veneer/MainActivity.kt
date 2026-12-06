@@ -139,6 +139,7 @@ class MainActivity : ComponentActivity() {
                             fullscreen = fullscreenController.mode.fullscreen,
                             onToggleFullscreen = { fullscreenController.dispatch(ScreenMode.Event.ButtonPressed) },
                             onPlayerExpandedChange = { fullscreenController.dispatch(ScreenMode.Event.PlayerExpanded(it)) },
+                            onReorderingChange = { fullscreenController.dispatch(ScreenMode.Event.Reordering(it)) },
                             onPlayerBounds = { bounds ->
                                 if (bounds != playerBounds && !inPictureInPicture) {
                                     playerBounds = bounds

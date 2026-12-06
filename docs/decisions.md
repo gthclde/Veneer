@@ -1037,6 +1037,32 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   with it. The row is held at the edge, and on each change of order the list keeps its
   position by index (`requestScrollToItem`). QueueDragTest drags from deep in a long queue
   far up over the video and holds; it fails without either part.
+- **2026-12-06 — Faster drag scrolling; no full screen while dragging (issue #91).** Auto-scroll
+  during a queue drag was one speed (about 14 px per frame): precise, but a queue of 1,000
+  took forever (owner). Now, as in Android's own list drag (ItemTouchHelper), the speed
+  grows with how deep the finger is in the edge zone, from half the old speed at its inner
+  end to the old speed at the list's edge and up to 4× past it (at the top, onto the video),
+  and with how long it stays there: unchanged for 0.8 s, then up to 20× over the next 4 s.
+  At the bottom the zone ends at the screen's edge, so there the time does most of it.
+  Moving out of the zone starts again slowly. A row not yet laid out while scrolling fast
+  counts as high as the dragged one (queue rows are alike), so the dragged row cannot stop
+  behind it and be lost. "Move to top / bottom" actions were offered and left for later
+  (owner). Turning the phone during a drag no longer goes full screen and ends it: the
+  screen-mode machine notes how the phone is held and, when the finger lifts, takes that
+  position as if the phone had just been turned.
+  Owner's test: past the start of the queue (dragging up over the video until the list
+  stopped), the row and the finger drifted apart and stayed apart. What the finger moves
+  beyond the first or last entry is now kept like what it moves beyond the list's edge: the
+  row waits until the finger is back on it.
+- **2026-12-06 — Hidden videos are a feed matter only; the channel sample page fixed.** Owner's
+  question: videos hidden from the feed seemed missing from their channel's page. They are
+  not filtered there: the channel page shows what YouTube sends, and only the feed's queries
+  read the hidden list. HiddenVideosTest hides every video of the sample channel and checks
+  the channel page still lists them. Writing it showed the sample channel page itself was
+  empty: its Videos tab had lost its link when the page was trimmed, and since 2026-12-03 the
+  parser checks that link (YouTube answers a missing tab with the Home tab), so review
+  screenshot 18 showed "Nothing here." for days. The link is back, and a parser test now
+  reads the page by tab, as the app does.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
