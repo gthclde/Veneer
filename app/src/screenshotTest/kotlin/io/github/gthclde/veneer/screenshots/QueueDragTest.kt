@@ -22,7 +22,8 @@ import org.robolectric.annotation.Config
 /**
  * Dragging a queue row up past the list's top, over the video, and holding it there: the list
  * scrolls on and the drag goes on until the finger lifts (owner's test of #77: the row was
- * lost soon after the video's edge). Runs with the screenshots.
+ * lost soon after the video's edge), and the finger stays that far from the row once it is
+ * first (owner's test of #91). Runs with the screenshots.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [37], qualifiers = "en-rUS-w412dp-h915dp-420dpi", application = android.app.Application::class)
@@ -52,6 +53,9 @@ class QueueDragTest : ScreenshotBase() {
             // ...and held there while the list scrolls up to the start (a held finger
             // trembles a little; each event moves the test clock on).
             repeat(400) { moveBy(Offset(0f, if (it % 2 == 0) -1f else 1f), delayMillis = 32) }
+            // The row is first now and the finger far above it: coming back down part of the
+            // way must not move the row (owner: they drifted apart).
+            repeat(10) { moveBy(Offset(0f, 30f), delayMillis = 32) }
             up()
         }
         settle()

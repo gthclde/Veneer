@@ -31,7 +31,12 @@ internal class ListReorder<K : Any>(private val listState: LazyListState, privat
     /** Each row's height, recorded by the rows (onSizeChanged). */
     val heights = mutableMapOf<K, Int>()
 
-    /** How far the finger is past where the row stopped at the list's edge. */
+    /**
+     * How far the finger is from the row because the row stopped: at the list's edge, or
+     * before the first / after the last entry. The finger has to come back that far before
+     * the row follows it again (owner: past the queue's start, the row and the finger drifted
+     * apart and stayed apart).
+     */
     private var beyondEdge = 0f
 
     fun start(keys: List<K>, key: K) {
@@ -47,13 +52,14 @@ internal class ListReorder<K : Any>(private val listState: LazyListState, privat
         val wanted = offset + beyondEdge + by
         val allowed = limits(key)?.let { wanted.coerceIn(it) } ?: wanted
         beyondEdge = wanted - allowed
-        shift(key, allowed - offset)
+        beyondEdge += shift(key, allowed - offset)
     }
 
-    private fun shift(key: K, by: Float) {
+    /** Moves the row by [by]; returns what was left over at the first or last entry. */
+    private fun shift(key: K, by: Float): Float {
         // A row not laid out yet (fast scrolling) counts as high as the dragged one: the list's
         // rows are alike, and a height of 0 would stop the dragged row there and lose it.
-        val moved = DragOrder(order, offset).moved(key, by) { (heights[it] ?: heights[key])?.toFloat() ?: 0f }
+        val (moved, rest) = DragOrder(order, offset).movedWithRest(key, by) { (heights[it] ?: heights[key])?.toFloat() ?: 0f }
         if (moved.order != order) {
             // The LazyColumn keeps its first visible row in place by key: when that row is the
             // dragged one, the list would jump along with it and push it out of sight. Kept by
@@ -62,6 +68,7 @@ internal class ListReorder<K : Any>(private val listState: LazyListState, privat
         }
         order = moved.order
         offset = moved.offset
+        return rest
     }
 
     /** The offsets at which the dragged row is still wholly inside the list's viewport. */
@@ -119,7 +126,8 @@ internal class ListReorder<K : Any>(private val listState: LazyListState, privat
             val delta = Math.signum(depth) * scrollSpeed(kotlin.math.abs(depth), heldMs) * frameMs
             // The row keeps its place on screen while the list moves under it.
             val used = listState.scrollBy(delta)
-            if (used != 0f) shift(key, used)
+            // At the first or last entry the row goes with the list, away from the finger.
+            if (used != 0f) beyondEdge += shift(key, used)
         }
     }
 
