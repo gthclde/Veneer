@@ -76,6 +76,7 @@ abstract class ScreenshotBase {
                     fullscreen = landscape,
                     onToggleFullscreen = {},
                     onPlayerExpandedChange = onPlayerExpandedChange,
+                    onReorderingChange = {},
                     onPlayerBounds = {},
                     onOpenDiagnostics = {},
                     onImport = {},

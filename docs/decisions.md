@@ -1037,6 +1037,19 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   with it. The row is held at the edge, and on each change of order the list keeps its
   position by index (`requestScrollToItem`). QueueDragTest drags from deep in a long queue
   far up over the video and holds; it fails without either part.
+- **2026-12-06 — Faster drag scrolling; no full screen while dragging (issue #91).** Auto-scroll
+  during a queue drag was one speed (about 14 px per frame): precise, but a queue of 1,000
+  took forever (owner). Now, as in Android's own list drag (ItemTouchHelper), the speed
+  grows with how deep the finger is in the edge zone, from half the old speed at its inner
+  end to the old speed at the list's edge and up to 4× past it (at the top, onto the video),
+  and with how long it stays there: unchanged for 0.8 s, then up to 20× over the next 4 s.
+  At the bottom the zone ends at the screen's edge, so there the time does most of it.
+  Moving out of the zone starts again slowly. A row not yet laid out while scrolling fast
+  counts as high as the dragged one (queue rows are alike), so the dragged row cannot stop
+  behind it and be lost. "Move to top / bottom" actions were offered and left for later
+  (owner). Turning the phone during a drag no longer goes full screen and ends it: the
+  screen-mode machine notes how the phone is held and, when the finger lifts, takes that
+  position as if the phone had just been turned.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

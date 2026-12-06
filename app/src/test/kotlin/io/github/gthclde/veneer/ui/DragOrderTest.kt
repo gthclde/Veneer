@@ -2,6 +2,7 @@ package io.github.gthclde.veneer.ui
 
 import io.github.gthclde.veneer.player.HomeTab
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DragOrderTest {
@@ -53,5 +54,17 @@ class DragOrderTest {
             listOf(HomeTab.Playlists, HomeTab.Feed, HomeTab.Subscriptions, HomeTab.History),
             HomeTab.parseOrder("Playlists,Gone,Playlists"),
         )
+    }
+
+    @Test
+    fun autoScrollStartsSlowAndSpeedsUp() {
+        val atEdge = ListReorder.scrollSpeed(depth = 1f, heldMs = 0f)
+        assertEquals("as fast as before at the list's edge", 0.84f, atEdge, 0.001f)
+        assertTrue("slower at the zone's inner end", ListReorder.scrollSpeed(0f, 0f) < atEdge)
+        assertTrue("faster past the edge", ListReorder.scrollSpeed(2f, 0f) > atEdge)
+        assertEquals("no faster in the first 0.8 s", atEdge, ListReorder.scrollSpeed(1f, 800f), 0.001f)
+        assertEquals("20 times as fast after 4.8 s", atEdge * 20f, ListReorder.scrollSpeed(1f, 4_800f), 0.01f)
+        assertEquals("and no faster after that", ListReorder.scrollSpeed(1f, 4_800f), ListReorder.scrollSpeed(1f, 60_000f), 0.001f)
+        assertEquals("depth counts up to 3 zone heights", ListReorder.scrollSpeed(3f, 0f), ListReorder.scrollSpeed(9f, 0f), 0.001f)
     }
 }

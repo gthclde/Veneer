@@ -163,4 +163,14 @@ class FullscreenMachineTest {
         assertFalse(collapsed.fullscreen)
         assertEquals(ScreenOrientation.Portrait, collapsed.orientation)
     }
+
+    @Test
+    fun turningWhileDraggingWaitsForTheFingerToLift() {
+        val dragging = expanded.then(Event.Reordering(true), sideways)
+        assertFalse("no full screen in the middle of a drag", dragging.fullscreen)
+        assertEquals(Hold.Landscape, dragging.hold)
+        assertTrue("lifted while still sideways: full screen now", dragging.then(Event.Reordering(false)).fullscreen)
+        val turnedBack = dragging.then(upright, Event.Reordering(false))
+        assertFalse("turned back before lifting: nothing happens", turnedBack.fullscreen)
+    }
 }

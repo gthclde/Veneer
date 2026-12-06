@@ -51,7 +51,9 @@ internal class ListReorder<K : Any>(private val listState: LazyListState, privat
     }
 
     private fun shift(key: K, by: Float) {
-        val moved = DragOrder(order, offset).moved(key, by) { heights[it]?.toFloat() ?: 0f }
+        // A row not laid out yet (fast scrolling) counts as high as the dragged one: the list's
+        // rows are alike, and a height of 0 would stop the dragged row there and lose it.
+        val moved = DragOrder(order, offset).moved(key, by) { (heights[it] ?: heights[key])?.toFloat() ?: 0f }
         if (moved.order != order) {
             // The LazyColumn keeps its first visible row in place by key: when that row is the
             // dragged one, the list would jump along with it and push it out of sight. Kept by
@@ -80,30 +82,66 @@ internal class ListReorder<K : Any>(private val listState: LazyListState, privat
         return if (to < 0) null else key to to
     }
 
-    /** Runs while a drag is on (launch it keyed on [dragging]): scrolls near the edges. */
+    /**
+     * Runs while a drag is on (launch it keyed on [dragging]): scrolls near the edges. Slow at
+     * first, for placing a row precisely; faster the deeper the finger is in the edge zone (at
+     * the top, past the list onto the video), and faster the longer it stays there, as Android's
+     * own list drag does (owner: a queue of 1,000 took forever). The bottom zone ends at the
+     * screen's edge, so there the time does most of it.
+     */
     suspend fun autoScroll() {
         val key = dragging ?: return
+        var lastFrame = withFrameNanos { it }
+        var inZoneSince = -1L
         while (dragging == key) {
+            val frame = withFrameNanos { it }
+            val frameMs = ((frame - lastFrame) / 1_000_000f).coerceIn(0f, MAX_FRAME_MS)
+            lastFrame = frame
             val info = listState.layoutInfo
             val item = info.visibleItemsInfo.firstOrNull { it.key == key }
-            if (item != null) {
-                val top = item.offset + offset
-                val delta = when {
-                    top < info.viewportStartOffset + edgePx && listState.canScrollBackward -> -AUTO_SCROLL_STEP_PX
-                    top + item.size > info.viewportEndOffset - edgePx && listState.canScrollForward -> AUTO_SCROLL_STEP_PX
+            // How far into the zone the finger is, in zone heights; negative upwards.
+            val depth = if (item == null) 0f else {
+                val top = item.offset + offset + beyondEdge
+                val intoTop = (info.viewportStartOffset + edgePx - top) / edgePx
+                val intoBottom = (top + item.size - (info.viewportEndOffset - edgePx)) / edgePx
+                when {
+                    intoTop > 0f && listState.canScrollBackward -> -intoTop
+                    intoBottom > 0f && listState.canScrollForward -> intoBottom
                     else -> 0f
                 }
-                if (delta != 0f) {
-                    // The row keeps its place on screen while the list moves under it.
-                    val used = listState.scrollBy(delta)
-                    if (used != 0f) shift(key, used)
-                }
             }
-            withFrameNanos { }
+            if (depth == 0f) {
+                inZoneSince = -1L
+                continue
+            }
+            if (inZoneSince < 0) inZoneSince = frame
+            val heldMs = (frame - inZoneSince) / 1_000_000f
+            val delta = Math.signum(depth) * scrollSpeed(kotlin.math.abs(depth), heldMs) * frameMs
+            // The row keeps its place on screen while the list moves under it.
+            val used = listState.scrollBy(delta)
+            if (used != 0f) shift(key, used)
         }
     }
 
-    private companion object {
-        const val AUTO_SCROLL_STEP_PX = 14f
+    internal companion object {
+        /** The slowest speed, at the zone's inner end: about 7 px per frame at 60 Hz. */
+        private const val BASE_PX_PER_MS = 0.42f
+        private const val MAX_DEPTH = 3f
+        private const val SPEED_UP_AFTER_MS = 800f
+        private const val SPEED_UP_OVER_MS = 4_000f
+        private const val MAX_TIME_FACTOR = 20f
+        private const val MAX_FRAME_MS = 50f
+
+        /**
+         * Scroll speed in px per ms: [depth] zone heights into the edge zone (1 at the list's
+         * edge, more past it), after [heldMs] in the zone. 1× to 4× by depth, then up to 20×
+         * more from 0.8 s to 4.8 s. At the list's edge it starts as fast as before (0.84 px/ms).
+         */
+        fun scrollSpeed(depth: Float, heldMs: Float): Float {
+            val byDepth = 1f + depth.coerceIn(0f, MAX_DEPTH)
+            val ramp = ((heldMs - SPEED_UP_AFTER_MS) / SPEED_UP_OVER_MS).coerceIn(0f, 1f)
+            val byTime = 1f + (MAX_TIME_FACTOR - 1f) * ramp
+            return BASE_PX_PER_MS * byDepth * byTime
+        }
     }
 }
