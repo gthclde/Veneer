@@ -5,6 +5,9 @@
     <string name="queue_title">Warteschlange</string>
     <string name="queue_remove">Aus der Warteschlange entfernen</string>
     <string name="queue_now_playing">Läuft gerade</string>
+    <!-- Under the first queue entries; %1$d is the number of entries. -->
+    <string name="queue_show_all">Alle anzeigen (%1$d)</string>
+    <string name="queue_show_less">Weniger anzeigen</string>
     <string name="open_diagnostics">Diagnose</string>
 
     <!-- Player -->

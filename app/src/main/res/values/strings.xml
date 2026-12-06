@@ -7,6 +7,9 @@
     <string name="queue_title">Queue</string>
     <string name="queue_remove">Remove from queue</string>
     <string name="queue_now_playing">Now playing</string>
+    <!-- Under the first queue entries; %1$d is the number of entries. -->
+    <string name="queue_show_all">Show all (%1$d)</string>
+    <string name="queue_show_less">Show less</string>
     <string name="open_diagnostics">Diagnostics</string>
 
     <!-- Player -->
