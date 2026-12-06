@@ -124,7 +124,7 @@ fun RemotePlaylistScreen(
                 DebugLog.add("playlist $playlistId: loading the rest failed: $e")
             }
             val queue = current.videos.map { player.queueItem(it.toEntity()) }
-            if (queue.isNotEmpty()) player.playNow(if (shuffle) queue.shuffled() else queue)
+            if (shuffle) player.playShuffled(queue) else player.playNow(queue)
             gathering = null
         }
     }

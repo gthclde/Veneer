@@ -209,7 +209,7 @@ fun PlaylistScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Button(onClick = { player.playNow(queue) }, enabled = queue.isNotEmpty()) { Text(stringResource(R.string.playlist_play_all)) }
-            OutlinedButton(onClick = { player.playNow(queue.shuffled()) }, enabled = queue.size > 1) { Text(stringResource(R.string.playlist_shuffle)) }
+            OutlinedButton(onClick = { player.playShuffled(queue) }, enabled = queue.size > 1) { Text(stringResource(R.string.playlist_shuffle)) }
             Text(
                 pluralStringResource(R.plurals.playlist_count, entries.size, entries.size),
                 style = MaterialTheme.typography.bodySmall,

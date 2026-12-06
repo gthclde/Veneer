@@ -10,6 +10,13 @@
     <!-- Under the first queue entries; %1$d is the number of entries. -->
     <string name="queue_show_all">Show all (%1$d)</string>
     <string name="queue_show_less">Show less</string>
+    <string name="queue_shuffle">Shuffle</string>
+    <string name="queue_shuffle_on">Shuffle: on</string>
+    <string name="queue_shuffle_off">Shuffle: off</string>
+    <string name="queue_repeat_off">Repeat: off</string>
+    <string name="queue_repeat_all">Repeat: whole queue</string>
+    <string name="queue_repeat_one">Repeat: this video</string>
+    <string name="queue_more">More queue options</string>
     <string name="open_diagnostics">Diagnostics</string>
 
     <!-- Player -->
@@ -47,7 +54,6 @@
     <string name="player_expand">Open player</string>
     <string name="player_close">Close player</string>
     <string name="queue_clear">Clear queue</string>
-    <string name="queue_clear_short">Clear</string>
 
     <!-- Tabs, feed and subscriptions -->
     <string name="tab_feed" translatable="false">Feed</string>

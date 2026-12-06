@@ -181,6 +181,11 @@ class AppSettings(context: Context) : PrivacySettings {
         get() = prefs.getBoolean(KEY_SUBTITLES_AUTO, true)
         set(value) = prefs.edit { putBoolean(KEY_SUBTITLES_AUTO, value) }
 
+    /** What happens at the end of a video and of the queue (issue #77); kept across starts. */
+    var repeatMode: RepeatMode
+        get() = RepeatMode.entries.firstOrNull { it.name == prefs.getString(KEY_REPEAT, null) } ?: RepeatMode.Off
+        set(value) = prefs.edit { putString(KEY_REPEAT, value.name) }
+
     companion object {
         const val AUDIO_ORIGINAL = "original"
         private const val KEY_TAB_ORDER = "tab_order"
@@ -204,6 +209,7 @@ class AppSettings(context: Context) : PrivacySettings {
         private const val KEY_LIVE_ORDER = "live_order"
         private const val KEY_SUBTITLES = "subtitle_language"
         private const val KEY_SUBTITLES_AUTO = "subtitles_auto_generated"
+        private const val KEY_REPEAT = "repeat_mode"
     }
 }
 
