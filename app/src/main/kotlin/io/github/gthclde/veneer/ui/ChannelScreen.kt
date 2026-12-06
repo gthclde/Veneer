@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -171,22 +172,48 @@ private fun ChannelContent(
     val videos = loaded?.videos.orEmpty()
     // From the channel's header (any tab), or from its Streams tab once loaded.
     val streamsLive = header.isLive || streamsTab?.videos?.any { it.isLive } == true
-    val progress = rememberProgress(watchHistory, remember(videos) { videos.map { it.id } })
+    val ids = remember(videos) { videos.map { it.id } }
+    val progress = rememberProgress(watchHistory, ids)
+    // Videos hidden from the feed stay here, dimmed, with the feed's swipes (issue #93).
+    val hidden = rememberHidden(subscriptions, ids)
+    val scope = rememberCoroutineScope()
     var liveOrder by remember { mutableStateOf(settings.liveOrder) }
-    val row: @Composable (RemoteVideo) -> Unit = { video ->
+    val row: @Composable LazyItemScope.(RemoteVideo) -> Unit = { video ->
         val watched = progress[video.id]?.finished == true
+        val isHidden = video.id in hidden
         val entity = video.toEntity()
-        VideoRow(
-            video = entity,
-            positionMs = progress[video.id]?.positionMs,
+        val toggleHidden = {
+            scope.launch { if (isHidden) subscriptions.showInFeed(video.id) else subscriptions.hideFromFeed(video.id) }
+            Unit
+        }
+        val toggleWatched = {
+            scope.launch { if (watched) watchHistory.markUnwatched(video.id) else watchHistory.markWatched(entity) }
+            Unit
+        }
+        SwipeableRow(
+            hidden = isHidden,
             watched = watched,
-            actions = listOf(watchedAction(watchHistory, entity, watched), addToPlaylistAction(entity)),
-            channelLine = null,
-            metaLine = video.metaLine(),
-            onPlay = { player.playNow(listOf(player.queueItem(entity))) },
-            onPlayNext = { player.playNext(listOf(player.queueItem(entity))) },
-            onEnqueue = { player.enqueue(listOf(player.queueItem(entity))) },
-        )
+            onSwipeHide = toggleHidden,
+            onSwipeWatched = toggleWatched,
+            modifier = Modifier.animateItem(),
+        ) {
+            VideoRow(
+                video = entity,
+                positionMs = progress[video.id]?.positionMs,
+                watched = watched,
+                dimmed = isHidden,
+                actions = listOf(
+                    watchedAction(watchHistory, entity, watched),
+                    addToPlaylistAction(entity),
+                    RowAction(stringResource(if (isHidden) R.string.video_unhide else R.string.video_hide), toggleHidden),
+                ),
+                channelLine = null,
+                metaLine = video.metaLine(),
+                onPlay = { player.playNow(listOf(player.queueItem(entity))) },
+                onPlayNext = { player.playNext(listOf(player.queueItem(entity))) },
+                onEnqueue = { player.enqueue(listOf(player.queueItem(entity))) },
+            )
+        }
     }
     LazyColumn(modifier.fillMaxWidth()) {
         header.bannerUrl?.let { banner ->

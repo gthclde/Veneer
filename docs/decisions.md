@@ -1063,6 +1063,13 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   parser checks that link (YouTube answers a missing tab with the Home tab), so review
   screenshot 18 showed "Nothing here." for days. The link is back, and a parser test now
   reads the page by tab, as the app does.
+- **2026-12-06 — Channel pages show hidden videos dimmed, with the feed's swipes (issue #93).**
+  Owner's idea: hiding stays a feed matter, but the channel page now shows it. A video hidden
+  from the feed keeps its place there, dimmed like in the feed with "Show hidden videos" on,
+  and its menu offers "Show in feed again". The feed's swipes work on channel rows too (left:
+  hide or show again; right: watched or unwatched); the swipe row moved out of the feed into
+  its own file. The hidden list stores only the video's ID, so videos the app has never stored
+  (channels without a subscription) can be hidden as well. Review screenshots 38 to 40.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

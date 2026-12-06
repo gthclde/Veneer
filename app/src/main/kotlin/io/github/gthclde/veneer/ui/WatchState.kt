@@ -9,6 +9,7 @@ import io.github.gthclde.veneer.R
 import io.github.gthclde.veneer.data.db.Progress
 import io.github.gthclde.veneer.data.db.VideoEntity
 import io.github.gthclde.veneer.data.repo.HistoryRepository
+import io.github.gthclde.veneer.data.repo.SubscriptionRepository
 import kotlinx.coroutines.launch
 
 /** "Mark as watched" or "Mark as unwatched" for a video's menu (issue #15). */
@@ -25,3 +26,8 @@ fun watchedAction(history: HistoryRepository, video: VideoEntity, watched: Boole
 @Composable
 fun rememberProgress(history: HistoryRepository, videoIds: List<String>): Map<String, Progress> =
     remember(videoIds) { history.observeProgress(videoIds) }.collectAsState(initial = emptyMap()).value
+
+/** Which of [videoIds] are hidden from the feed, for lists that come from YouTube. */
+@Composable
+fun rememberHidden(subscriptions: SubscriptionRepository, videoIds: List<String>): Set<String> =
+    remember(videoIds) { subscriptions.observeHidden(videoIds) }.collectAsState(initial = emptySet()).value

@@ -238,6 +238,10 @@ interface FeedHiddenDao {
 
     @Query("DELETE FROM feed_hidden WHERE video_id = :videoId")
     suspend fun unhide(videoId: String)
+
+    /** Which of [videoIds] are hidden from the feed (channel pages show them dimmed). */
+    @Query("SELECT video_id FROM feed_hidden WHERE video_id IN (:videoIds)")
+    fun observeAmong(videoIds: List<String>): Flow<List<String>>
 }
 
 @Dao
