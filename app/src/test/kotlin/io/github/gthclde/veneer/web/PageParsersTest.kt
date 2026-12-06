@@ -58,6 +58,14 @@ class PageParsersTest {
     }
 
     @Test
+    fun `channel page read as the app asks for it, by tab, has the videos`() {
+        // The app asks for the tab it shows; the saved page once lacked the tab's link, and the
+        // review screenshot showed an empty channel for days without a test noticing.
+        assertEquals(30, PageParsers.channelPage(fixture("channel"), "videos")!!.videos.size)
+        assertTrue(PageParsers.channelPage(fixture("channel"), "streams")!!.videos.isEmpty())
+    }
+
+    @Test
     fun `channel page reads header and the Videos tab`() {
         val page = PageParsers.channelPage(fixture("channel"))!!
         assertEquals("UCsXVk37bltHxD1rDPwtNM8Q", page.channel.id)
