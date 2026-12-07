@@ -69,6 +69,7 @@ fun RemotePlaylistScreen(
     watchHistory: HistoryRepository,
     player: PlayerController,
     onOpenChannel: (channelId: String, name: String?) -> Unit,
+    onOpen: (Route) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier,
 ) {
@@ -184,6 +185,7 @@ fun RemotePlaylistScreen(
                 watchHistory = watchHistory,
                 player = player,
                 onOpenChannel = onOpenChannel,
+                onOpen = onOpen,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -200,8 +202,10 @@ private fun PlaylistContent(
     watchHistory: HistoryRepository,
     player: PlayerController,
     onOpenChannel: (channelId: String, name: String?) -> Unit,
+    onOpen: (Route) -> Unit,
     modifier: Modifier,
 ) {
+    val openLink = rememberLinkOpener(player, playingVideoId = null, onOpen)
     val playlist = page.playlist
     val videos = page.videos
     val progress = rememberProgress(watchHistory, remember(videos) { videos.map { it.id } })
@@ -232,7 +236,7 @@ private fun PlaylistContent(
                     Text(count, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
                 }
                 playlist.description?.let { description ->
-                    ExpandableText(description, collapsedLines = 2, modifier = Modifier.padding(top = 8.dp))
+                    ExpandableText(description, collapsedLines = 2, modifier = Modifier.padding(top = 8.dp), onLink = openLink)
                 }
                 Row(
                     Modifier.fillMaxWidth().padding(top = 12.dp),
