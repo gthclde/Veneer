@@ -158,7 +158,7 @@ abstract class ScreenshotBase {
     }
 
     /** Puts the first sample video in the player, with details, a queue and related videos. */
-    protected fun play(world: SampleWorld, withComments: Boolean = false) {
+    protected fun play(world: SampleWorld, withComments: Boolean = false, description: String = SAMPLE_DESCRIPTION) {
         val video = world.playing
         val item = QueueItem(uid = 1, videoId = video.id, title = video.title, channelName = video.channelName, durationSeconds = video.durationSeconds)
         val related = world.feed.drop(1).take(6).map {
@@ -174,8 +174,7 @@ abstract class ScreenshotBase {
                 positionSec = 534.0,
                 durationSec = video.durationSeconds!!.toDouble(),
                 details = VideoDetails(
-                    description = "Two old satellite dishes, a bit of copper and a lot of patience: this is how the backyard " +
-                        "radio telescope came together, and what it can hear from the Milky Way.",
+                    description = description,
                     viewCount = 184_312,
                     publishDate = LocalDate.now().minusDays(2),
                     chapters = listOf(
@@ -222,3 +221,14 @@ private fun Sample(dark: Boolean, picker: PlaylistPicker, content: @Composable (
         )
     }
 }
+
+private const val SAMPLE_DESCRIPTION = "Two old satellite dishes, a bit of copper and a lot of patience: this is how the backyard " +
+    "radio telescope came together, and what it can hear from the Milky Way."
+
+/** A description with every kind of link (issue #95). */
+const val SAMPLE_DESCRIPTION_WITH_LINKS = "How the backyard radio telescope came together.\n\n" +
+    "0:00 Why build one\n1:35 The dishes\n6:52 Feed horn and amplifier\n14:20 First light\n\n" +
+    "Part 1: https://www.youtube.com/watch?v=dQw4w9WgXcQ\n" +
+    "All parts: https://www.youtube.com/playlist?list=PLorbitLab01\n" +
+    "Parts list and wiring: https://example.org/radio-telescope\n" +
+    "Our channel: https://www.youtube.com/channel/UCsXVk37bltHxD1rDPwtNM8Q"

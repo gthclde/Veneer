@@ -282,11 +282,13 @@ fun AppScreen(
         // Expanded page behind the video: title and queue, or the comments in its place.
         if (f < 1f && !landscape && !fullscreen) {
             val pageModifier = Modifier.fillMaxSize().offset { IntOffset(0, videoY()) }.alpha(1f - f)
-            val openChannel = { id: String, name: String? ->
-                navigator.open(Route.Channel(id, name))
+            // A page opened from the player: the player collapses to the mini bar above it.
+            val openRoute = { route: Route ->
+                navigator.open(route)
                 scope.launch { sheet.animateTo(Sheet.Collapsed) }
                 Unit
             }
+            val openChannel = { id: String, name: String? -> openRoute(Route.Channel(id, name)) }
             if (comments != null && commentsOpen) {
                 CommentsPanel(
                     model = comments,
@@ -309,6 +311,7 @@ fun AppScreen(
                     canOpenComments = comments != null,
                     onOpenComments = { commentsOpen = true },
                     onOpenChannel = openChannel,
+                    onOpenRoute = openRoute,
                     onReorderingChange = onReorderingChange,
                     modifier = pageModifier,
                 )
@@ -369,10 +372,13 @@ private fun ExpandedPage(
     canOpenComments: Boolean,
     onOpenComments: () -> Unit,
     onOpenChannel: (channelId: String, name: String?) -> Unit,
+    onOpenRoute: (Route) -> Unit,
     onReorderingChange: (Boolean) -> Unit,
     modifier: Modifier,
 ) {
     val details = state.details
+    val playingVideoId = state.queue.current?.videoId
+    val openLink = rememberLinkOpener(player, playingVideoId, onOpenRoute)
     val relatedProgress = rememberProgress(watchHistory, remember(details) { details?.related.orEmpty().map { it.id } })
     val listState = rememberLazyListState()
     val pxDensity = LocalDensity.current
@@ -432,7 +438,7 @@ private fun ExpandedPage(
                         if (channelId != null) SubscribeButton(channelId, state.channelName, subscriptions, refresher)
                     }
                     if (details != null && details.description.isNotBlank()) {
-                        ExpandableText(details.description, collapsedLines = 3, modifier = Modifier.padding(top = 4.dp))
+                        ExpandableText(details.description, collapsedLines = 3, modifier = Modifier.padding(top = 4.dp), linkVideoId = playingVideoId, onLink = openLink)
                     }
                 }
             }
@@ -923,9 +929,9 @@ private fun MainContent(
             )
             Route.Search -> SearchScreen(search, searchHistory, watchHistory, player, openChannel, onOpen = navigator::open, onBack = navigator::back, modifier = modifier)
             Route.Settings -> SettingsScreen(settings, player, refresher, adapterUpdates, watchHistory, searchHistory, onOpenDiagnostics, onImport, onBack = navigator::back, modifier)
-            is Route.Channel -> ChannelScreen(route.channelId, route.name, http, subscriptions, refresher, watchHistory, player, settings, onBack = navigator::back, modifier)
+            is Route.Channel -> ChannelScreen(route.channelId, route.name, http, subscriptions, refresher, watchHistory, player, settings, onOpen = navigator::open, onBack = navigator::back, modifier)
             is Route.Playlist -> PlaylistScreen(route.playlistId, playlists, watchHistory, player, openChannel, onBack = navigator::back, modifier)
-            is Route.RemotePlaylist -> RemotePlaylistScreen(route.playlistId, route.title, http, playlists, watchHistory, player, openChannel, onBack = navigator::back, modifier)
+            is Route.RemotePlaylist -> RemotePlaylistScreen(route.playlistId, route.title, http, playlists, watchHistory, player, openChannel, onOpen = navigator::open, onBack = navigator::back, modifier)
         }
     }
 }

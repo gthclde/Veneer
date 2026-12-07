@@ -1070,6 +1070,17 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   hide or show again; right: watched or unwatched); the swipe row moved out of the feed into
   its own file. The hidden list stores only the video's ID, so videos the app has never stored
   (channels without a subscription) can be hidden as well. Review screenshots 38 to 40.
+- **2026-12-07 — Descriptions: tappable links, selectable text (issue #95).** Owner: a video
+  linked in a description could not be tapped, and nothing could be copied. Web addresses in
+  video, channel and playlist descriptions are now links, in the app's green (the theme's
+  primary is almost the text colour). YouTube video addresses play in Veneer, channel
+  (`/channel/UC…`) and playlist addresses open their pages, `@handle` and other addresses open
+  in the browser (a handle needs a lookup first). In a video's own description, times such as
+  "12:34" seek. A long press selects text with Android's copy menu; a tap on the cut text
+  still expands it, "Show less" shortens it. Links in the hidden part of cut text are left
+  out: Compose still placed a tappable spot for them, and a long press opened a hidden channel
+  link. Hashtags stay plain text for now. The layout check's "clickable without a label" for
+  links inside a text is listed under #63 (screen reader).
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

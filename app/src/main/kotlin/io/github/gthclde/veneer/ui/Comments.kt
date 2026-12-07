@@ -250,6 +250,8 @@ fun CommentsPanel(
             is CommentLink.Target.Video ->
                 if (target.videoId == playingVideoId) onSeek(target.startSeconds ?: 0) else onPlayVideo(target.videoId, target.startSeconds)
             is CommentLink.Target.Channel -> onOpenChannel(target.channelId)
+            // Comments bring no playlist links (only descriptions do): to YouTube's page.
+            is CommentLink.Target.Playlist -> runCatching { uri.openUri("https://www.youtube.com/playlist?list=${target.playlistId}") }
             is CommentLink.Target.Web -> runCatching { uri.openUri(target.url) }
         }
     }

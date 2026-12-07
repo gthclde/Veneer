@@ -26,6 +26,8 @@ data class CommentLink(val start: Int, val end: Int, val target: Target) {
         /** A time in a video; for the playing video a seek, otherwise that video. */
         data class Video(val videoId: String, val startSeconds: Long?) : Target
         data class Channel(val channelId: String) : Target
+        /** A playlist on YouTube (links in video descriptions, issue #95). */
+        data class Playlist(val playlistId: String) : Target
         /** A web address, already taken out of YouTube's redirect link. */
         data class Web(val url: String) : Target
     }

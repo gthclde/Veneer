@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.longClick
 import io.github.gthclde.veneer.R
 import io.github.gthclde.veneer.ui.toEntity
 import kotlinx.coroutines.runBlocking
@@ -77,6 +78,30 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         show(world)
         revealControls()
         capture(dir, "06_player")
+    }
+
+    /** Issue #95: links and timestamps in the description, shown in full. */
+    @Test fun playerDescriptionLinks() {
+        val world = world()
+        play(world, description = SAMPLE_DESCRIPTION_WITH_LINKS)
+        show(world)
+        settle()
+        compose.onAllNodes(hasText(text(R.string.details_show_more))).onFirst().performClick()
+        settle()
+        compose.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipe(Offset(centerX, bottom * 0.8f), Offset(centerX, bottom * 0.45f), durationMillis = 600) }
+        settle()
+        capture(dir, "41_player_description_links")
+    }
+
+    /** A long press selects a word, with Android's handles and copy menu. */
+    @Test fun playerDescriptionSelected() {
+        val world = world()
+        play(world, description = SAMPLE_DESCRIPTION_WITH_LINKS)
+        show(world)
+        settle()
+        compose.onNodeWithText("How the backyard", substring = true).performTouchInput { longClick(Offset(60f, 10f)) }
+        settle()
+        capture(dir, "42_player_description_selected")
     }
 
     @Test fun playerScrolled() {

@@ -1,6 +1,5 @@
 package io.github.gthclde.veneer.ui
 
-import androidx.compose.animation.animateContentSize
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.FilterChip
@@ -9,7 +8,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import io.github.gthclde.veneer.feed.ChannelTab
 import io.github.gthclde.veneer.player.AppSettings
 import io.github.gthclde.veneer.web.RemoteVideo
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -66,6 +64,7 @@ fun ChannelScreen(
     watchHistory: HistoryRepository,
     player: PlayerController,
     settings: AppSettings,
+    onOpen: (Route) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier,
 ) {
@@ -144,6 +143,7 @@ fun ChannelScreen(
                 watchHistory = watchHistory,
                 player = player,
                 settings = settings,
+                onOpen = onOpen,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -166,9 +166,11 @@ private fun ChannelContent(
     watchHistory: HistoryRepository,
     player: PlayerController,
     settings: AppSettings,
+    onOpen: (Route) -> Unit,
     modifier: Modifier,
 ) {
     val loaded = (page as? Load.Done)?.value
+    val openLink = rememberLinkOpener(player, playingVideoId = null, onOpen)
     val videos = loaded?.videos.orEmpty()
     // From the channel's header (any tab), or from its Streams tab once loaded.
     val streamsLive = header.isLive || streamsTab?.videos?.any { it.isLive } == true
@@ -240,7 +242,7 @@ private fun ChannelContent(
             }
         }
         header.description?.let { description ->
-            item(key = "description") { ExpandableText(description, collapsedLines = 2, modifier = Modifier.padding(horizontal = 16.dp)) }
+            item(key = "description") { ExpandableText(description, collapsedLines = 2, modifier = Modifier.padding(horizontal = 16.dp), onLink = openLink) }
         }
         if (tabs.size > 1) {
             item(key = "tabs") {
@@ -306,27 +308,3 @@ private val ChannelTab.label: Int
         ChannelTab.Shorts -> R.string.feed_shorts
         ChannelTab.Streams -> R.string.feed_streams_tab
     }
-
-/** Text cut to [collapsedLines]; a tap shows all of it, another tap shortens it again. */
-@Composable
-fun ExpandableText(text: String, collapsedLines: Int, modifier: Modifier = Modifier) {
-    var expanded by remember(text) { mutableStateOf(false) }
-    var overflows by remember(text) { mutableStateOf(false) }
-    Column(modifier.fillMaxWidth().animateContentSize().clickable { expanded = !expanded }) {
-        Text(
-            text,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = if (expanded) Int.MAX_VALUE else collapsedLines,
-            overflow = TextOverflow.Ellipsis,
-            onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
-        )
-        if (overflows || expanded) {
-            Text(
-                stringResource(if (expanded) R.string.details_show_less else R.string.details_show_more),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(vertical = 4.dp),
-            )
-        }
-    }
-}
