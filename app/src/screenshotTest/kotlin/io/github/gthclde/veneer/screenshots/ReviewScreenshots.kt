@@ -15,6 +15,8 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.geometry.Offset
 import io.github.gthclde.veneer.R
+import io.github.gthclde.veneer.ui.toEntity
+import kotlinx.coroutines.runBlocking
 import io.github.gthclde.veneer.adapter.AdapterUpdates
 import io.github.gthclde.veneer.player.Phase
 import io.github.gthclde.veneer.player.QueueItem
@@ -170,6 +172,36 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         compose.onNodeWithText("Orbit Lab").performClick()
         settle()
         capture(dir, "18_channel")
+    }
+
+    /** Issue #93: a video hidden from the feed stays on its channel page, dimmed. */
+    @Test fun channelHidden() {
+        val world = home(fixtures = true)
+        val videos = sampleChannelVideos()
+        runBlocking {
+            world.subscriptions.hideFromFeed(videos[1].id)
+            world.history.markWatched(videos[2].toEntity())
+        }
+        openSampleChannel()
+        capture(dir, "38_channel_hidden")
+    }
+
+    /** The feed's swipes on a channel page: left on a hidden video shows it in the feed again. */
+    @Test fun channelSwipeUnhide() {
+        val world = home(fixtures = true)
+        val videos = sampleChannelVideos()
+        runBlocking { world.subscriptions.hideFromFeed(videos[1].id) }
+        openSampleChannel()
+        swipeRow(videos[1].title, -0.4f, release = false)
+        capture(dir, "39_channel_swipe_unhide")
+    }
+
+    @Test fun channelSwipeWatched() {
+        home(fixtures = true)
+        val videos = sampleChannelVideos()
+        openSampleChannel()
+        swipeRow(videos[0].title, 0.4f, release = false)
+        capture(dir, "40_channel_swipe_watched")
     }
 
     @Test fun search() {

@@ -10,6 +10,8 @@ import io.github.gthclde.veneer.data.db.FeedItem
 import io.github.gthclde.veneer.data.db.LiveStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 /** Local subscriptions and the feed built from them. */
 class SubscriptionRepository(
@@ -88,6 +90,10 @@ class SubscriptionRepository(
     suspend fun hideFromFeed(videoId: String) = db.hidden().hide(FeedHiddenEntity(videoId, clock.nowMillis()))
 
     suspend fun showInFeed(videoId: String) = db.hidden().unhide(videoId)
+
+    /** Which of [videoIds] are hidden from the feed, for lists that come from YouTube. */
+    fun observeHidden(videoIds: List<String>): Flow<Set<String>> =
+        if (videoIds.isEmpty()) flowOf(emptySet()) else db.hidden().observeAmong(videoIds).map { it.toSet() }
 
     suspend fun subscribe(channelId: String, name: String, avatarUrl: String? = null) {
         val existing = db.subscriptions().getAll().firstOrNull { it.channelId == channelId }

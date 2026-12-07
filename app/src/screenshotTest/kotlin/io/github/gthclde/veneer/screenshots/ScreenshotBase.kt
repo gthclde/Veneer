@@ -11,6 +11,8 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
@@ -31,8 +33,10 @@ import io.github.gthclde.veneer.ui.PlaylistPicker
 import io.github.gthclde.veneer.ui.PlaylistPickerDialog
 import io.github.gthclde.veneer.ui.VeneerTheme
 import io.github.gthclde.veneer.web.CommentsEntry
+import io.github.gthclde.veneer.web.PageParsers
 import io.github.gthclde.veneer.web.RemoteVideo
 import io.github.gthclde.veneer.web.WebClient
+import io.github.gthclde.veneer.web.YtJson
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.robolectric.RuntimeEnvironment
@@ -105,6 +109,33 @@ abstract class ScreenshotBase {
         dir.mkdirs()
         compose.onRoot().captureRoboImage(File(dir, "$name.png").path)
         checkLayout("${if (dir.name == "phoneScreenshots") "store" else dir.name}/$name")
+    }
+
+    /** The videos of the saved channel page (Orbit Lab, Videos tab), in page order. */
+    protected fun sampleChannelVideos(): List<RemoteVideo> {
+        val text = checkNotNull(javaClass.getResource("/youtube/channel.json")).readText()
+        return checkNotNull(PageParsers.channelPage(YtJson.parser.parseToJsonElement(text), "videos")).videos
+    }
+
+    /** Opens the sample channel (Orbit Lab) from the Subscriptions tab. */
+    protected fun openSampleChannel() {
+        compose.onNodeWithText(text(R.string.tab_subscriptions)).performClick()
+        compose.onNodeWithText("Orbit Lab").performClick()
+        settle()
+    }
+
+    /**
+     * Drags the video row titled [title] sideways by [fraction] of the screen width (negative:
+     * to the left) and, unless [release], keeps the finger down so the swipe background shows.
+     */
+    protected fun swipeRow(title: String, fraction: Float, release: Boolean) {
+        val distance = compose.onRoot().fetchSemanticsNode().size.width * fraction
+        compose.onNodeWithText(title).performTouchInput {
+            down(Offset(width * 0.6f, centerY))
+            repeat(10) { moveBy(Offset(distance / 10, 0f), delayMillis = 16) }
+            if (release) up()
+        }
+        compose.waitForIdle()
     }
 
     /**

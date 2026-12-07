@@ -109,6 +109,17 @@ class SubscriptionRepositoryTest {
     }
 
     @Test
+    fun hiddenVideosAreKnownForListsFromYouTube() = runTest {
+        // Channel pages (issue #93): any video can be hidden, stored or not.
+        repo.hideFromFeed("a1")
+        repo.hideFromFeed("never-stored")
+        assertEquals(setOf("a1", "never-stored"), repo.observeHidden(listOf("a1", "a2", "never-stored")).first())
+        assertEquals(emptySet(), repo.observeHidden(emptyList()).first())
+        repo.showInFeed("a1")
+        assertEquals(setOf("never-stored"), repo.observeHidden(listOf("a1", "never-stored")).first())
+    }
+
+    @Test
     fun missingAvatarIsFilledLater() = runTest {
         repo.subscribe("A", "Alpha")
         repo.subscribe("B", "Beta", avatarUrl = "https://example.invalid/b.jpg")
