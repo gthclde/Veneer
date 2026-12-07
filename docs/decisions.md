@@ -1070,6 +1070,18 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   hide or show again; right: watched or unwatched); the swipe row moved out of the feed into
   its own file. The hidden list stores only the video's ID, so videos the app has never stored
   (channels without a subscription) can be hidden as well. Review screenshots 38 to 40.
+- **2026-12-07 — The chosen quality is set before YouTube picks its first stream (issue #90).**
+  Owner's report: a resumed video "restarted" right after it began. The log showed YouTube
+  starting at 1080p and the app asking for the chosen 720p three seconds later; the switch
+  flushes the buffer. Same idea as the audio preselect (#50): the app puts the quality it would
+  ask for (choice, mobile-data cap, background step) in the page's fragment
+  (`quality:hd720`). The adapter writes it to YouTube's quality memory in localStorage
+  ("yt-player-quality") before the player is built, and asks for it through
+  setPlaybackQualityRange as soon as the player API exists. The request once the video plays
+  stays as the check; if YouTube already plays the preset quality it is not asked again. The
+  diagnostics log has each step (preset-storage, preset-api, the first quality report with
+  the video size). YouTube cannot be loaded from the build machines, so this is checked on
+  the device.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
