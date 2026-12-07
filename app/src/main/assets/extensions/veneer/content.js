@@ -637,6 +637,15 @@ function hookVideo(v) {
   hookedVideo = v;
   const sendSize = () => send("resize", { w: v.videoWidth, h: v.videoHeight, pos: v.currentTime });
   v.addEventListener("resize", sendSize);
+  // YouTube's own choice (Auto) changes the stream without asking: each new size is reported
+  // with the quality now playing, so the app's label follows (it stayed on the quality read
+  // 2.5 s after a change, owner's report). Wait a moment: YouTube's API names the new quality
+  // a little after the picture changes.
+  let resizeReport = null;
+  v.addEventListener("resize", () => {
+    clearTimeout(resizeReport);
+    resizeReport = setTimeout(() => send("quality", { requested: null, ...qualityReport(), w: v.videoWidth, h: v.videoHeight, reason: "resize" }), 700);
+  });
   // Already sized when found: the app needs the shape (vertical videos are full screen upright).
   if (v.videoWidth > 0) sendSize();
   v.addEventListener("ended", () => reportEnded("element"));
