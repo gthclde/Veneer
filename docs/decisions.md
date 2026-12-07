@@ -1092,7 +1092,8 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   stays as the check; if YouTube already plays the preset quality it is not asked again. The
   diagnostics log has each step (preset-storage, preset-api, the first quality report with
   the video size). YouTube cannot be loaded from the build machines, so this is checked on
-  the device.
+  the device. Owner's test of 0.34.1-local.1 at 480p: every start was 854×480 from the first
+  frame, the check found YouTube already there, no switch.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
