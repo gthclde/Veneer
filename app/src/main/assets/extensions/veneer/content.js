@@ -17,7 +17,8 @@ const pageJson = (value) => {
 };
 
 // Settings the app passes in the URL fragment, readable before any YouTube script runs:
-// #veneer=codecs:noav1 (or codecs:h264). The fragment is removed again straight away.
+// #veneer=codecs:noav1 (or codecs:h264), audio:original+de, quality:hd720. The fragment is
+// removed again straight away.
 const launch = (() => {
   const m = location.hash.match(/veneer=([^&]*)/);
   const opts = {};
@@ -111,6 +112,46 @@ if (launch.codecs === "noav1" || launch.codecs === "h264") {
   } catch (e) {
     send("error", { where: "codec filter", error: String(e) });
   }
+}
+
+// Quality preset (issue #90): the app used to ask for the chosen quality once the video
+// played, and YouTube's switch from its own first stream flushed the buffer, which looked like
+// a restart. Now the wanted quality is set before the first stream is picked, in two ways:
+// YouTube's quality memory in localStorage ("yt-player-quality", read when the player picks
+// its first stream; empty in Veneer's private sessions) and, as soon as the player API exists,
+// setPlaybackQualityRange. setQuality, called by the app once the video plays, stays as the
+// check and asks again only if YouTube plays something else.
+const QUALITY_HEIGHTS = { hd2160: 2160, hd1440: 1440, hd1080: 1080, hd720: 720, large: 480, medium: 360, small: 240, tiny: 144 };
+let qualityPresetByApi = null; // asked for through the player API before playback; "" once used
+if (launch.quality && QUALITY_HEIGHTS[launch.quality]) {
+  let error = null;
+  let before = null;
+  try {
+    const storage = page.localStorage;
+    before = storage.getItem("yt-player-quality");
+    const height = QUALITY_HEIGHTS[launch.quality];
+    const now = Date.now();
+    storage.setItem("yt-player-quality", JSON.stringify({
+      data: JSON.stringify({ quality: height, previousQuality: height }),
+      expiration: now + 30 * 86400000,
+      creation: now,
+    }));
+  } catch (e) { error = String(e); }
+  send("quality", { phase: "preset-storage", wanted: launch.quality, before, error });
+}
+// From the poll: once, as soon as YouTube's player offers its API (before the first frame).
+function presetQualityByApi() {
+  if (qualityPresetByApi !== null || !launch.quality || !QUALITY_HEIGHTS[launch.quality]) return;
+  const p = player();
+  if (!p || typeof p.setPlaybackQualityRange !== "function") return;
+  qualityPresetByApi = launch.quality;
+  const v = video();
+  api("setPlaybackQualityRange", launch.quality, launch.quality);
+  send("quality", {
+    phase: "preset-api", wanted: launch.quality,
+    youtube: api("getPlaybackQuality") || null,
+    started: !!v && v.currentTime > 0,
+  });
 }
 
 const ISOLATION_CSS = `
@@ -342,6 +383,14 @@ function setQuality(q) {
   const p = player();
   if (!p) return send("quality", { ok: false, error: "no player" });
   const token = ++qualityToken;
+  // Preset before playback and YouTube plays it: asking again could switch streams for nothing.
+  // Only the first request after the preset can skip: a later pick goes through as before.
+  const preset = qualityPresetByApi;
+  if (preset) qualityPresetByApi = "";
+  if (q !== "auto" && q === preset && api("getPlaybackQuality") === q) {
+    send("quality", { requested: q, ...qualityReport(), attempt: 0, reached: true, preset: true });
+    return;
+  }
   const request = (both) => {
     try {
       // "auto" hands the choice back to YouTube's own adaptive logic.
@@ -596,7 +645,7 @@ function hookVideo(v) {
     // Once per page, what YouTube plays and offers, for the app's quality menu.
     if (!qualityReported) {
       qualityReported = true;
-      setTimeout(() => send("quality", { requested: null, ...qualityReport() }), 1500);
+      setTimeout(() => send("quality", { requested: null, ...qualityReport(), preset: launch.quality || null, w: v.videoWidth, h: v.videoHeight }), 1500);
     }
   });
   for (const ev of ["playing", "pause", "waiting", "ratechange", "error", "loadedmetadata", "seeked"]) {
@@ -708,6 +757,7 @@ let playable = true;
 function poll() {
   if (!playable) return;
   const v = video();
+  presetQualityByApi();
   if (v) hookVideo(v);
   guardAutonav(v);
   applyAudioPreference(v);
