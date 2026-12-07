@@ -609,9 +609,12 @@ class PlayerController(
             session = newSession
             // Open first: GeckoView.setSession would open an unopened session with a second,
             // default runtime.
-            newSession.open(start, settings.audioPreference)
+            // The quality it will be asked for once it plays, already set when the page opens
+            // (issue #90): YouTube then starts with it instead of switching a moment later.
+            val startQuality = VideoQuality.effective(settings.videoQuality, backgroundQuality || inBackground, settings.mobileDataMaxQuality.takeIf { isMetered() })
+            newSession.open(start, settings.audioPreference, startQuality)
             showSessionOnView()
-            DebugLog.add("load ${item.videoId} start=${start ?: 0}s")
+            DebugLog.add("load ${item.videoId} start=${start ?: 0}s quality=${startQuality?.label ?: "auto"}")
             fallbackJob = scope.launch {
                 delay(FALLBACK_AFTER_MS)
                 if (session === newSession && _state.value.phase == Phase.Loading) {

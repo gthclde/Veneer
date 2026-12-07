@@ -116,14 +116,15 @@ class PlaySession(
     /** True while the page's adapter can be reached; commands sent otherwise go nowhere. */
     val connected: Boolean get() = port != null && !closed
 
-    /** [audio]: what the adapter looks for, in order ("original+de"); null keeps YouTube's choice. */
-    fun open(startSeconds: Long?, audio: String?) {
+    /**
+     * [audio]: what the adapter looks for, in order ("original+de"); null keeps YouTube's choice.
+     * [quality]: the quality to start at (issue #90), set before YouTube picks its first stream;
+     * null leaves YouTube's automatic choice.
+     */
+    fun open(startSeconds: Long?, audio: String?, quality: VideoQuality?) {
         gecko.open(host.runtime)
         gecko.setActive(true)
-        val start = startSeconds?.takeIf { it > 0 }?.let { "&t=${it}s" }.orEmpty()
-        val options = listOfNotNull(audio?.let { "audio:$it" })
-        val fragment = if (options.isEmpty()) "" else "#veneer=" + options.joinToString(",")
-        gecko.loadUri("https://www.youtube.com/watch?v=$videoId$start$fragment")
+        gecko.loadUri(watchUrl(videoId, startSeconds, audio, quality))
     }
 
     fun close() {
@@ -285,4 +286,12 @@ class PlaySession(
 
     private fun JSONObject.finite(key: String): Double? = optDouble(key).takeIf { it.isFinite() }
     private fun JSONObject.stringOrNull(key: String): String? = optString(key).takeIf { has(key) && !isNull(key) && it.isNotEmpty() }
+}
+
+/** The watch page with the adapter's settings in the fragment (read by content.js, `launch`). */
+internal fun watchUrl(videoId: String, startSeconds: Long?, audio: String?, quality: VideoQuality?): String {
+    val start = startSeconds?.takeIf { it > 0 }?.let { "&t=${it}s" }.orEmpty()
+    val options = listOfNotNull(audio?.let { "audio:$it" }, quality?.let { "quality:${it.youtubeName}" })
+    val fragment = if (options.isEmpty()) "" else "#veneer=" + options.joinToString(",")
+    return "https://www.youtube.com/watch?v=$videoId$start$fragment"
 }

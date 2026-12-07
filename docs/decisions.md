@@ -1081,6 +1081,18 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   out: Compose still placed a tappable spot for them, and a long press opened a hidden channel
   link. Hashtags stay plain text for now. The layout check's "clickable without a label" for
   links inside a text is listed under #63 (screen reader).
+- **2026-12-07 — The chosen quality is set before YouTube picks its first stream (issue #90).**
+  Owner's report: a resumed video "restarted" right after it began. The log showed YouTube
+  starting at 1080p and the app asking for the chosen 720p three seconds later; the switch
+  flushes the buffer. Same idea as the audio preselect (#50): the app puts the quality it would
+  ask for (choice, mobile-data cap, background step) in the page's fragment
+  (`quality:hd720`). The adapter writes it to YouTube's quality memory in localStorage
+  ("yt-player-quality") before the player is built, and asks for it through
+  setPlaybackQualityRange as soon as the player API exists. The request once the video plays
+  stays as the check; if YouTube already plays the preset quality it is not asked again. The
+  diagnostics log has each step (preset-storage, preset-api, the first quality report with
+  the video size). YouTube cannot be loaded from the build machines, so this is checked on
+  the device.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
