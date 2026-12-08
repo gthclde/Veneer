@@ -395,6 +395,9 @@ function qualityReport() {
     preference: api("getUserPlaybackQualityPreference") || null,
     dropped: q ? q.droppedVideoFrames : null,
     frames: q ? q.totalVideoFrames : null,
+    // The picture on screen: "actual" is what YouTube loads, which can be a minute ahead.
+    w: video()?.videoWidth || 0,
+    h: video()?.videoHeight || 0,
   };
 }
 let qualityToken = 0;
@@ -712,7 +715,7 @@ function hookVideo(v) {
   let resizeReport = null;
   v.addEventListener("resize", () => {
     clearTimeout(resizeReport);
-    resizeReport = setTimeout(() => send("quality", { requested: null, ...qualityReport(), w: v.videoWidth, h: v.videoHeight, reason: "resize" }), 700);
+    resizeReport = setTimeout(() => send("quality", { requested: null, ...qualityReport(), reason: "resize" }), 700);
   });
   // Already sized when found: the app needs the shape (vertical videos are full screen upright).
   if (v.videoWidth > 0) sendSize();
@@ -722,7 +725,7 @@ function hookVideo(v) {
     // Once per page, what YouTube plays and offers, for the app's quality menu.
     if (!qualityReported) {
       qualityReported = true;
-      setTimeout(() => send("quality", { requested: null, ...qualityReport(), preset: launch.quality || null, w: v.videoWidth, h: v.videoHeight }), 1500);
+      setTimeout(() => send("quality", { requested: null, ...qualityReport(), preset: launch.quality || null }), 1500);
     }
   });
   for (const ev of ["playing", "pause", "waiting", "ratechange", "error", "loadedmetadata", "seeked"]) {

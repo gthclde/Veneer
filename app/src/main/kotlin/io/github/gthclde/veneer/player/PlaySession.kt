@@ -217,9 +217,15 @@ class PlaySession(
                 if (msg.has("actual")) {
                     val actual = msg.stringOrNull("actual")
                     val names = msg.optJSONArray("available")?.let { list -> (0 until list.length()).map { list.optString(it) } }.orEmpty()
+                    // YouTube's own answer names what it is loading, which can be a minute
+                    // ahead of the picture (owner's report: "1080p" over a blurry picture).
+                    // The size of the picture says what is on screen.
+                    val loading = VideoQuality.fromYoutubeName(actual)
+                    val shown = VideoQuality.ofPicture(msg.optInt("w"), msg.optInt("h")) ?: loading
                     PageEvent.QualityPlaying(
-                        label = msg.stringOrNull("label") ?: VideoQuality.labelOf(actual),
-                        level = VideoQuality.fromYoutubeName(actual),
+                        // YouTube's label says more ("1080p60"), so it is kept where it fits.
+                        label = msg.stringOrNull("label").takeIf { shown == loading } ?: shown?.label,
+                        level = shown,
                         available = names.mapNotNull(VideoQuality::fromYoutubeName),
                     )
                 } else {

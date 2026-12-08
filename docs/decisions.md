@@ -1119,13 +1119,18 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   loading could be lost ("automatic" and "nothing sent yet" were the same value). Not yet
   known from a device: whether the lower limit on returning causes a short break, as a fixed
   switch does; the log shows every change of place and every request.
-- **2026-12-08 — Coming back from the background: a span, never a fixed quality (test).**
-  The owner's log showed that the lower limit on returning, where it met the maximum (the
-  usual case), was a fixed quality: YouTube loaded the stream again at once, with a short
-  break. This step was not part of the owner's design and had not been agreed. For a test
-  the lower limit now stays one step below the maximum ("360p to 480p"), for up to 60 s, to
-  see from the log whether a span climbs faster than plain Auto without a break. Whether the
-  step stays is the owner's decision after that.
+- **2026-12-08 — Coming back from the background switches at once, with a short break
+  (owner's decision; issue #9 stays open as the record).** YouTube keeps about a minute of
+  video loaded ahead. After the quality dropped in the background, there are two ways back.
+  A fixed quality makes YouTube drop what it loaded: the sharp picture is there after 0.2 s,
+  with one short break. A span ("720p to 1080p") is only a wish: no break, but the low
+  quality plays out first; in the owner's test 1080p was on screen 114 s after coming back.
+  The owner chose the first. So with Auto, the return asks for the quality seen before
+  leaving as a fixed quality, and goes back to Auto's span once it is on screen (or after
+  15 s). It only happens after the quality really dropped (about 90 s in the background).
+- **2026-12-08 — The quality label shows what is on screen.** YouTube's own answer names what
+  it is loading, up to a minute ahead of the picture: the label said 1080p over a blurry
+  picture. The label and the state machine now go by the size of the picture.
 - **2026-12-08 — Pause and play fade the sound (owner: a crackle after each notification).**
   The adapter fades the volume out over 70 ms before a pause and in over 100 ms after a
   start, as it already did around seeks. For every pause and play sent by the app.

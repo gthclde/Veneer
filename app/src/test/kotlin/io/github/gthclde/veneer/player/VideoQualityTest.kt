@@ -6,6 +6,19 @@ import org.junit.Test
 
 class VideoQualityTest {
     @Test
+    fun pictureSizeTellsTheQualityOnScreen() {
+        assertEquals(VideoQuality.P480, VideoQuality.ofPicture(854, 480))
+        assertEquals(VideoQuality.P240, VideoQuality.ofPicture(426, 240))
+        assertEquals(VideoQuality.P1080, VideoQuality.ofPicture(1920, 1080))
+        // Wide film: 1080p's width, less height.
+        assertEquals(VideoQuality.P1080, VideoQuality.ofPicture(1920, 800))
+        // Vertical.
+        assertEquals(VideoQuality.P720, VideoQuality.ofPicture(720, 1280))
+        assertEquals(VideoQuality.P2160, VideoQuality.ofPicture(7680, 4320))
+        assertNull(VideoQuality.ofPicture(0, 0))
+    }
+
+    @Test
     fun names() {
         assertEquals("tiny", VideoQuality.P144.youtubeName)
         assertEquals("1080p", VideoQuality.P1080.label)

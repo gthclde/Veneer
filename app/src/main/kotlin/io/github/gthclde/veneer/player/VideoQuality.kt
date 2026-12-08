@@ -26,6 +26,21 @@ enum class VideoQuality(val youtubeName: String, val height: Int) {
         /** The step for YouTube's name ("hd720"); null for "auto" and unknown names. */
         fun fromYoutubeName(name: String?): VideoQuality? = entries.firstOrNull { it.youtubeName == name }
 
+        /**
+         * The step a picture of [width] x [height] belongs to: the lowest one whose 16:9 frame
+         * holds it, in either direction (854x480 is 480p, 1920x800 is 1080p, 720x1280 is
+         * 720p). Null without a picture.
+         */
+        fun ofPicture(width: Int, height: Int): VideoQuality? {
+            if (width <= 0 || height <= 0) return null
+            val long = maxOf(width, height)
+            val short = minOf(width, height)
+            return entries.lastOrNull { short <= it.height + SLACK && long <= it.height * 16 / 9 + SLACK } ?: highest
+        }
+
+        /** Encoders round to even sizes (854 for 853.3). */
+        private const val SLACK = 8
+
         /** "720p" for YouTube's "hd720", or null when unknown. */
         fun labelOf(youtubeName: String?): String? = entries.firstOrNull { it.youtubeName == youtubeName }?.label
     }

@@ -104,7 +104,8 @@ class QualityMachineTest {
             .reduce(Event.Playing(VideoQuality.P240))
         val returning = background.reduce(Event.AppShown)
         assertEquals(Place.Returning(VideoQuality.P720), returning.place)
-        assertEquals(QualityTarget(VideoQuality.P720, VideoQuality.P1080), returning.pending)
+        // A fixed quality: only that makes YouTube switch at once (issue #9).
+        assertEquals(QualityTarget.fixed(VideoQuality.P720), returning.pending)
         // Not there yet: the lower limit stays.
         assertEquals(returning.sent().place, returning.sent().reduce(Event.Playing(VideoQuality.P480)).place)
         // There: YouTube chooses freely again.
@@ -119,17 +120,7 @@ class QualityMachineTest {
     fun theLowerLimitNeverLiesAboveTheMaximum() {
         val returning = playing(auto = true, max = VideoQuality.P1080)
             .after(Event.Playing(VideoQuality.P1080), Event.AppHidden, Event.AwayLong, Event.MaxSet(false, VideoQuality.P480), Event.AppShown)
-        // Not a fixed quality (YouTube would load again): one step of room below the maximum.
-        assertEquals(QualityTarget(VideoQuality.P360, VideoQuality.P480), returning.target)
-        assertEquals(Place.Foreground, returning.reduce(Event.Playing(VideoQuality.P480)).place)
-        assertEquals(returning.place, returning.reduce(Event.Playing(VideoQuality.P360)).place)
-    }
-
-    @Test
-    fun comingBackAtTheMaximumLeavesYouTubeAChoice() {
-        val returning = playing(auto = true, max = VideoQuality.P480)
-            .after(Event.Playing(VideoQuality.P480), Event.AppHidden, Event.AwayLong, Event.AppShown)
-        assertEquals(QualityTarget(VideoQuality.P360, VideoQuality.P480), returning.pending)
+        assertEquals(QualityTarget.fixed(VideoQuality.P480), returning.target)
     }
 
     @Test

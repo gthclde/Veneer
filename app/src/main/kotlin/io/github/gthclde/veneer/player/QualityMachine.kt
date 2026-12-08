@@ -32,10 +32,10 @@ data class QualityTarget(val min: VideoQuality, val max: VideoQuality) {
  *   (brainstorm Q9; the sound is never lowered). The user can switch this off
  *   ([lowerInBackground]): then the background asks for the same as the foreground.
  * - [Place.Returning]: back from the background with Auto. YouTube's own way up is slow (it
- *   first plays what it loaded in low quality), so for a moment the quality seen before
- *   leaving is the lower limit as well (one step lower where it would meet the maximum: a
- *   fixed quality makes YouTube load again, with a short break). It ends when that quality
- *   plays, or after a while.
+ *   first plays the minute or so it loaded in low quality), so the quality seen before
+ *   leaving is asked for as a fixed quality: YouTube switches at once, with a short break
+ *   (the owner's choice between the two, issue #9). It ends when that quality is on screen,
+ *   or after a while; then YouTube chooses again.
  *
  * [applied] is what the page now open was last asked for; [pending] is what has to be sent.
  */
@@ -103,13 +103,10 @@ data class QualityState(
                 } else {
                     QualityTarget.fixed(VideoQuality.lowest)
                 }
-            is Place.Returning -> {
-                // Never a fixed quality: YouTube would load the stream again, with a short
-                // break (owner's log, 2026-12-08). Where the lower limit would meet the
-                // maximum it is one step lower, so YouTube still chooses.
-                val wanted = place.reached(max)
-                QualityTarget(if (wanted == max) max.below() else wanted, max)
-            }
+            // A fixed quality on purpose: only that makes YouTube drop what it loaded in low
+            // quality and switch at once, with a short break. A span is taken as a wish and
+            // the low quality plays out first, for about two minutes (issue #9).
+            is Place.Returning -> QualityTarget.fixed(place.reached(max))
             Place.Foreground, Place.Away -> foregroundTarget
         }
 
