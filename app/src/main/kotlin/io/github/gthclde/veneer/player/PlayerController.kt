@@ -65,8 +65,12 @@ data class PlayerState(
     val rate: Float = 1f,
     val adShowing: Boolean = false,
     val blockedBy: Playability? = null,
-    /** The quality the user picked, null = automatic. */
-    val quality: VideoQuality? = null,
+    /** Auto: YouTube chooses the quality up to [qualityMax]; off: [qualityMax] is played. */
+    val qualityAuto: Boolean = true,
+    /** The user's maximum for the network in use. */
+    val qualityMax: VideoQuality = VideoQuality.highest,
+    /** On mobile data: [qualityMax] is the maximum for mobile data. */
+    val qualityOnMobile: Boolean = false,
     /** Description, chapters and related videos of the current video, once the page has them. */
     val details: VideoDetails? = null,
     /** The subtitles shown, null when off. */
@@ -76,8 +80,6 @@ data class PlayerState(
     /** The step YouTube plays, and the steps it offers for this video (empty: not known yet). */
     val playingLevel: VideoQuality? = null,
     val availableQualities: List<VideoQuality> = emptyList(),
-    /** The mobile-data cap in force right now (data saver), or null. */
-    val qualityCap: VideoQuality? = null,
     /** A live stream on air: no length, no resume position; the controls show "LIVE". */
     val isLive: Boolean = false,
     /** For a live stream: playing at the live edge (not behind after a pause or a seek back). */
@@ -107,7 +109,7 @@ class PlayerController(
     private val history: HistoryRepository,
     private val settings: AppSettings,
     /** True while the device uses a metered connection (mobile data), for the data saver. */
-    private val isMetered: () -> Boolean,
+    private val metered: StateFlow<Boolean> = MutableStateFlow(false),
     /** Reads the app's CPU use for the background log (issue #7); null in tests. */
     private val processCpu: ProcessCpu? = null,
     /** Whether the device has a network at all (NetworkWatch). */
@@ -159,16 +161,17 @@ class PlayerController(
     private var historyRecorded = false
     private var botRetryDone = false
     private var lastPositionSaveAt = 0L
-    private var appliedQuality: VideoQuality? = null
     private var requestedStartSeconds: Long? = null
     private var inBackground = false
-    /**
-     * Video at the lowest step for the background (brainstorm Q9): only after a while there, or
-     * for a video that starts there. YouTube's player pauses briefly at each quality switch
-     * (issue #9), so a short trip to another app switches nothing, in either direction.
-     */
-    private var backgroundQuality = false
-    private var backgroundQualityJob: Job? = null
+    /** Video quality: what is asked of YouTube, and when ([QualityState]). */
+    private var quality = QualityState(
+        auto = settings.qualityAuto,
+        maxUnmetered = settings.maxQuality,
+        maxMetered = settings.maxQualityMobile,
+        metered = metered.value,
+    )
+    private var awayJob: Job? = null
+    private var returnJob: Job? = null
 
     // The user's subtitle choice for one queue entry; kept when a dead page is brought back.
     private var captionsChoiceFor: Long? = null
@@ -176,7 +179,9 @@ class PlayerController(
 
     init {
         host.onBackgroundEvent = { DebugLog.add("background: $it") }
-        _state.update { it.copy(quality = settings.videoQuality, repeat = settings.repeatMode) }
+        _state.update { it.copy(repeat = settings.repeatMode) }
+        onQuality(QualityState.Event.NetworkChanged(metered.value))
+        scope.launch { metered.collect { onQuality(QualityState.Event.NetworkChanged(it)) } }
     }
 
     /** Screenshots of the app's screens: shows [state] without loading anything. */
@@ -388,11 +393,19 @@ class PlayerController(
 
     override fun stopPlayback() = stop()
 
-    /** The user's pick in the quality menu; null = automatic. Kept for the next videos. */
-    fun setQuality(quality: VideoQuality?) {
-        settings.videoQuality = quality
-        _state.update { it.copy(quality = quality) }
-        applyQuality()
+    /** Auto on or off, from the player's quality menu or the settings. Kept for the next videos. */
+    fun setQualityAuto(on: Boolean) {
+        settings.qualityAuto = on
+        onQuality(QualityState.Event.AutoSet(on))
+    }
+
+    /**
+     * The highest quality for mobile data ([onMobile]) or for the other networks; from the
+     * player's menu it is the one for the network in use. Kept for the next videos.
+     */
+    fun setQualityMax(max: VideoQuality, onMobile: Boolean = quality.metered) {
+        if (onMobile) settings.maxQualityMobile = max else settings.maxQuality = max
+        onQuality(QualityState.Event.MaxSet(onMobile, max))
     }
 
     /** Subtitles for the current video: a track, or off with null (issue #8). */
@@ -444,17 +457,7 @@ class PlayerController(
      */
     fun onAppVisibilityChanged(visible: Boolean) {
         inBackground = !visible
-        backgroundQualityJob?.cancel()
-        if (visible) {
-            backgroundQuality = false
-            applyQuality()
-        } else {
-            backgroundQualityJob = scope.launch {
-                delay(BACKGROUND_QUALITY_DELAY_MS)
-                backgroundQuality = true
-                applyQuality()
-            }
-        }
+        onQuality(if (visible) QualityState.Event.AppShown else QualityState.Event.AppHidden)
         if (visible) {
             stopCpuLog()
             showSessionOnView()
@@ -533,16 +536,38 @@ class PlayerController(
         cpuLogJob = null
     }
 
-    private fun applyQuality(force: Boolean = false) {
-        val cap = settings.mobileDataMaxQuality.takeIf { isMetered() }
-        _state.update { it.copy(qualityCap = cap) }
-        val target = VideoQuality.effective(settings.videoQuality, backgroundQuality, cap)
-        if (!force && target == appliedQuality) return
+    /**
+     * Every change that touches the video quality goes through here: the machine takes the
+     * event, and what it then wants from the page is sent.
+     */
+    private fun onQuality(event: QualityState.Event) {
+        val before = quality
+        quality = quality.reduce(event)
+        val place = quality.place
+        if (place != before.place) {
+            DebugLog.add("quality: ${before.place} -> $place ($event)")
+            awayJob?.cancel()
+            returnJob?.cancel()
+            when (place) {
+                QualityState.Place.Away -> awayJob = scope.launch {
+                    delay(BACKGROUND_QUALITY_DELAY_MS)
+                    onQuality(QualityState.Event.AwayLong)
+                }
+                is QualityState.Place.Returning -> returnJob = scope.launch {
+                    delay(RETURN_FLOOR_MS)
+                    onQuality(QualityState.Event.ReturnOver)
+                }
+                QualityState.Place.Foreground, QualityState.Place.Background -> Unit
+            }
+        }
+        _state.update { it.copy(qualityAuto = quality.auto, qualityMax = quality.max, qualityOnMobile = quality.metered) }
+        val target = quality.pending ?: return
         val active = session ?: return
-        active.setQuality(target?.youtubeName ?: "auto")
-        appliedQuality = target
-        DebugLog.add("quality ${target?.label ?: "auto"} (chosen ${settings.videoQuality?.label ?: "auto"}, mobile-data cap ${cap?.label ?: "none"}, background=$backgroundQuality)")
+        active.setQuality(target)
+        quality = quality.reduce(QualityState.Event.Sent(target))
+        DebugLog.add("quality $target (auto=${quality.auto}, max ${quality.max.label}, mobile data=${quality.metered}, $place)")
     }
+
     fun requestStats() = session?.requestStats()
 
     // ---- view ----
@@ -601,7 +626,6 @@ class PlayerController(
             val adapter = host.awaitAdapter()
             metadata = null
             historyRecorded = false
-            appliedQuality = null
             val start = item.startSeconds
                 ?: if (item.resume) history.resumePositionMs(item.videoId, item.durationSeconds?.times(1000))?.div(1000) else null
             requestedStartSeconds = start
@@ -611,10 +635,11 @@ class PlayerController(
             // default runtime.
             // The quality it will be asked for once it plays, already set when the page opens
             // (issue #90): YouTube then starts with it instead of switching a moment later.
-            val startQuality = VideoQuality.effective(settings.videoQuality, backgroundQuality || inBackground, settings.mobileDataMaxQuality.takeIf { isMetered() })
+            val startQuality = quality.startTarget()
+            onQuality(QualityState.Event.PageOpened)
             newSession.open(start, settings.audioPreference, startQuality)
             showSessionOnView()
-            DebugLog.add("load ${item.videoId} start=${start ?: 0}s quality=${startQuality?.label ?: "auto"}")
+            DebugLog.add("load ${item.videoId} start=${start ?: 0}s quality=$startQuality")
             fallbackJob = scope.launch {
                 delay(FALLBACK_AFTER_MS)
                 if (session === newSession && _state.value.phase == Phase.Loading) {
@@ -670,12 +695,15 @@ class PlayerController(
             is PageEvent.AdShowing -> _state.update { it.copy(adShowing = event.showing) }
             is PageEvent.ConsentShown -> if (_state.value.phase == Phase.Loading) showPage("consent ${event.kind}")
             // Playing: come back right away. Paused: the next play reloads (see play()).
-            is PageEvent.QualityPlaying -> _state.update {
-                it.copy(
-                    playingQuality = event.label,
-                    playingLevel = event.level,
-                    availableQualities = event.available.ifEmpty { it.availableQualities },
-                )
+            is PageEvent.QualityPlaying -> {
+                _state.update {
+                    it.copy(
+                        playingQuality = event.label,
+                        playingLevel = event.level,
+                        availableQualities = event.available.ifEmpty { it.availableQualities },
+                    )
+                }
+                event.level?.let { onQuality(QualityState.Event.Playing(it)) }
             }
             is PageEvent.CaptionsShowing -> onCaptionsShowing(event)
             is PageEvent.VideoSize -> _state.update { it.copy(verticalVideo = event.height > event.width) }
@@ -769,16 +797,9 @@ class PlayerController(
         if (historyRecorded) return
         historyRecorded = true
         applyStartCaptions(source)
-        // A video that starts in the background starts at the background step: its first
-        // switch comes now anyway, and none follows while the app stays away.
-        if (inBackground && !backgroundQuality) {
-            backgroundQualityJob?.cancel()
-            backgroundQuality = true
-        }
-        // First start of this video: apply the quality only if it is not YouTube's automatic one.
-        if (VideoQuality.effective(settings.videoQuality, backgroundQuality, settings.mobileDataMaxQuality.takeIf { isMetered() }) != null) {
-            applyQuality(force = true)
-        }
+        // From now on the page takes quality requests. The first one checks that YouTube
+        // took the start quality from the address.
+        onQuality(QualityState.Event.VideoStarted)
         val meta = metadata
         val item = _state.value.queue.current
         val video = VideoEntity(
@@ -904,6 +925,7 @@ class PlayerController(
         private const val PIP_EXIT_SECOND_CHECK_MS = 1_200L
         /** How long the app is away before the video drops to the lowest step (issue #9). */
         private const val BACKGROUND_QUALITY_DELAY_MS = 30_000L
+        private const val RETURN_FLOOR_MS = 15_000L
         private const val FIRST_CPU_LOG_MS = 30_000L
         private const val FALLBACK_AFTER_MS = 15_000L
         private const val PLAY_WATCHDOG_MS = 5_000L

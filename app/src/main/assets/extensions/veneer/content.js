@@ -17,7 +17,8 @@ const pageJson = (value) => {
 };
 
 // Settings the app passes in the URL fragment, readable before any YouTube script runs:
-// #veneer=codecs:noav1 (or codecs:h264), audio:original+de, quality:hd720. The fragment is
+// #veneer=codecs:noav1 (or codecs:h264), audio:original+de, quality:hd720, qualitymin:tiny.
+// The fragment is
 // removed again straight away.
 const launch = (() => {
   const m = location.hash.match(/veneer=([^&]*)/);
@@ -121,9 +122,15 @@ if (launch.codecs === "noav1" || launch.codecs === "h264") {
 // its first stream; empty in Veneer's private sessions) and, as soon as the player API exists,
 // setPlaybackQualityRange. setQuality, called by the app once the video plays, stays as the
 // check and asks again only if YouTube plays something else.
+// The app asks for a highest quality (quality) and, with its "Auto" on, a lowest one as well
+// (qualitymin): YouTube then chooses by itself between the two. Without a lowest one the
+// quality is fixed. The memory is only written for a fixed quality.
 const QUALITY_HEIGHTS = { hd2160: 2160, hd1440: 1440, hd1080: 1080, hd720: 720, large: 480, medium: 360, small: 240, tiny: 144 };
+const launchQuality = QUALITY_HEIGHTS[launch.quality]
+  ? { max: launch.quality, min: QUALITY_HEIGHTS[launch.qualitymin] ? launch.qualitymin : launch.quality }
+  : null;
 let qualityPresetByApi = null; // asked for through the player API before playback; "" once used
-if (launch.quality && QUALITY_HEIGHTS[launch.quality]) {
+if (launchQuality && launchQuality.min === launchQuality.max) {
   let error = null;
   let before = null;
   try {
@@ -139,16 +146,28 @@ if (launch.quality && QUALITY_HEIGHTS[launch.quality]) {
   } catch (e) { error = String(e); }
   send("quality", { phase: "preset-storage", wanted: launch.quality, before, error });
 }
+// The app's maximum may be more than the video has, and its minimum less: the nearest step
+// the video offers at or below the wanted one, or its lowest. Unchanged while the steps are
+// not known yet.
+function offeredQuality(q) {
+  const offered = (pageJson(api("getAvailableQualityLevels")) || []).filter((name) => QUALITY_HEIGHTS[name]);
+  if (offered.length === 0 || offered.includes(q)) return q;
+  const below = offered.filter((name) => QUALITY_HEIGHTS[name] <= QUALITY_HEIGHTS[q]);
+  const byHeight = (a, b) => QUALITY_HEIGHTS[b] - QUALITY_HEIGHTS[a];
+  return below.length > 0 ? below.sort(byHeight)[0] : offered.sort(byHeight)[offered.length - 1];
+}
 // From the poll: once, as soon as YouTube's player offers its API (before the first frame).
 function presetQualityByApi() {
-  if (qualityPresetByApi !== null || !launch.quality || !QUALITY_HEIGHTS[launch.quality]) return;
+  if (qualityPresetByApi !== null || !launchQuality) return;
   const p = player();
   if (!p || typeof p.setPlaybackQualityRange !== "function") return;
-  qualityPresetByApi = launch.quality;
+  const min = offeredQuality(launchQuality.min);
+  const max = offeredQuality(launchQuality.max);
+  qualityPresetByApi = min + "-" + max;
   const v = video();
-  api("setPlaybackQualityRange", launch.quality, launch.quality);
+  api("setPlaybackQualityRange", min, max);
   send("quality", {
-    phase: "preset-api", wanted: launch.quality,
+    phase: "preset-api", wanted: max, min,
     youtube: api("getPlaybackQuality") || null,
     started: !!v && v.currentTime > 0,
   });
@@ -379,27 +398,34 @@ function qualityReport() {
   };
 }
 let qualityToken = 0;
-function setQuality(q) {
+// q: the highest quality wanted, or "auto" (apps before 0.36: no limit at all). min: the
+// lowest; left out or the same as q for a fixed quality.
+function setQuality(q, min) {
   const p = player();
   if (!p) return send("quality", { ok: false, error: "no player" });
   const token = ++qualityToken;
+  const auto = q === "auto";
+  const hi = auto ? q : offeredQuality(q);
+  const lo = auto ? q : offeredQuality(QUALITY_HEIGHTS[min] && QUALITY_HEIGHTS[min] < QUALITY_HEIGHTS[q] ? min : q);
+  const fixed = lo === hi;
+  const within = (actual) => QUALITY_HEIGHTS[actual] >= QUALITY_HEIGHTS[lo] && QUALITY_HEIGHTS[actual] <= QUALITY_HEIGHTS[hi];
   // Preset before playback and YouTube plays it: asking again could switch streams for nothing.
   // Only the first request after the preset can skip: a later pick goes through as before.
   const preset = qualityPresetByApi;
   if (preset) qualityPresetByApi = "";
-  if (q !== "auto" && q === preset && api("getPlaybackQuality") === q) {
-    send("quality", { requested: q, ...qualityReport(), attempt: 0, reached: true, preset: true });
+  if (!auto && preset === lo + "-" + hi && within(api("getPlaybackQuality"))) {
+    send("quality", { requested: hi, min: lo, ...qualityReport(), attempt: 0, reached: true, preset: true });
     return;
   }
   const request = (both) => {
     try {
       // "auto" hands the choice back to YouTube's own adaptive logic.
-      if (q === "auto") {
+      if (auto) {
         api("setPlaybackQualityRange", "auto");
         api("setPlaybackQuality", "auto");
       } else {
-        api("setPlaybackQualityRange", q, q);
-        if (both || typeof p.setPlaybackQualityRange !== "function") api("setPlaybackQuality", q);
+        api("setPlaybackQualityRange", lo, hi);
+        if (fixed && (both || typeof p.setPlaybackQualityRange !== "function")) api("setPlaybackQuality", hi);
       }
     } catch (e) {
       send("quality", { ok: false, error: String(e) });
@@ -409,8 +435,8 @@ function setQuality(q) {
   const check = (attempt) => setTimeout(() => {
     if (token !== qualityToken) return;
     const report = qualityReport();
-    const reached = q === "auto" || report.actual === q || (report.available.length > 0 && !report.available.includes(q));
-    send("quality", { requested: q, ...report, attempt, reached });
+    const reached = auto || within(report.actual);
+    send("quality", { requested: hi, min: lo, ...report, attempt, reached });
     if (!reached && attempt < 3) {
       request(true);
       check(attempt + 1);
@@ -507,7 +533,7 @@ port.onMessage.addListener((msg) => {
     // Live streams: back to the live edge (YouTube's own call, as its "Live" button).
     case "seekLive": api("seekToLiveHead"); break;
     case "speed": if (v) v.playbackRate = msg.rate; break;
-    case "quality": setQuality(msg.q); break;
+    case "quality": setQuality(msg.q, msg.min); break;
     case "isolate": setIsolation(msg.on); break;
     case "viewport": keepInPlace(msg.reason || "app", true); break;
     case "stats": send("stats", { stats: readStats() }); break;

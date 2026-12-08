@@ -1099,6 +1099,33 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   shows what YouTube plays, but it was read only once, 2.5 s after a change, and YouTube's
   Auto climbs slowly (it plays out what it has loaded first). The adapter now reports the
   playing quality again after every change of the video's size.
+- **2026-12-08 — Video quality: two maximums and an Auto switch (owner's design).** Before,
+  one setting was "Auto or a quality", with a limit for mobile data on top. Now there are two
+  highest qualities, one for mobile data and one for all other networks, and a switch "Auto".
+  Auto off: the highest quality of the network in use is played as a fixed quality and a
+  change switches at once, as before. Auto on: YouTube chooses by itself up to it
+  (`setPlaybackQualityRange(lowest, highest)`), so it changes without a break. The player's
+  menu has the Auto switch and sets the highest quality of the network in use. Old settings
+  are taken over: "Auto" stays Auto with 2160p as the highest, a fixed quality stays fixed,
+  and mobile data gets the lower of the old limit and the old choice. A highest quality above
+  what a video offers means the highest it offers (the adapter looks it up).
+  The rules are one state machine (`QualityState`, owner's request), which replaces the flags
+  spread over the player: Foreground, Away (out of sight under 30 s: nothing changes),
+  Background (Auto: 144p to 240p; fixed: 144p) and Returning (back with Auto: for up to 15 s
+  the quality seen before leaving is the lower limit too, so YouTube goes up at once instead
+  of first playing what it loaded in low quality; the owner asked for a faster way up). Making
+  it explicit showed two faults, both fixed: a change of network (Wi-Fi to mobile data) was
+  only noticed at the next other quality event, and a choice made while a video was still
+  loading could be lost ("automatic" and "nothing sent yet" were the same value). Not yet
+  known from a device: whether the lower limit on returning causes a short break, as a fixed
+  switch does; the log shows every change of place and every request.
+- **2026-12-08 — Notifications and pausing (owner: "notifications no longer pause").** No
+  change was found in the code: it has paused for a sound that takes the audio focus (a
+  call, voice typing, some messengers) since 2026-11-25 and never for a sound that only asks
+  others to be quieter (most notification sounds; Android lowers the volume). One gap was
+  found: if Android refused the focus request, nothing paused the video until the next
+  start. The request is now repeated while the video plays, and every request and change is
+  in the log, so the owner's next log tells which case it is.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

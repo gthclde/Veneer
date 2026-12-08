@@ -59,12 +59,15 @@ class SampleWorld(context: Context, fixtures: Boolean = false) {
     val adapterUpdates = AdapterUpdates(context.filesDir, settings, bundledVersion = 1)
     /** The device's network, for the offline player (issue #81). */
     val online = MutableStateFlow(true)
+
+    /** Mobile data or not, for the quality menu. */
+    val metered = MutableStateFlow(false)
     val refresher = FeedRefresher(subscriptions, http, includeShorts = { false })
     val player = PlayerController(
         GeckoHost(context, adapterScript = { error("no adapter in screenshots") }, start = false),
         history,
         settings,
-        isMetered = { false },
+        metered = metered,
         online = online,
     )
 

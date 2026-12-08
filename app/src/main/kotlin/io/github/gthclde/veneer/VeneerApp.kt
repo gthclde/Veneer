@@ -72,14 +72,14 @@ class VeneerApp : Application() {
     }
     val gecko: GeckoHost by lazy { GeckoHost(this, adapterScript = { adapterUpdates.current() }) }
     val player: PlayerController by lazy {
-        val connectivity = getSystemService(ConnectivityManager::class.java)
+        val network = NetworkWatch(getSystemService(ConnectivityManager::class.java))
         PlayerController(
             gecko,
             history,
             settings,
-            isMetered = { connectivity.isActiveNetworkMetered },
+            metered = network.metered,
             processCpu = ProcessCpu(this),
-            online = NetworkWatch(connectivity).online,
+            online = network.online,
         )
             .also { controller ->
                 audioFocus = AudioFocusKeeper(this, controller)

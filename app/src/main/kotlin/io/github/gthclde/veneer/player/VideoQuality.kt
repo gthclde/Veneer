@@ -15,8 +15,8 @@ enum class VideoQuality(val youtubeName: String, val height: Int) {
     val label get() = "${height}p"
 
     companion object {
-        /** Offered in the player's quality menu (besides "Auto"). */
-        val menu = listOf(P1080, P720, P480, P360, P240, P144)
+        val highest = P2160
+        val lowest = P144
 
         fun fromName(name: String?): VideoQuality? = entries.firstOrNull { it.name == name }
 
@@ -25,17 +25,5 @@ enum class VideoQuality(val youtubeName: String, val height: Int) {
 
         /** "720p" for YouTube's "hd720", or null when unknown. */
         fun labelOf(youtubeName: String?): String? = entries.firstOrNull { it.youtubeName == youtubeName }?.label
-
-        /**
-         * The quality to ask YouTube for, or null for YouTube's automatic choice:
-         * - in the background only the lowest (video is not visible, audio stays the same, Q9),
-         * - otherwise the lower of the user's choice and the mobile-data cap (data saver).
-         */
-        fun effective(userChoice: VideoQuality?, background: Boolean, meteredCap: VideoQuality?): VideoQuality? = when {
-            background -> P144
-            userChoice == null -> meteredCap
-            meteredCap == null -> userChoice
-            else -> if (userChoice.height <= meteredCap.height) userChoice else meteredCap
-        }
     }
 }

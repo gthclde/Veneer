@@ -121,7 +121,7 @@ class PlaySession(
      * [quality]: the quality to start at (issue #90), set before YouTube picks its first stream;
      * null leaves YouTube's automatic choice.
      */
-    fun open(startSeconds: Long?, audio: String?, quality: VideoQuality?) {
+    fun open(startSeconds: Long?, audio: String?, quality: QualityTarget?) {
         gecko.open(host.runtime)
         gecko.setActive(true)
         gecko.loadUri(watchUrl(videoId, startSeconds, audio, quality))
@@ -146,7 +146,11 @@ class PlaySession(
     /** Live streams: back to the live edge. */
     fun seekLive() = command("seekLive")
     fun setRate(rate: Float) = command("speed") { put("rate", rate.toDouble()) }
-    fun setQuality(quality: String) = command("quality") { put("q", quality) }
+    /** "q" is the highest and "min" the lowest quality wanted; adapters before 0.36 know only "q". */
+    fun setQuality(target: QualityTarget) = command("quality") {
+        put("q", target.max.youtubeName)
+        put("min", target.min.youtubeName)
+    }
 
     /** Subtitles in [lang] ("asr" [kind] for generated ones), or off with null. */
     fun setCaptions(lang: String?, kind: String?) = command("captions") {
@@ -289,9 +293,9 @@ class PlaySession(
 }
 
 /** The watch page with the adapter's settings in the fragment (read by content.js, `launch`). */
-internal fun watchUrl(videoId: String, startSeconds: Long?, audio: String?, quality: VideoQuality?): String {
+internal fun watchUrl(videoId: String, startSeconds: Long?, audio: String?, quality: QualityTarget?): String {
     val start = startSeconds?.takeIf { it > 0 }?.let { "&t=${it}s" }.orEmpty()
-    val options = listOfNotNull(audio?.let { "audio:$it" }, quality?.let { "quality:${it.youtubeName}" })
+    val options = listOfNotNull(audio?.let { "audio:$it" }, quality?.let { "quality:${it.max.youtubeName}" }, quality?.takeUnless { it.fixed }?.let { "qualitymin:${it.min.youtubeName}" })
     val fragment = if (options.isEmpty()) "" else "#veneer=" + options.joinToString(",")
     return "https://www.youtube.com/watch?v=$videoId$start$fragment"
 }

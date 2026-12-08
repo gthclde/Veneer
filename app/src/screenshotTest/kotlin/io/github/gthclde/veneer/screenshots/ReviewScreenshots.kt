@@ -16,6 +16,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.longClick
 import io.github.gthclde.veneer.R
+import io.github.gthclde.veneer.player.VideoQuality
 import io.github.gthclde.veneer.ui.toEntity
 import kotlinx.coroutines.runBlocking
 import io.github.gthclde.veneer.adapter.AdapterUpdates
@@ -102,6 +103,43 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         compose.onNodeWithText("How the backyard", substring = true).performTouchInput { longClick(Offset(60f, 10f)) }
         settle()
         capture(dir, "42_player_description_selected")
+    }
+
+    /** The quality menu with Auto: YouTube chooses, up to the highest quality picked. */
+    @Test fun playerQualityAuto() {
+        val world = world()
+        openQualityMenu(world, playing = VideoQuality.P720)
+        capture(dir, "43_player_quality_auto")
+    }
+
+    /** Auto off on mobile data: the mobile maximum is what plays. */
+    @Test fun playerQualityFixedOnMobileData() {
+        val world = world()
+        world.metered.value = true
+        world.player.setQualityAuto(false)
+        world.player.setQualityMax(VideoQuality.P480)
+        openQualityMenu(world, playing = VideoQuality.P480)
+        capture(dir, "44_player_quality_fixed_mobile")
+    }
+
+    private fun openQualityMenu(world: SampleWorld, playing: VideoQuality) {
+        play(world)
+        val state = world.player.state.value
+        world.player.showForScreenshot(
+            state.copy(
+                qualityAuto = world.settings.qualityAuto,
+                qualityMax = if (world.metered.value) world.settings.maxQualityMobile else world.settings.maxQuality,
+                qualityOnMobile = world.metered.value,
+                playingQuality = playing.label,
+                playingLevel = playing,
+                availableQualities = VideoQuality.entries.filter { it.height <= 1080 },
+            ),
+        )
+        show(world)
+        settle()
+        revealControls()
+        compose.onNodeWithText(playing.label, substring = true).performClick()
+        compose.mainClock.advanceTimeBy(500)
     }
 
     @Test fun playerScrolled() {
