@@ -523,11 +523,53 @@ function seek(to) {
   });
 }
 
+// Pause and play without a tick, for the same reason (owner's report: a crackle each time a
+// notification paused the video and it went on): the sound fades out before the pause and in
+// after the start.
+let wantPaused = false;
+function pauseNow() {
+  if (player()) api("pauseVideo"); else video()?.pause();
+}
+function pauseSoftly() {
+  wantPaused = true;
+  const v = video();
+  if (!v || v.paused || v.muted || (fadeBase === null && v.volume === 0)) return pauseNow();
+  const token = ++fadeToken;
+  if (fadeBase === null) fadeBase = v.volume;
+  const base = fadeBase;
+  rampVolume(v, v.volume, 0, FADE_OUT_MS, token).then((faded) => {
+    // A seek in between took the fade over: the pause still counts, unless play came.
+    if (wantPaused) pauseNow();
+    if (!faded) return;
+    v.volume = base;
+    fadeBase = null;
+  });
+}
+function playSoftly() {
+  wantPaused = false;
+  const v = video();
+  if (!v || !v.paused || v.muted || (fadeBase === null && v.volume === 0)) return play();
+  const token = ++fadeToken;
+  if (fadeBase === null) fadeBase = v.volume;
+  const base = fadeBase;
+  const restore = () => {
+    if (token !== fadeToken || fadeBase === null) return;
+    v.volume = base;
+    fadeBase = null;
+  };
+  setTimeout(restore, 3000);
+  v.volume = 0.001;
+  v.addEventListener("playing", () => {
+    rampVolume(v, 0, base, FADE_IN_MS, token).then((done) => { if (done) restore(); });
+  }, { once: true });
+  play();
+}
+
 port.onMessage.addListener((msg) => {
   const v = video();
   switch (msg.cmd) {
-    case "play": play(); break;
-    case "pause": if (player()) api("pauseVideo"); else v?.pause(); break;
+    case "play": playSoftly(); break;
+    case "pause": pauseSoftly(); break;
     case "seek": seek(msg.to); break;
     case "seekBy": if (v) seek(v.currentTime + msg.by); break;
     // Live streams: back to the live edge (YouTube's own call, as its "Live" button).

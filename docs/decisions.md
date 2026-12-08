@@ -1119,6 +1119,9 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   loading could be lost ("automatic" and "nothing sent yet" were the same value). Not yet
   known from a device: whether the lower limit on returning causes a short break, as a fixed
   switch does; the log shows every change of place and every request.
+- **2026-12-08 — Pause and play fade the sound (owner: a crackle after each notification).**
+  The adapter fades the volume out over 70 ms before a pause and in over 100 ms after a
+  start, as it already did around seeks. For every pause and play sent by the app.
 - **2026-12-08 — Lowering the quality in the background is a setting (owner's request).**
   "Lower video quality in the background", on by default, in Settings under Playback. Off:
   the background asks for the same as the foreground. It is a flag of the quality state
