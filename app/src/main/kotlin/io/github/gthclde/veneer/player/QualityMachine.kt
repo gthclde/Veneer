@@ -33,7 +33,9 @@ data class QualityTarget(val min: VideoQuality, val max: VideoQuality) {
  *   ([lowerInBackground]): then the background asks for the same as the foreground.
  * - [Place.Returning]: back from the background with Auto. YouTube's own way up is slow (it
  *   first plays what it loaded in low quality), so for a moment the quality seen before
- *   leaving is the lower limit as well. It ends when that quality plays, or after a while.
+ *   leaving is the lower limit as well (one step lower where it would meet the maximum: a
+ *   fixed quality makes YouTube load again, with a short break). It ends when that quality
+ *   plays, or after a while.
  *
  * [applied] is what the page now open was last asked for; [pending] is what has to be sent.
  */
@@ -55,7 +57,10 @@ data class QualityState(
         data object Foreground : Place
         data object Away : Place
         data object Background : Place
-        data class Returning(val floor: VideoQuality) : Place
+        data class Returning(val floor: VideoQuality) : Place {
+            /** The quality that ends the return: the one seen before, at most [max]. */
+            fun reached(max: VideoQuality) = minOf(floor, max, compareBy { it.height })
+        }
     }
 
     sealed interface Event {
@@ -98,7 +103,13 @@ data class QualityState(
                 } else {
                     QualityTarget.fixed(VideoQuality.lowest)
                 }
-            is Place.Returning -> QualityTarget(minOf(place.floor, max, compareBy { it.height }), max)
+            is Place.Returning -> {
+                // Never a fixed quality: YouTube would load the stream again, with a short
+                // break (owner's log, 2026-12-08). Where the lower limit would meet the
+                // maximum it is one step lower, so YouTube still chooses.
+                val wanted = place.reached(max)
+                QualityTarget(if (wanted == max) max.below() else wanted, max)
+            }
             Place.Foreground, Place.Away -> foregroundTarget
         }
 
@@ -133,7 +144,7 @@ data class QualityState(
         Event.VideoStarted -> copy(pageReady = true)
         is Event.Playing -> when (place) {
             Place.Foreground -> copy(seen = event.quality)
-            is Place.Returning -> if (event.quality.height >= target.min.height) copy(place = Place.Foreground, seen = event.quality) else this
+            is Place.Returning -> if (event.quality.height >= place.reached(max).height) copy(place = Place.Foreground, seen = event.quality) else this
             Place.Away, Place.Background -> this
         }
         Event.ReturnOver -> settled()

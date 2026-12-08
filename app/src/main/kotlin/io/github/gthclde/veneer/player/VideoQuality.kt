@@ -14,6 +14,9 @@ enum class VideoQuality(val youtubeName: String, val height: Int) {
 
     val label get() = "${height}p"
 
+    /** The next lower step, or this one when it is the lowest. */
+    fun below(): VideoQuality = entries.getOrElse(ordinal + 1) { this }
+
     companion object {
         val highest = P2160
         val lowest = P144

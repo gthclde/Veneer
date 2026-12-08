@@ -119,7 +119,17 @@ class QualityMachineTest {
     fun theLowerLimitNeverLiesAboveTheMaximum() {
         val returning = playing(auto = true, max = VideoQuality.P1080)
             .after(Event.Playing(VideoQuality.P1080), Event.AppHidden, Event.AwayLong, Event.MaxSet(false, VideoQuality.P480), Event.AppShown)
-        assertEquals(QualityTarget.fixed(VideoQuality.P480), returning.target)
+        // Not a fixed quality (YouTube would load again): one step of room below the maximum.
+        assertEquals(QualityTarget(VideoQuality.P360, VideoQuality.P480), returning.target)
+        assertEquals(Place.Foreground, returning.reduce(Event.Playing(VideoQuality.P480)).place)
+        assertEquals(returning.place, returning.reduce(Event.Playing(VideoQuality.P360)).place)
+    }
+
+    @Test
+    fun comingBackAtTheMaximumLeavesYouTubeAChoice() {
+        val returning = playing(auto = true, max = VideoQuality.P480)
+            .after(Event.Playing(VideoQuality.P480), Event.AppHidden, Event.AwayLong, Event.AppShown)
+        assertEquals(QualityTarget(VideoQuality.P360, VideoQuality.P480), returning.pending)
     }
 
     @Test

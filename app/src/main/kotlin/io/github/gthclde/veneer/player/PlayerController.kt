@@ -932,7 +932,7 @@ class PlayerController(
         private const val PIP_EXIT_SECOND_CHECK_MS = 1_200L
         /** How long the app is away before the video drops to the lowest step (issue #9). */
         private const val BACKGROUND_QUALITY_DELAY_MS = 30_000L
-        private const val RETURN_FLOOR_MS = 15_000L
+        private const val RETURN_FLOOR_MS = 60_000L
         private const val FIRST_CPU_LOG_MS = 30_000L
         private const val FALLBACK_AFTER_MS = 15_000L
         private const val PLAY_WATCHDOG_MS = 5_000L
