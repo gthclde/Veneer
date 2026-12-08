@@ -169,6 +169,7 @@ class PlayerController(
         maxUnmetered = settings.maxQuality,
         maxMetered = settings.maxQualityMobile,
         metered = metered.value,
+        lowerInBackground = settings.lowerQualityInBackground,
     )
     private var awayJob: Job? = null
     private var returnJob: Job? = null
@@ -397,6 +398,12 @@ class PlayerController(
     fun setQualityAuto(on: Boolean) {
         settings.qualityAuto = on
         onQuality(QualityState.Event.AutoSet(on))
+    }
+
+    /** Whether the quality goes down after a while in the background. */
+    fun setLowerQualityInBackground(on: Boolean) {
+        settings.lowerQualityInBackground = on
+        onQuality(QualityState.Event.LowerInBackgroundSet(on))
     }
 
     /**

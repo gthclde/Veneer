@@ -229,6 +229,8 @@
     <string name="settings_video_quality">Höchste Videoqualität</string>
     <string name="settings_video_quality_hint">Im WLAN und in anderen Netzen ohne Datenlimit. Auch im Player einstellbar. Die Tonqualität wird nie gesenkt.</string>
     <string name="settings_mobile_quality">Höchste Videoqualität bei mobilen Daten</string>
+    <string name="settings_quality_background">Videoqualität im Hintergrund senken</string>
+    <string name="settings_quality_background_hint">Nach 30 Sekunden, in denen die App nicht zu sehen ist. Spart Daten und Akku; der Ton bleibt gleich.</string>
     <string name="settings_mobile_quality_hint">Datensparen: gilt bei getakteten Verbindungen.</string>
     <string name="settings_search">Suche</string>
     <string name="settings_remote_suggestions">Vorschläge von YouTube</string>

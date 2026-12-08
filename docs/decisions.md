@@ -1119,6 +1119,12 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   loading could be lost ("automatic" and "nothing sent yet" were the same value). Not yet
   known from a device: whether the lower limit on returning causes a short break, as a fixed
   switch does; the log shows every change of place and every request.
+- **2026-12-08 — Lowering the quality in the background is a setting (owner's request).**
+  "Lower video quality in the background", on by default, in Settings under Playback. Off:
+  the background asks for the same as the foreground. It is a flag of the quality state
+  machine. Play and pause that come from the system's side (notification, lock screen,
+  headset, car) are now in the log, to find out who resumes a video the owner paused (seen
+  in the car after voice typing).
 - **2026-12-08 — Notifications and pausing (owner: "notifications no longer pause").** No
   change was found in the code: it has paused for a sound that takes the audio focus (a
   call, voice typing, some messengers) since 2026-11-25 and never for a sound that only asks

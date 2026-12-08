@@ -149,6 +149,17 @@ class QualityMachineTest {
     }
 
     @Test
+    fun theBackgroundCanKeepTheQuality() {
+        val background = playing(auto = true).after(Event.LowerInBackgroundSet(false), Event.Playing(VideoQuality.P720), Event.AppHidden, Event.AwayLong)
+        assertEquals(Place.Background, background.place)
+        assertNull(background.pending)
+        // Nothing was lowered, so coming back needs no lower limit.
+        assertEquals(Place.Foreground, background.reduce(Event.AppShown).place)
+        // Switched on while in the background: lowered at once.
+        assertEquals(QualityTarget(lowest, VideoQuality.P240), background.reduce(Event.LowerInBackgroundSet(true)).pending)
+    }
+
+    @Test
     fun timersThatComeLateDoNothing() {
         val state = playing(auto = true)
         assertEquals(state, state.reduce(Event.AwayLong))

@@ -29,7 +29,8 @@ data class QualityTarget(val min: VideoQuality, val max: VideoQuality) {
  *   another app switches nothing (issue #9).
  * - [Place.Background]: after a while away, or a video that was opened while away. Nobody sees
  *   the picture: Auto chooses among the lowest steps, a fixed quality becomes the lowest step
- *   (brainstorm Q9; the sound is never lowered).
+ *   (brainstorm Q9; the sound is never lowered). The user can switch this off
+ *   ([lowerInBackground]): then the background asks for the same as the foreground.
  * - [Place.Returning]: back from the background with Auto. YouTube's own way up is slow (it
  *   first plays what it loaded in low quality), so for a moment the quality seen before
  *   leaving is the lower limit as well. It ends when that quality plays, or after a while.
@@ -41,6 +42,8 @@ data class QualityState(
     val maxUnmetered: VideoQuality = VideoQuality.highest,
     val maxMetered: VideoQuality = VideoQuality.highest,
     val metered: Boolean = false,
+    /** The user's setting: lower the quality in the background (default) or leave it. */
+    val lowerInBackground: Boolean = true,
     val place: Place = Place.Foreground,
     /** The page's video has started, so the page takes quality requests. */
     val pageReady: Boolean = false,
@@ -59,6 +62,7 @@ data class QualityState(
         data class AutoSet(val on: Boolean) : Event
         data class MaxSet(val metered: Boolean, val quality: VideoQuality) : Event
         data class NetworkChanged(val metered: Boolean) : Event
+        data class LowerInBackgroundSet(val on: Boolean) : Event
         data object AppHidden : Event
         data object AppShown : Event
 
@@ -87,10 +91,18 @@ data class QualityState(
     val target: QualityTarget
         get() = when (place) {
             Place.Background ->
-                if (auto) QualityTarget(VideoQuality.lowest, minOf(max, BACKGROUND_AUTO_MAX, compareBy { it.height })) else QualityTarget.fixed(VideoQuality.lowest)
+                if (!lowerInBackground) {
+                    foregroundTarget
+                } else if (auto) {
+                    QualityTarget(VideoQuality.lowest, minOf(max, BACKGROUND_AUTO_MAX, compareBy { it.height }))
+                } else {
+                    QualityTarget.fixed(VideoQuality.lowest)
+                }
             is Place.Returning -> QualityTarget(minOf(place.floor, max, compareBy { it.height }), max)
-            Place.Foreground, Place.Away -> if (auto) QualityTarget(VideoQuality.lowest, max) else QualityTarget.fixed(max)
+            Place.Foreground, Place.Away -> foregroundTarget
         }
+
+    private val foregroundTarget get() = if (auto) QualityTarget(VideoQuality.lowest, max) else QualityTarget.fixed(max)
 
     /** What the page has to be asked for now, or null when it already was (or cannot be yet). */
     val pending: QualityTarget? get() = target.takeIf { pageReady && it != applied }
@@ -99,6 +111,7 @@ data class QualityState(
         // A new choice is the user's word: no lower limit from before stands against it.
         is Event.AutoSet -> copy(auto = event.on).settled()
         is Event.MaxSet -> (if (event.metered) copy(maxMetered = event.quality) else copy(maxUnmetered = event.quality)).settled()
+        is Event.LowerInBackgroundSet -> copy(lowerInBackground = event.on)
         is Event.NetworkChanged -> if (event.metered == metered) this else copy(metered = event.metered).settled()
         Event.AppHidden -> when (place) {
             Place.Foreground, is Place.Returning -> copy(place = Place.Away)
@@ -108,7 +121,7 @@ data class QualityState(
         Event.AppShown -> when (place) {
             Place.Away -> copy(place = Place.Foreground)
             Place.Background -> {
-                val floor = seen?.takeIf { auto && pageReady && it.height > VideoQuality.lowest.height }
+                val floor = seen?.takeIf { auto && lowerInBackground && pageReady && it.height > VideoQuality.lowest.height }
                 copy(place = if (floor != null) Place.Returning(floor) else Place.Foreground)
             }
             Place.Foreground, is Place.Returning -> this
