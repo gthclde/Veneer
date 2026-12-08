@@ -13,7 +13,9 @@ import io.github.gthclde.veneer.player.Phase
 import io.github.gthclde.veneer.player.PlayerController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -25,6 +27,14 @@ import kotlinx.coroutines.launch
  * - another app takes it for good (music player): pause;
  * - headphones are unplugged ("becoming noisy"): pause.
  * Each of these goes on a little earlier when playback goes on again (issue #21).
+ *
+ * A sound that only asks the others to be quieter (most notification sounds) does not pause:
+ * Android lowers the volume by itself.
+ *
+ * Android only tells the app that holds the focus. If the request is refused (Android 15
+ * refuses an app that is neither on screen nor running a playback service at that moment),
+ * it is asked again while the video plays; before, nothing paused the video until the next
+ * start. Every request and every change is in the log.
  */
 class AudioFocusKeeper(context: Context, private val player: PlayerController) {
     private val appContext = context.applicationContext
@@ -32,6 +42,7 @@ class AudioFocusKeeper(context: Context, private val player: PlayerController) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var held = false
     private var resumeOnGain = false
+    private var retry: Job? = null
 
     private val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
         .setAudioAttributes(
@@ -72,11 +83,21 @@ class AudioFocusKeeper(context: Context, private val player: PlayerController) {
 
     private fun acquire() {
         if (held) return
-        held = audio.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        val result = audio.requestAudioFocus(request)
+        held = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
         resumeOnGain = false
+        DebugLog.add("audio focus requested: ${if (held) "granted" else "refused ($result)"}")
+        retry?.cancel()
+        if (!held) {
+            retry = scope.launch {
+                delay(RETRY_MS)
+                if (player.state.value.isPlaying) acquire()
+            }
+        }
     }
 
     private fun release() {
+        retry?.cancel()
         if (!held) return
         audio.abandonAudioFocusRequest(request)
         held = false
@@ -85,6 +106,7 @@ class AudioFocusKeeper(context: Context, private val player: PlayerController) {
 
     private fun onFocusChange(change: Int) {
         when (change) {
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> DebugLog.add("audio focus: another sound, Android lowers the volume")
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
                 resumeOnGain = player.state.value.isPlaying
                 player.pauseForInterruption("audio focus lost for a moment (resume later=$resumeOnGain)")
@@ -95,13 +117,14 @@ class AudioFocusKeeper(context: Context, private val player: PlayerController) {
                 player.pauseForInterruption("audio focus lost")
             }
             AudioManager.AUDIOFOCUS_GAIN -> {
-                if (resumeOnGain) {
-                    DebugLog.add("audio focus back: resume")
-                    player.play()
-                }
+                DebugLog.add("audio focus back${if (resumeOnGain) ": resume" else ""}")
+                if (resumeOnGain) player.play()
                 resumeOnGain = false
             }
-            // AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK: Android lowers the volume by itself.
         }
+    }
+
+    private companion object {
+        const val RETRY_MS = 3_000L
     }
 }
