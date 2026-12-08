@@ -28,8 +28,10 @@ import kotlinx.coroutines.launch
  * - headphones are unplugged ("becoming noisy"): pause.
  * Each of these goes on a little earlier when playback goes on again (issue #21).
  *
- * A sound that only asks the others to be quieter (most notification sounds) does not pause:
- * Android lowers the volume by itself.
+ * A sound that only asks the others to be quieter (most notification sounds) pauses as well,
+ * and playback goes on when it is over: Android would lower the volume by itself, but it does
+ * not reach Gecko's sound (owner's log, 2026-12-08: the notification played over the video at
+ * full volume).
  *
  * Android only tells the app that holds the focus. If the request is refused (Android 15
  * refuses an app that is neither on screen nor running a playback service at that moment),
@@ -106,10 +108,11 @@ class AudioFocusKeeper(context: Context, private val player: PlayerController) {
 
     private fun onFocusChange(change: Int) {
         when (change) {
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> DebugLog.add("audio focus: another sound, Android lowers the volume")
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
-                resumeOnGain = player.state.value.isPlaying
-                player.pauseForInterruption("audio focus lost for a moment (resume later=$resumeOnGain)")
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                // Asked again while already paused for one: still resume afterwards.
+                resumeOnGain = resumeOnGain || player.state.value.isPlaying
+                val kind = if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) "lost for a moment" else "another sound asks for quiet"
+                player.pauseForInterruption("audio focus $kind (resume later=$resumeOnGain)")
             }
             AudioManager.AUDIOFOCUS_LOSS -> {
                 held = false

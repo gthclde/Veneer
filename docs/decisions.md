@@ -1126,6 +1126,10 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   found: if Android refused the focus request, nothing paused the video until the next
   start. The request is now repeated while the video plays, and every request and change is
   in the log, so the owner's next log tells which case it is.
+  The owner's log then showed the case: the notification asked only for quiet
+  (`AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK`), and Android's own lowering of the volume does not
+  reach Gecko's sound, so it played over the video. Such a sound now pauses like the others
+  and playback goes on, 2 s earlier, when it is over.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
