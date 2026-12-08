@@ -11,6 +11,7 @@ import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import io.github.gthclde.veneer.diagnostics.DebugLog
 import io.github.gthclde.veneer.player.QueueItem
 
 /** What the Gecko player is doing right now, as far as the app knows. */
@@ -100,6 +101,9 @@ class GeckoBridgePlayer(looper: Looper, private val commands: PlayerCommands) : 
     }
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
+        // From the system's side (notification, lock screen, headset, car): in the log, so a
+        // play nobody pressed can be told from the app's own.
+        DebugLog.add("system controls: ${if (playWhenReady) "play" else "pause"}")
         if (playWhenReady) commands.play() else commands.pause()
         snapshot = snapshot.copy(playing = playWhenReady)
         return Futures.immediateVoidFuture()

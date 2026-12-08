@@ -121,7 +121,7 @@ class PlaySession(
      * [quality]: the quality to start at (issue #90), set before YouTube picks its first stream;
      * null leaves YouTube's automatic choice.
      */
-    fun open(startSeconds: Long?, audio: String?, quality: VideoQuality?) {
+    fun open(startSeconds: Long?, audio: String?, quality: QualityTarget?) {
         gecko.open(host.runtime)
         gecko.setActive(true)
         gecko.loadUri(watchUrl(videoId, startSeconds, audio, quality))
@@ -146,7 +146,11 @@ class PlaySession(
     /** Live streams: back to the live edge. */
     fun seekLive() = command("seekLive")
     fun setRate(rate: Float) = command("speed") { put("rate", rate.toDouble()) }
-    fun setQuality(quality: String) = command("quality") { put("q", quality) }
+    /** "q" is the highest and "min" the lowest quality wanted; adapters before 0.36 know only "q". */
+    fun setQuality(target: QualityTarget) = command("quality") {
+        put("q", target.max.youtubeName)
+        put("min", target.min.youtubeName)
+    }
 
     /** Subtitles in [lang] ("asr" [kind] for generated ones), or off with null. */
     fun setCaptions(lang: String?, kind: String?) = command("captions") {
@@ -213,9 +217,15 @@ class PlaySession(
                 if (msg.has("actual")) {
                     val actual = msg.stringOrNull("actual")
                     val names = msg.optJSONArray("available")?.let { list -> (0 until list.length()).map { list.optString(it) } }.orEmpty()
+                    // YouTube's own answer names what it is loading, which can be a minute
+                    // ahead of the picture (owner's report: "1080p" over a blurry picture).
+                    // The size of the picture says what is on screen.
+                    val loading = VideoQuality.fromYoutubeName(actual)
+                    val shown = VideoQuality.ofPicture(msg.optInt("w"), msg.optInt("h")) ?: loading
                     PageEvent.QualityPlaying(
-                        label = msg.stringOrNull("label") ?: VideoQuality.labelOf(actual),
-                        level = VideoQuality.fromYoutubeName(actual),
+                        // YouTube's label says more ("1080p60"), so it is kept where it fits.
+                        label = msg.stringOrNull("label").takeIf { shown == loading } ?: shown?.label,
+                        level = shown,
                         available = names.mapNotNull(VideoQuality::fromYoutubeName),
                     )
                 } else {
@@ -289,9 +299,9 @@ class PlaySession(
 }
 
 /** The watch page with the adapter's settings in the fragment (read by content.js, `launch`). */
-internal fun watchUrl(videoId: String, startSeconds: Long?, audio: String?, quality: VideoQuality?): String {
+internal fun watchUrl(videoId: String, startSeconds: Long?, audio: String?, quality: QualityTarget?): String {
     val start = startSeconds?.takeIf { it > 0 }?.let { "&t=${it}s" }.orEmpty()
-    val options = listOfNotNull(audio?.let { "audio:$it" }, quality?.let { "quality:${it.youtubeName}" })
+    val options = listOfNotNull(audio?.let { "audio:$it" }, quality?.let { "quality:${it.max.youtubeName}" }, quality?.takeUnless { it.fixed }?.let { "qualitymin:${it.min.youtubeName}" })
     val fragment = if (options.isEmpty()) "" else "#veneer=" + options.joinToString(",")
     return "https://www.youtube.com/watch?v=$videoId$start$fragment"
 }

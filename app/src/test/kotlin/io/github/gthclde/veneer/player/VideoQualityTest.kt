@@ -6,22 +6,16 @@ import org.junit.Test
 
 class VideoQualityTest {
     @Test
-    fun backgroundAlwaysLowest() {
-        assertEquals(VideoQuality.P144, VideoQuality.effective(VideoQuality.P1080, background = true, meteredCap = null))
-        assertEquals(VideoQuality.P144, VideoQuality.effective(null, background = true, meteredCap = VideoQuality.P480))
-    }
-
-    @Test
-    fun automaticUnlessCapped() {
-        assertNull(VideoQuality.effective(null, background = false, meteredCap = null))
-        assertEquals(VideoQuality.P480, VideoQuality.effective(null, background = false, meteredCap = VideoQuality.P480))
-    }
-
-    @Test
-    fun lowerOfChoiceAndCap() {
-        assertEquals(VideoQuality.P480, VideoQuality.effective(VideoQuality.P1080, background = false, meteredCap = VideoQuality.P480))
-        assertEquals(VideoQuality.P240, VideoQuality.effective(VideoQuality.P240, background = false, meteredCap = VideoQuality.P480))
-        assertEquals(VideoQuality.P720, VideoQuality.effective(VideoQuality.P720, background = false, meteredCap = null))
+    fun pictureSizeTellsTheQualityOnScreen() {
+        assertEquals(VideoQuality.P480, VideoQuality.ofPicture(854, 480))
+        assertEquals(VideoQuality.P240, VideoQuality.ofPicture(426, 240))
+        assertEquals(VideoQuality.P1080, VideoQuality.ofPicture(1920, 1080))
+        // Wide film: 1080p's width, less height.
+        assertEquals(VideoQuality.P1080, VideoQuality.ofPicture(1920, 800))
+        // Vertical.
+        assertEquals(VideoQuality.P720, VideoQuality.ofPicture(720, 1280))
+        assertEquals(VideoQuality.P2160, VideoQuality.ofPicture(7680, 4320))
+        assertNull(VideoQuality.ofPicture(0, 0))
     }
 
     @Test
@@ -37,9 +31,13 @@ class VideoQualityTest {
         // Issue #90: the adapter presets it before YouTube picks its first stream.
         assertEquals(
             "https://www.youtube.com/watch?v=abc&t=95s#veneer=audio:original+de,quality:hd720",
-            watchUrl("abc", 95, "original+de", VideoQuality.P720),
+            watchUrl("abc", 95, "original+de", QualityTarget.fixed(VideoQuality.P720)),
         )
-        assertEquals("https://www.youtube.com/watch?v=abc#veneer=quality:tiny", watchUrl("abc", 0, null, VideoQuality.P144))
+        // With Auto the lowest quality goes along: YouTube chooses between the two.
+        assertEquals(
+            "https://www.youtube.com/watch?v=abc#veneer=quality:hd720,qualitymin:tiny",
+            watchUrl("abc", 0, null, QualityTarget(VideoQuality.P144, VideoQuality.P720)),
+        )
         assertEquals("https://www.youtube.com/watch?v=abc", watchUrl("abc", null, null, null))
     }
 

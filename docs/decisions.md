@@ -1099,6 +1099,58 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   shows what YouTube plays, but it was read only once, 2.5 s after a change, and YouTube's
   Auto climbs slowly (it plays out what it has loaded first). The adapter now reports the
   playing quality again after every change of the video's size.
+- **2026-12-08 — Video quality: two maximums and an Auto switch (owner's design).** Before,
+  one setting was "Auto or a quality", with a limit for mobile data on top. Now there are two
+  highest qualities, one for mobile data and one for all other networks, and a switch "Auto".
+  Auto off: the highest quality of the network in use is played as a fixed quality and a
+  change switches at once, as before. Auto on: YouTube chooses by itself up to it
+  (`setPlaybackQualityRange(lowest, highest)`), so it changes without a break. The player's
+  menu has the Auto switch and sets the highest quality of the network in use. Old settings
+  are taken over: "Auto" stays Auto with 2160p as the highest, a fixed quality stays fixed,
+  and mobile data gets the lower of the old limit and the old choice. A highest quality above
+  what a video offers means the highest it offers (the adapter looks it up).
+  The rules are one state machine (`QualityState`, owner's request), which replaces the flags
+  spread over the player: Foreground, Away (out of sight under 30 s: nothing changes),
+  Background (Auto: 144p to 240p; fixed: 144p) and Returning (back with Auto: for up to 15 s
+  the quality seen before leaving is the lower limit too, so YouTube goes up at once instead
+  of first playing what it loaded in low quality; the owner asked for a faster way up). Making
+  it explicit showed two faults, both fixed: a change of network (Wi-Fi to mobile data) was
+  only noticed at the next other quality event, and a choice made while a video was still
+  loading could be lost ("automatic" and "nothing sent yet" were the same value). Not yet
+  known from a device: whether the lower limit on returning causes a short break, as a fixed
+  switch does; the log shows every change of place and every request.
+- **2026-12-08 — Coming back from the background switches at once, with a short break
+  (owner's decision; issue #9 stays open as the record).** YouTube keeps about a minute of
+  video loaded ahead. After the quality dropped in the background, there are two ways back.
+  A fixed quality makes YouTube drop what it loaded: the sharp picture is there after 0.2 s,
+  with one short break. A span ("720p to 1080p") is only a wish: no break, but the low
+  quality plays out first; in the owner's test 1080p was on screen 114 s after coming back.
+  The owner chose the first. So with Auto, the return asks for the quality seen before
+  leaving as a fixed quality, and goes back to Auto's span once it is on screen (or after
+  15 s). It only happens after the quality really dropped (about 90 s in the background).
+- **2026-12-08 — The quality label shows what is on screen.** YouTube's own answer names what
+  it is loading, up to a minute ahead of the picture: the label said 1080p over a blurry
+  picture. The label and the state machine now go by the size of the picture.
+- **2026-12-08 — Pause and play fade the sound (owner: a crackle after each notification).**
+  The adapter fades the volume out over 70 ms before a pause and in over 100 ms after a
+  start, as it already did around seeks. For every pause and play sent by the app.
+- **2026-12-08 — Lowering the quality in the background is a setting (owner's request).**
+  "Lower video quality in the background", on by default, in Settings under Playback. Off:
+  the background asks for the same as the foreground. It is a flag of the quality state
+  machine. Play and pause that come from the system's side (notification, lock screen,
+  headset, car) are now in the log, to find out who resumes a video the owner paused (seen
+  in the car after voice typing).
+- **2026-12-08 — Notifications and pausing (owner: "notifications no longer pause").** No
+  change was found in the code: it has paused for a sound that takes the audio focus (a
+  call, voice typing, some messengers) since 2026-11-25 and never for a sound that only asks
+  others to be quieter (most notification sounds; Android lowers the volume). One gap was
+  found: if Android refused the focus request, nothing paused the video until the next
+  start. The request is now repeated while the video plays, and every request and change is
+  in the log, so the owner's next log tells which case it is.
+  The owner's log then showed the case: the notification asked only for quiet
+  (`AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK`), and Android's own lowering of the volume does not
+  reach Gecko's sound, so it played over the video. Such a sound now pauses like the others
+  and playback goes on, 2 s earlier, when it is over.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

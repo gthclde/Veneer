@@ -111,18 +111,35 @@ class AppSettings(context: Context) : PrivacySettings {
         get() = prefs.getBoolean(KEY_REMOTE_SUGGESTIONS, true)
         set(value) = prefs.edit { putBoolean(KEY_REMOTE_SUGGESTIONS, value) }
 
-    /** Video quality the user picked in the player, or null for automatic. */
-    var videoQuality: VideoQuality?
-        get() = VideoQuality.fromName(prefs.getString(KEY_QUALITY, null))
-        set(value) = prefs.edit { putString(KEY_QUALITY, value?.name) }
+    /**
+     * Auto: YouTube chooses the video quality by itself, up to the maximum. Off: the maximum
+     * is played as a fixed quality. Until 0.35 there was one choice "Auto or a quality"
+     * ([KEY_QUALITY]); Auto there stays Auto here.
+     */
+    var qualityAuto: Boolean
+        get() = if (prefs.contains(KEY_QUALITY_AUTO)) prefs.getBoolean(KEY_QUALITY_AUTO, true) else prefs.getString(KEY_QUALITY, null) == null
+        set(value) = prefs.edit { putBoolean(KEY_QUALITY_AUTO, value) }
+
+    /** Lower the video quality after a while in the background (brainstorm Q9). Default on. */
+    var lowerQualityInBackground: Boolean
+        get() = prefs.getBoolean(KEY_LOWER_IN_BACKGROUND, true)
+        set(value) = prefs.edit { putBoolean(KEY_LOWER_IN_BACKGROUND, value) }
+
+    /** Highest video quality on networks that are not metered. Before 0.36: the fixed choice. */
+    var maxQuality: VideoQuality
+        get() = VideoQuality.fromName(prefs.getString(KEY_MAX, null))
+            ?: VideoQuality.fromName(prefs.getString(KEY_QUALITY, null))
+            ?: VideoQuality.highest
+        set(value) = prefs.edit { putString(KEY_MAX, value.name) }
 
     /**
-     * Data saver (brainstorm Q16): highest video quality on mobile data, null = no limit.
-     * Off by default; the switch arrives with the settings screen.
+     * Highest video quality on mobile data (data saver, brainstorm Q16). Before 0.36 this was
+     * a limit on top of the fixed choice, so the lower of the two is taken over.
      */
-    var mobileDataMaxQuality: VideoQuality?
-        get() = VideoQuality.fromName(prefs.getString(KEY_MOBILE_MAX, null))
-        set(value) = prefs.edit { putString(KEY_MOBILE_MAX, value?.name) }
+    var maxQualityMobile: VideoQuality
+        get() = VideoQuality.fromName(prefs.getString(KEY_MAX_MOBILE, null))
+            ?: listOfNotNull(VideoQuality.fromName(prefs.getString(KEY_MOBILE_MAX_OLD, null)), maxQuality).minBy { it.height }
+        set(value) = prefs.edit { putString(KEY_MAX_MOBILE, value.name) }
 
     /**
      * Shorts get their own feed next to the videos feed; off hides that feed and skips
@@ -200,7 +217,11 @@ class AppSettings(context: Context) : PrivacySettings {
         private const val KEY_AUDIO_LANGUAGE = "preferred_audio_language"
         private const val KEY_REMOTE_SUGGESTIONS = "remote_suggestions"
         private const val KEY_QUALITY = "video_quality"
-        private const val KEY_MOBILE_MAX = "mobile_data_max_quality"
+        private const val KEY_MOBILE_MAX_OLD = "mobile_data_max_quality"
+        private const val KEY_QUALITY_AUTO = "quality_auto"
+        private const val KEY_MAX = "max_quality"
+        private const val KEY_LOWER_IN_BACKGROUND = "lower_quality_in_background"
+        private const val KEY_MAX_MOBILE = "max_quality_mobile"
         private const val KEY_SHOW_SHORTS = "show_shorts"
         private const val KEY_THEME = "theme"
         private const val KEY_HIDE_WATCHED = "hide_watched"

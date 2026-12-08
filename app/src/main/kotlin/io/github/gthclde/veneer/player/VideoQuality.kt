@@ -14,28 +14,34 @@ enum class VideoQuality(val youtubeName: String, val height: Int) {
 
     val label get() = "${height}p"
 
+    /** The next lower step, or this one when it is the lowest. */
+    fun below(): VideoQuality = entries.getOrElse(ordinal + 1) { this }
+
     companion object {
-        /** Offered in the player's quality menu (besides "Auto"). */
-        val menu = listOf(P1080, P720, P480, P360, P240, P144)
+        val highest = P2160
+        val lowest = P144
 
         fun fromName(name: String?): VideoQuality? = entries.firstOrNull { it.name == name }
 
         /** The step for YouTube's name ("hd720"); null for "auto" and unknown names. */
         fun fromYoutubeName(name: String?): VideoQuality? = entries.firstOrNull { it.youtubeName == name }
 
+        /**
+         * The step a picture of [width] x [height] belongs to: the lowest one whose 16:9 frame
+         * holds it, in either direction (854x480 is 480p, 1920x800 is 1080p, 720x1280 is
+         * 720p). Null without a picture.
+         */
+        fun ofPicture(width: Int, height: Int): VideoQuality? {
+            if (width <= 0 || height <= 0) return null
+            val long = maxOf(width, height)
+            val short = minOf(width, height)
+            return entries.lastOrNull { short <= it.height + SLACK && long <= it.height * 16 / 9 + SLACK } ?: highest
+        }
+
+        /** Encoders round to even sizes (854 for 853.3). */
+        private const val SLACK = 8
+
         /** "720p" for YouTube's "hd720", or null when unknown. */
         fun labelOf(youtubeName: String?): String? = entries.firstOrNull { it.youtubeName == youtubeName }?.label
-
-        /**
-         * The quality to ask YouTube for, or null for YouTube's automatic choice:
-         * - in the background only the lowest (video is not visible, audio stays the same, Q9),
-         * - otherwise the lower of the user's choice and the mobile-data cap (data saver).
-         */
-        fun effective(userChoice: VideoQuality?, background: Boolean, meteredCap: VideoQuality?): VideoQuality? = when {
-            background -> P144
-            userChoice == null -> meteredCap
-            meteredCap == null -> userChoice
-            else -> if (userChoice.height <= meteredCap.height) userChoice else meteredCap
-        }
     }
 }

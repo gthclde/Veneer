@@ -43,11 +43,11 @@
     <string name="blocked_unavailable">This video cannot be played.</string>
     <string name="blocked_reason">YouTube says: %1$s</string>
 
-    <string name="player_quality_capped">On mobile data at most %1$s (data saver in Settings)</string>
     <string name="player_subtitles">Subtitles</string>
     <string name="player_subtitles_off">Off</string>
     <string name="player_quality_auto">Auto</string>
-    <string name="player_quality_not_offered">YouTube does not offer %1$s for this video here</string>
+    <string name="player_quality_auto_note">YouTube chooses the quality by itself, up to the one picked here.</string>
+    <string name="player_quality_mobile_note">Mobile data: this is the highest quality for mobile data.</string>
     <string name="player_quality_lowered">YouTube plays %1$s. It lowers the quality by itself, for example when frames are dropped.</string>
     <string name="player_fullscreen">Full screen</string>
     <string name="player_exit_fullscreen">Exit full screen</string>
@@ -232,11 +232,14 @@
     <string name="settings_subtitles_hint">Turned on for every video that has them in this language. The CC button in the player changes them for one video.</string>
     <string name="settings_subtitles_auto">Also generated subtitles</string>
     <string name="settings_subtitles_auto_hint">Use YouTube\'s automatic subtitles when no others exist in this language.</string>
-    <string name="settings_video_quality">Video quality</string>
-    <string name="settings_video_quality_hint">Also set from the player. Audio quality is never lowered.</string>
-    <string name="settings_mobile_quality">On mobile data, at most</string>
-    <string name="settings_mobile_quality_hint">Data saver: caps video quality on metered connections.</string>
-    <string name="settings_no_limit">No limit</string>
+    <string name="settings_quality_auto">Automatic video quality</string>
+    <string name="settings_quality_auto_hint">YouTube chooses the quality by itself, up to the highest quality set below. Off: the highest quality is always played.</string>
+    <string name="settings_video_quality">Highest video quality</string>
+    <string name="settings_video_quality_hint">On Wi-Fi and other networks without a data limit. Also set from the player. Audio quality is never lowered.</string>
+    <string name="settings_mobile_quality">Highest video quality on mobile data</string>
+    <string name="settings_quality_background">Lower video quality in the background</string>
+    <string name="settings_quality_background_hint">After 30 seconds with the app out of sight. Saves data and battery; the sound stays the same.</string>
+    <string name="settings_mobile_quality_hint">Data saver: used on metered connections.</string>
     <string name="settings_search">Search</string>
     <string name="settings_remote_suggestions">Suggestions from YouTube</string>
     <string name="settings_remote_suggestions_hint">Sends what you type to YouTube while you type. Earlier searches are always suggested.</string>

@@ -15,10 +15,15 @@ class NetworkWatch(private val connectivity: ConnectivityManager) {
     private val _online = MutableStateFlow(current())
     val online: StateFlow<Boolean> = _online
 
+    /** True on a metered connection (mobile data, a hotspot marked as metered). */
+    private val _metered = MutableStateFlow(connectivity.isActiveNetworkMetered)
+    val metered: StateFlow<Boolean> = _metered
+
     init {
         connectivity.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
             override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
                 _online.value = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                _metered.value = !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
             }
 
             override fun onLost(network: Network) {

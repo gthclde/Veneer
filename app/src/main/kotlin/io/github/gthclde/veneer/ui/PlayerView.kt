@@ -329,11 +329,12 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
                 }
                 QualityButton(
                     player = player,
-                    quality = state.quality,
+                    auto = state.qualityAuto,
+                    max = state.qualityMax,
                     playing = state.playingQuality,
                     level = state.playingLevel,
                     available = state.availableQualities,
-                    cap = state.qualityCap,
+                    onMobile = state.qualityOnMobile,
                     open = qualityMenuOpen,
                     onOpenChange = { qualityMenuOpen = it; lastTouch = System.nanoTime() },
                 )
@@ -495,53 +496,57 @@ private fun SpeedButton(player: PlayerController, rate: Float, open: Boolean, on
     }
 }
 
+/**
+ * The quality menu: "Auto" on or off, and the highest quality (for the network in use). With
+ * Auto, YouTube chooses up to it; without, it is what plays.
+ */
 @Composable
 private fun QualityButton(
     player: PlayerController,
-    quality: VideoQuality?,
+    auto: Boolean,
+    max: VideoQuality,
     playing: String?,
     level: VideoQuality?,
     available: List<VideoQuality>,
-    cap: VideoQuality?,
+    onMobile: Boolean,
     open: Boolean,
     onOpenChange: (Boolean) -> Unit,
 ) {
-    val auto = stringResource(R.string.player_quality_auto)
+    val autoLabel = stringResource(R.string.player_quality_auto)
+    // The steps YouTube offers for this video, once known. The maximum may lie above them:
+    // then the highest one offered is what it stands for.
+    val options = if (available.isEmpty()) VideoQuality.entries else VideoQuality.entries.filter { it in available }
+    val chosen = options.firstOrNull { it.height <= max.height } ?: options.lastOrNull()
     Box {
         TextButton(onClick = { onOpenChange(true) }) {
             // What YouTube plays, once known, with a small "AUTO" while YouTube chooses; the
             // choice until then.
             Text(
                 buildAnnotatedString {
-                    append(playing ?: quality?.label ?: auto)
-                    if (quality == null && playing != null) {
-                        withStyle(SpanStyle(fontSize = 9.sp, color = NeonOnMedia)) { append(" " + auto.uppercase()) }
+                    append(playing ?: if (auto) autoLabel else max.label)
+                    if (auto && playing != null) {
+                        withStyle(SpanStyle(fontSize = 9.sp, color = NeonOnMedia)) { append(" " + autoLabel.uppercase()) }
                     }
                 },
                 color = Color.White,
             )
         }
         DropdownMenu(expanded = open, onDismissRequest = { onOpenChange(false) }) {
-            val note = when {
-                cap != null -> stringResource(R.string.player_quality_capped, cap.label)
-                quality != null && available.isNotEmpty() && quality !in available ->
-                    stringResource(R.string.player_quality_not_offered, quality.label)
-                quality != null && level != null && level != quality ->
-                    stringResource(R.string.player_quality_lowered, level.label)
-                else -> null
-            }
-            if (note != null) {
+            val notes = listOfNotNull(
+                stringResource(R.string.player_quality_auto_note).takeIf { auto },
+                stringResource(R.string.player_quality_mobile_note).takeIf { onMobile },
+                level?.takeIf { !auto && chosen != null && it != chosen }?.let { stringResource(R.string.player_quality_lowered, it.label) },
+            )
+            notes.forEach { note ->
                 DropdownMenuItem(
                     text = { Text(note, style = MaterialTheme.typography.bodySmall) },
                     onClick = {},
                     enabled = false,
                 )
             }
-            ChoiceItem(auto, selected = quality == null) { player.setQuality(null); onOpenChange(false) }
-            // The steps YouTube offers for this video, once known.
-            val options = if (available.isEmpty()) VideoQuality.menu else VideoQuality.entries.filter { it in available }
+            ChoiceItem(autoLabel, selected = auto) { player.setQualityAuto(!auto); onOpenChange(false) }
             options.forEach { option ->
-                ChoiceItem(option.label, selected = option == quality) { player.setQuality(option); onOpenChange(false) }
+                ChoiceItem(option.label, selected = option == chosen) { player.setQualityMax(option); onOpenChange(false) }
             }
         }
     }
