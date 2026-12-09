@@ -310,6 +310,11 @@ class PlayerController(
         }
         when {
             current == null && (phase == Phase.Idle || phase == Phase.Ended || phase == Phase.Offline) -> loadCurrent()
+            // Already on its way and will play by itself. Loading it once more from here lost
+            // the place: the position is 0 until the page plays, so a second "play" from the
+            // car 2.5 s after the first started the video from the beginning (owner's log,
+            // 2026-12-09).
+            phase == Phase.Loading -> DebugLog.add("play while loading: already on its way")
             // A long pause in the background can cost the page: Android may kill Gecko's
             // content process, and YouTube's stream links expire after some hours.
             current == null || !current.connected -> revive("page gone", rewind)
