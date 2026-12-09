@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
@@ -231,9 +232,7 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
 
     @Test fun channel() {
         home(fixtures = true)
-        compose.onNodeWithText(text(R.string.tab_subscriptions)).performClick()
-        compose.onNodeWithText("Orbit Lab").performClick()
-        settle()
+        openSampleChannel()
         capture(dir, "18_channel")
     }
 
@@ -269,13 +268,13 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
 
     @Test fun search() {
         home()
-        compose.onNodeWithContentDescription(text(R.string.search_open)).performClick()
+        compose.onNodeWithText(text(R.string.search_hint)).performClick()
         capture(dir, "19_search")
     }
 
     @Test fun searchResults() {
         home(fixtures = true)
-        compose.onNodeWithContentDescription(text(R.string.search_open)).performClick()
+        compose.onNodeWithText(text(R.string.search_hint)).performClick()
         compose.onNode(hasSetTextAction()).performTextInput("kurzgesagt")
         compose.onNode(hasSetTextAction()).performImeAction()
         settle()
@@ -361,6 +360,20 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         world.settings.incognito = true
         settle()
         capture(dir, "48_history_incognito")
+    }
+
+    // Issue #51: the row above the tabs.
+    @Test fun homeSearchRowSlidAway() {
+        home()
+        compose.onRoot().performTouchInput { swipe(Offset(centerX, height * 0.8f), Offset(centerX, height * 0.5f), durationMillis = 600) }
+        settle()
+        capture(dir, "49_home_search_row_slid_away")
+    }
+
+    @Test fun homeTabsLargeFont() {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.6f)
+        home()
+        capture(dir, "50_home_tabs_large_font")
     }
 
     @Test fun feedLoading() {

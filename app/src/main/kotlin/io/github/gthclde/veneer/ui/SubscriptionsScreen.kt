@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -49,7 +50,8 @@ fun SubscriptionsScreen(
     var confirm by remember { mutableStateOf<SubscriptionEntity?>(null) }
     val scope = rememberCoroutineScope()
 
-    LazyColumn(modifier.fillMaxSize()) {
+    val listState = rememberLazyListState()
+    LazyColumn(modifier.fillMaxSize().fadingTop(listState), state = listState) {
         if (loaded != null) item {
             if (channels.isEmpty()) {
                 EmptyState(
