@@ -79,13 +79,26 @@ class PlaybackService : MediaSessionService() {
         return true
     }
 
-    /** Media keys in the log, with the device they came from; handled as usual. */
+    /**
+     * Media keys (car, headset, and what the phone itself sends when voice typing ends) are in
+     * the log with the device they came from. A key that would start a video the user had
+     * paused before voice typing or a call is taken out here ([OutsidePlayGuard]).
+     *
+     * This is the place for it: Media3 passes a media key on as if the notification had sent
+     * it, so further down it cannot be told from a finger on the notification (owner's log,
+     * 2026-12-09: "key KEYCODE_MEDIA_PLAY from Virtual", then "play from" the app itself).
+     */
     private val mediaKeys = object : MediaSession.Callback {
         override fun onMediaButtonEvent(session: MediaSession, controllerInfo: MediaSession.ControllerInfo, intent: Intent): Boolean {
-            val key = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java)
-            if (key != null && key.action == KeyEvent.ACTION_DOWN) {
-                DebugLog.add("system controls: key ${KeyEvent.keyCodeToString(key.keyCode)} from ${key.device?.name ?: "no device"}")
+            val key = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java) ?: return false
+            val down = key.action == KeyEvent.ACTION_DOWN
+            val name = "${KeyEvent.keyCodeToString(key.keyCode)} from ${key.device?.name ?: "no device"}"
+            val wouldPlay = key.keyCode in PLAY_KEYS && !session.player.playWhenReady
+            if (wouldPlay && !(application as VeneerApp).outsidePlayAllowed()) {
+                if (down) DebugLog.add("system controls: key $name not followed (paused by hand before the interruption)")
+                return true
             }
+            if (down) DebugLog.add("system controls: key $name")
             return false
         }
     }
@@ -135,6 +148,7 @@ class PlaybackService : MediaSessionService() {
 
     private companion object {
         const val SYSTEM_UI = "com.android.systemui"
+        val PLAY_KEYS = setOf(KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK)
         const val WAKE_LOCK_TIMEOUT_MS = 6 * 60 * 60 * 1000L
     }
 }

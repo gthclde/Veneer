@@ -1175,7 +1175,10 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   First test in the car: the play still got through, because a media key reaches the app as
   a broadcast to itself and so read as "from the app", which was let through as a finger.
   Now only the system's notification and lock screen count as a finger; the log also names
-  each media key and its device.
+  each media key and its device. Second test: still through, because Media3 passes a media
+  key on as if the notification had sent it. The key ("KEYCODE_MEDIA_PLAY from Virtual",
+  about 4 s after the sound was back) is now taken out where it arrives, before that. The
+  notification's own buttons do not come as keys and keep working.
 - **2026-12-09 — Likes on the video page (issue #78; owner: likes only, no dislikes).** The
   line under the title reads "184,312 views · Dec 7, 2026 · 12,408 likes". The exact number
   comes from the page's own description of the video; where that is missing, from the like
