@@ -31,6 +31,19 @@ class VideoDetailsTest {
     }
 
     @Test
+    fun `reads the likes, exact or short, and nothing when hidden`() {
+        val exact = parse("""{"hasPlayerResponse":true,"likes":{"count":12408,"text":"12K","source":"microformat"}}""")!!
+        assertEquals(12408L, exact.likeCount)
+        assertEquals("microformat", exact.likeSource)
+        val short = parse("""{"hasPlayerResponse":true,"likes":{"count":null,"text":"12K","source":"button"}}""")!!
+        assertNull(short.likeCount)
+        assertEquals("12K", short.likeText)
+        val hidden = parse("""{"hasPlayerResponse":true,"likes":null}""")!!
+        assertNull(hidden.likeCount)
+        assertNull(hidden.likeText)
+    }
+
+    @Test
     fun `lists that do not start at zero are not chapters`() {
         val details = parse("""{"hasPlayerResponse":true,"chapters":[{"title":"Key moment","at":"3:00"}]}""")!!
         assertTrue(details.chapters.isEmpty())
