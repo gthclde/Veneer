@@ -329,6 +329,40 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         capture(dir, "27_first_start_playlists")
     }
 
+    // Issue #57: the empty states, one design, with the way forward where there is one.
+    @Test fun firstStartSubscriptions() {
+        show(world(fill = false))
+        compose.onNodeWithText(text(R.string.tab_subscriptions)).performClick()
+        settle()
+        capture(dir, "45_first_start_subscriptions")
+    }
+
+    @Test fun firstStartHistory() {
+        show(world(fill = false))
+        compose.onNodeWithText(text(R.string.tab_history)).performClick()
+        settle()
+        capture(dir, "46_first_start_history")
+    }
+
+    @Test fun historyOffAndEmpty() {
+        val world = world(fill = false)
+        world.settings.watchHistoryEnabled = false
+        show(world)
+        compose.onNodeWithText(text(R.string.tab_history)).performClick()
+        settle()
+        capture(dir, "47_history_off_empty")
+    }
+
+    @Test fun historyIncognitoWithVideos() {
+        val world = world()
+        show(world)
+        compose.onNodeWithText(text(R.string.tab_history)).performClick()
+        // After opening the tab: the incognito marker pushes it out of the tab row (issue #51).
+        world.settings.incognito = true
+        settle()
+        capture(dir, "48_history_incognito")
+    }
+
     @Test fun feedLoading() {
         val world = world(fill = false).also { it.subscribeOnly() }
         val hold = CountDownLatch(1).also { world.hold = it }

@@ -266,12 +266,7 @@ private fun PlaylistContent(
         item(key = "divider") { HorizontalDivider() }
         if (videos.isEmpty()) {
             item(key = "empty") {
-                Text(
-                    stringResource(R.string.playlist_remote_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(24.dp),
-                )
+                EmptyState(R.drawable.ic_play, stringResource(R.string.playlist_remote_empty))
             }
         }
         itemsIndexed(videos, key = { _, video -> video.id }) { index, video ->

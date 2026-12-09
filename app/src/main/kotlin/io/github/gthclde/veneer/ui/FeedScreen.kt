@@ -74,6 +74,8 @@ fun FeedScreen(
     history: HistoryRepository,
     onOpenChannel: (channelId: String, name: String?) -> Unit,
     onOpenSubscriptions: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onImport: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -225,20 +227,32 @@ fun FeedScreen(
                 val shown = if (tab == FeedTab.Streams) liveLoaded?.let { l -> upcomingLoaded?.let { l + it } } else feed
                 if (shown != null && channels != null && shown.isEmpty()) {
                     item {
-                        Box(Modifier.padding(24.dp)) {
-                            val message = when {
-                                channels.isNullOrEmpty() -> stringResource(R.string.feed_empty_no_subscriptions)
-                                // The first refresh after subscribing or importing.
-                                progress.running && progress.total > 0 ->
-                                    pluralStringResource(R.plurals.feed_loading, progress.total, progress.total)
-                                progress.running -> null
-                                tab == FeedTab.Streams -> stringResource(R.string.feed_streams_empty)
-                                shortsFeed -> stringResource(R.string.feed_shorts_empty)
-                                else -> stringResource(R.string.feed_empty)
-                            }
-                            if (message != null) {
-                                Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
+                        when {
+                            // A new user: the two ways to get channels (issue #57).
+                            channels.isNullOrEmpty() -> EmptyState(
+                                R.drawable.ic_search,
+                                stringResource(R.string.feed_empty_no_subscriptions),
+                                action = EmptyAction(stringResource(R.string.empty_search_channels), onOpenSearch),
+                                secondAction = EmptyAction(stringResource(R.string.settings_import_newpipe), onImport),
+                            )
+                            // The first refresh after subscribing or importing.
+                            progress.running && progress.total > 0 -> Text(
+                                pluralStringResource(R.plurals.feed_loading, progress.total, progress.total),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(24.dp),
+                            )
+                            progress.running -> Unit
+                            else -> EmptyState(
+                                R.drawable.ic_play,
+                                stringResource(
+                                    when {
+                                        tab == FeedTab.Streams -> R.string.feed_streams_empty
+                                        shortsFeed -> R.string.feed_shorts_empty
+                                        else -> R.string.feed_empty
+                                    },
+                                ),
+                            )
                         }
                     }
                 }

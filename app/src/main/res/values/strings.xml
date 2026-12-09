@@ -58,7 +58,7 @@
     <!-- Tabs, feed and subscriptions -->
     <string name="tab_feed" translatable="false">Feed</string>
     <string name="tab_subscriptions">Subscriptions</string>
-    <string name="feed_empty_no_subscriptions">Your feed shows the newest videos of the channels you subscribe to. Find a channel with the search and tap Subscribe on its page, or tap Subscribe below a video you are watching.</string>
+    <string name="feed_empty_no_subscriptions">Your feed shows the newest videos of the channels you subscribe to. Search for a channel and tap Subscribe, or bring your subscriptions from another app.</string>
     <string name="feed_videos" translatable="false">Videos</string>
     <string name="feed_shorts" translatable="false">Shorts</string>
     <string name="feed_show_shorts">Show Shorts</string>
@@ -72,7 +72,7 @@
     <string name="subscribe">Subscribe</string>
     <string name="subscribed">Subscribed</string>
     <string name="subscriptions_resolve_failed">Could not open that channel. Check the link and your connection.</string>
-    <string name="subscriptions_empty">No subscriptions yet. Find a channel with the search, or paste its link there, and tap Subscribe on its page. You can also subscribe from the player.</string>
+    <string name="subscriptions_empty">No subscriptions yet. Search for a channel and tap Subscribe on its page, or bring your subscriptions from another app.</string>
     <string name="unsubscribe">Unsubscribe</string>
     <string name="unsubscribe_confirm">Unsubscribe from %1$s?</string>
     <string name="cancel">Cancel</string>
@@ -163,6 +163,10 @@
     <string name="feed_hide_watched">Hide watched videos</string>
     <string name="feed_show_hidden">Show hidden videos</string>
     <string name="tab_history">History</string>
+    <string name="empty_search_channels">Search for channels</string>
+    <string name="history_off">Watch history is off: videos you play are not recorded.</string>
+    <string name="history_turn_on">Turn on</string>
+    <string name="history_incognito">Incognito: nothing is recorded.</string>
     <string name="history_empty">Videos you play appear here.</string>
     <string name="age_just_now">just now</string>
     <string name="history_watched_ago">Watched %1$s</string>

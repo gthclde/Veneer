@@ -55,7 +55,7 @@
 
     <!-- Tabs, Feed und Abos -->
     <string name="tab_subscriptions">Abos</string>
-    <string name="feed_empty_no_subscriptions">Dein Feed zeigt die neuesten Videos der Kanäle, die du abonnierst. Finde einen Kanal mit der Suche und tippe auf seiner Seite auf „Abonnieren“ oder tippe unter einem laufenden Video auf „Abonnieren“.</string>
+    <string name="feed_empty_no_subscriptions">Dein Feed zeigt die neuesten Videos der Kanäle, die du abonniert hast. Suche einen Kanal und tippe auf Abonnieren, oder übernimm deine Abos aus einer anderen App.</string>
     <string name="feed_show_shorts">Shorts anzeigen</string>
     <string name="feed_up_to_date">Der Feed wurde vor weniger als einer Minute aktualisiert</string>
     <string name="feed_shorts_empty">Noch keine Shorts. Zum Aktualisieren nach unten ziehen.</string>
@@ -66,7 +66,7 @@
     <string name="subscribe">Abonnieren</string>
     <string name="subscribed">Abonniert</string>
     <string name="subscriptions_resolve_failed">Der Kanal konnte nicht geöffnet werden. Prüfe den Link und deine Verbindung.</string>
-    <string name="subscriptions_empty">Noch keine Abos. Finde einen Kanal mit der Suche oder füge dort seinen Link ein und tippe auf seiner Seite auf „Abonnieren“. Du kannst auch im Player abonnieren.</string>
+    <string name="subscriptions_empty">Noch keine Abos. Suche einen Kanal und tippe auf seiner Seite auf Abonnieren, oder übernimm deine Abos aus einer anderen App.</string>
     <string name="unsubscribe">Abo beenden</string>
     <string name="unsubscribe_confirm">Abo von %1$s beenden?</string>
     <string name="cancel">Abbrechen</string>
@@ -156,6 +156,10 @@
     <string name="feed_hide_watched">Gesehene Videos ausblenden</string>
     <string name="feed_show_hidden">Ausgeblendete Videos zeigen</string>
     <string name="tab_history">Verlauf</string>
+    <string name="empty_search_channels">Kanäle suchen</string>
+    <string name="history_off">Der Wiedergabeverlauf ist aus: Gespielte Videos werden nicht gespeichert.</string>
+    <string name="history_turn_on">Einschalten</string>
+    <string name="history_incognito">Inkognito: Es wird nichts gespeichert.</string>
     <string name="history_empty">Hier erscheinen Videos, die du abspielst.</string>
     <string name="age_just_now">gerade eben</string>
     <string name="history_watched_ago">Gesehen %1$s</string>

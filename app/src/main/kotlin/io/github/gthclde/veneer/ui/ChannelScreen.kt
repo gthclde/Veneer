@@ -270,12 +270,7 @@ private fun ChannelContent(
                 Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Neon) }
             }
             videos.isEmpty() -> item(key = "empty") {
-                Text(
-                    stringResource(R.string.channel_tab_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(24.dp),
-                )
+                EmptyState(R.drawable.ic_play, stringResource(R.string.channel_tab_empty))
             }
             tab == ChannelTab.Streams -> {
                 // On air first, in the chosen order; then the rest as YouTube lists them

@@ -11,6 +11,8 @@ object KnownLayoutFindings {
         // The home tab row does not fit: Playlists is hidden (English) or cut to "Play"
         // (German), and on the right-hand tabs Feed is cut or scrolled away.
         Regex(".* \\| text (cut|hidden) at the side \\| (Playlists|Feed)") to 51,
+        // With the incognito marker in the top row, even fewer tabs fit.
+        Regex(".*/48_history_incognito \\| text (cut|hidden) at the side \\| .*") to 51,
         // Links inside a text (LinkAnnotation, issue #95) are clickable nodes that carry no
         // text of their own in Compose's semantics tree; screen reader check pending in #63.
         Regex(".*/4[12]_player_description_.* \\| clickable without a label \\| .*") to 63,
