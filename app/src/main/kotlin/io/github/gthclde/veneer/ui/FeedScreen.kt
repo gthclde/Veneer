@@ -3,8 +3,6 @@ package io.github.gthclde.veneer.ui
 import io.github.gthclde.veneer.data.db.FeedItem
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -211,15 +209,10 @@ fun FeedScreen(
             modifier = Modifier.weight(1f),
         ) {
             val items = feed.orEmpty()
-            // The top fades out while there is something above: after scrolling down, and when a
-            // refresh put new videos above the one that was first. It comes in slowly, not at once.
+            // The top fades out while there is something above: by position while scrolling, and
+            // slowly when a refresh put new videos above the one that was first.
             val listState = rememberLazyListState()
-            val topFade by animateFloatAsState(
-                if (listState.canScrollBackward) 1f else 0f,
-                animationSpec = tween(TOP_FADE_MS),
-                label = "feed top fade",
-            )
-            LazyColumn(Modifier.fillMaxSize().fadingTop { topFade }, state = listState) {
+            LazyColumn(Modifier.fillMaxSize().fadingTop(listState, animateJumps = true), state = listState) {
                 if (!progress.running && progress.failed > 0) {
                     // The channels that failed are marked on the subscription list.
                     item {
@@ -351,5 +344,3 @@ private fun startsLine(video: VideoEntity): String? {
     val start = video.liveStartAt ?: return null
     return stringResource(R.string.stream_starts, dateTimeText(start))
 }
-
-private const val TOP_FADE_MS = 600

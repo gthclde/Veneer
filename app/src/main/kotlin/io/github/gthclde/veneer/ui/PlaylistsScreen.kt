@@ -96,7 +96,8 @@ fun PlaylistsScreen(
                 action = EmptyAction(stringResource(R.string.playlist_new)) { naming = true },
             )
         }
-        LazyColumn(Modifier.weight(1f)) {
+        val homeListState = rememberLazyListState()
+        LazyColumn(Modifier.weight(1f).fadingTop(homeListState), state = homeListState) {
             items(items, key = { it.id }) { playlist ->
                 Row(
                     Modifier.fillMaxWidth().clickable { onOpen(playlist.id) }.padding(horizontal = 12.dp, vertical = 6.dp),

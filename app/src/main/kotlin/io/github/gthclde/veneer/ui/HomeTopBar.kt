@@ -1,6 +1,8 @@
 package io.github.gthclde.veneer.ui
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -20,21 +23,23 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -45,6 +50,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.gthclde.veneer.R
 import io.github.gthclde.veneer.player.AppSettings
+import kotlinx.coroutines.flow.collectLatest
 
 /**
  * The row above the home tabs (issue #51, owner's design): the search as a field that opens
@@ -57,7 +63,7 @@ fun HomeTopBar(settings: AppSettings, onOpenSearch: () -> Unit, onOpenSettings: 
         Row(
             Modifier
                 .weight(1f)
-                .height(40.dp)
+                .height(HOME_FIELD_HEIGHT)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .clickable(role = Role.Button, onClick = onOpenSearch)
@@ -82,7 +88,7 @@ fun HomeTopBar(settings: AppSettings, onOpenSearch: () -> Unit, onOpenSettings: 
                 modifier = Modifier.padding(start = 8.dp),
             )
         }
-        IncognitoSwitch(settings.incognito, Modifier.padding(start = 4.dp)) { settings.incognito = it }
+        IncognitoSwitch(settings.incognito, Modifier.padding(start = 8.dp)) { settings.incognito = it }
         IconButton(onClick = onOpenSettings) {
             Icon(painterResource(R.drawable.ic_settings), contentDescription = stringResource(R.string.settings_title), tint = MaterialTheme.colorScheme.onSurface)
         }
@@ -90,44 +96,42 @@ fun HomeTopBar(settings: AppSettings, onOpenSearch: () -> Unit, onOpenSettings: 
 }
 
 /**
- * Incognito without words: the icon and a small switch, grey when off and green on a tinted
- * pill when on. Always there, so it can be switched on from the home page as well.
+ * Incognito without words: the icon and a small switch in a pill as high as the search field
+ * next to it, grey when off and tinted green when on. Always there, so it can be switched on
+ * from the home page as well. The touch area is the pill (Compose widens it to 48 dp for the
+ * finger without drawing more).
  */
 @Composable
 private fun IncognitoSwitch(on: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
     val label = stringResource(R.string.incognito_chip)
     val mark = if (on) NeonText else MaterialTheme.colorScheme.onSurfaceVariant
-    Box(
+    Row(
         modifier
-            .defaultMinSize(minHeight = 48.dp)
+            .height(HOME_FIELD_HEIGHT)
             .clip(CircleShape)
+            .background(if (on) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
             .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
+            .semantics { contentDescription = label }
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier
-                .clip(CircleShape)
-                .background(if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(painterResource(R.drawable.ic_incognito), contentDescription = null, tint = mark, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(6.dp))
-            val knob by animateDpAsState(if (on) 15.dp else 3.dp, label = "incognito switch")
-            Box(Modifier.size(width = 30.dp, height = 17.dp).clip(CircleShape).background(if (on) mark else MaterialTheme.colorScheme.outline)) {
-                Box(
-                    Modifier
-                        .offset { IntOffset(knob.roundToPx(), 0) }
-                        .align(Alignment.CenterStart)
-                        .size(12.dp)
-                        .clip(CircleShape)
-                        .background(if (on) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant),
-                )
-            }
+        Icon(painterResource(R.drawable.ic_incognito), contentDescription = null, tint = mark, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(8.dp))
+        val knob by animateDpAsState(if (on) 17.dp else 3.dp, label = "incognito switch")
+        Box(Modifier.size(width = 34.dp, height = 20.dp).clip(CircleShape).background(if (on) mark else MaterialTheme.colorScheme.outline)) {
+            Box(
+                Modifier
+                    .offset { IntOffset(knob.roundToPx(), 0) }
+                    .align(Alignment.CenterStart)
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            )
         }
     }
 }
+
+private val HOME_FIELD_HEIGHT = 40.dp
 
 /**
  * Fades a row that scrolls sideways out at the edges where more is to come, instead of cutting
@@ -151,18 +155,36 @@ fun Modifier.fadingEdges(moreBefore: Boolean, moreAfter: Boolean): Modifier =
 
 /**
  * Fades the top of a list out while there is more above it, so a row that is partly out of
- * sight, or one that is no longer the first after a refresh, looks like it: [strength] goes
- * from 0 (nothing above, no fade) to 1.
+ * sight looks like it. By position: nothing at the very top, more the further the list is
+ * moved up, full after [TOP_FADE] of travel, and back the same way.
+ *
+ * With [animateJumps] a change that did not come from a finger takes 0.6 s instead of
+ * happening at once: a refresh that puts new videos above the one that was first.
  */
-fun Modifier.fadingTop(strength: () -> Float): Modifier =
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+@Composable
+fun Modifier.fadingTop(state: LazyListState, animateJumps: Boolean = false): Modifier {
+    val range = with(LocalDensity.current) { TOP_FADE.toPx() }
+    val byPosition = { if (state.firstVisibleItemIndex > 0) 1f else (state.firstVisibleItemScrollOffset / range).coerceIn(0f, 1f) }
+    val shown = remember(state) { Animatable(byPosition()) }
+    if (animateJumps) {
+        LaunchedEffect(state) {
+            snapshotFlow { byPosition() to state.isScrollInProgress }.collectLatest { (target, scrolling) ->
+                if (scrolling) shown.snapTo(target) else shown.animateTo(target, tween(TOP_FADE_MS))
+            }
+        }
+    }
+    return graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
-        val fade = strength()
+        val fade = if (animateJumps && !state.isScrollInProgress) shown.value else byPosition()
         if (fade > 0f) {
             drawRect(
-                Brush.verticalGradient(listOf(Color.Black.copy(alpha = 1f - fade), Color.Black), startY = 0f, endY = 48.dp.toPx()),
-                size = size.copy(height = 48.dp.toPx()),
+                Brush.verticalGradient(listOf(Color.Black.copy(alpha = 1f - fade), Color.Black), startY = 0f, endY = range),
+                size = size.copy(height = range),
                 blendMode = BlendMode.DstIn,
             )
         }
     }
+}
+
+private val TOP_FADE = 48.dp
+private const val TOP_FADE_MS = 600
