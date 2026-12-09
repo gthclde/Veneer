@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import io.github.gthclde.veneer.diagnostics.DebugLog
 import io.github.gthclde.veneer.player.Phase
@@ -33,6 +34,9 @@ import kotlinx.coroutines.launch
  * not reach Gecko's sound (owner's log, 2026-12-08: the notification played over the video at
  * full volume).
  *
+ * A video the user had paused before such a moment stays paused: a "play" a car or headset
+ * sends when the moment is over is not followed ([OutsidePlayGuard]).
+ *
  * Android only tells the app that holds the focus. If the request is refused (Android 15
  * refuses an app that is neither on screen nor running a playback service at that moment),
  * it is asked again while the video plays; before, nothing paused the video until the next
@@ -45,6 +49,10 @@ class AudioFocusKeeper(context: Context, private val player: PlayerController) {
     private var held = false
     private var resumeOnGain = false
     private var retry: Job? = null
+    private val outsidePlay = OutsidePlayGuard()
+
+    /** Whether a "play" from a car, a headset or another app may start the video now. */
+    fun allowsOutsidePlay(): Boolean = outsidePlay.allows(SystemClock.elapsedRealtime())
 
     private val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
         .setAudioAttributes(
@@ -74,7 +82,10 @@ class AudioFocusKeeper(context: Context, private val player: PlayerController) {
         scope.launch {
             player.state.map { it.phase }.distinctUntilChanged().collect { phase ->
                 when (phase) {
-                    Phase.Playing -> acquire()
+                    Phase.Playing -> {
+                        outsidePlay.reset()
+                        acquire()
+                    }
                     Phase.Idle, Phase.Ended, Phase.Blocked, Phase.Offline -> release()
                     // Paused (also by us, waiting to resume), loading, page shown: keep it.
                     else -> Unit
@@ -111,16 +122,19 @@ class AudioFocusKeeper(context: Context, private val player: PlayerController) {
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
                 // Asked again while already paused for one: still resume afterwards.
                 resumeOnGain = resumeOnGain || player.state.value.isPlaying
+                outsidePlay.interruptionStarted(resumeLater = resumeOnGain)
                 val kind = if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) "lost for a moment" else "another sound asks for quiet"
                 player.pauseForInterruption("audio focus $kind (resume later=$resumeOnGain)")
             }
             AudioManager.AUDIOFOCUS_LOSS -> {
                 held = false
                 resumeOnGain = false
+                outsidePlay.reset()
                 player.pauseForInterruption("audio focus lost")
             }
             AudioManager.AUDIOFOCUS_GAIN -> {
                 DebugLog.add("audio focus back${if (resumeOnGain) ": resume" else ""}")
+                outsidePlay.interruptionOver(SystemClock.elapsedRealtime())
                 if (resumeOnGain) player.play()
                 resumeOnGain = false
             }

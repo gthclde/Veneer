@@ -1160,6 +1160,16 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   and has the button to change that, also above a list that already has videos; its header
   row shows the number of videos, as the subscription list does. The icons are ones the app
   already had.
+- **2026-12-09 — A video paused by hand stays paused after voice typing.** The owner's log
+  from the car: the video was paused in the app, voice typing took the sound for a moment,
+  and 0.1 to 3.9 s after it was over a "play" came in through the system controls and
+  started the video, three times out of three. A car stereo or headset sends "pause" when
+  such a moment begins and "play" when it ends, whether or not anything was playing. Now a
+  play from outside the app is not followed while the interruption lasts and for 10 s after
+  it, if the video was paused before it began. A video the interruption itself paused
+  resumes as before. A tap in the app, on the notification or on the lock screen always
+  works. The cost: pressing play on the car or headset within those 10 s does nothing; a
+  second press later does. The log now names the sender of every play or pause from outside.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

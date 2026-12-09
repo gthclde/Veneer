@@ -91,6 +91,9 @@ class VeneerApp : Application() {
     /** Pauses for voice typing, calls and unplugged headphones; lives as long as the player. */
     private var audioFocus: AudioFocusKeeper? = null
 
+    /** Whether a "play" from outside the app (car, headset) may start the video right now. */
+    fun outsidePlayAllowed(): Boolean = audioFocus?.allowsOutsidePlay() ?: true
+
     override fun onCreate() {
         super.onCreate()
         if (getProcessName() != packageName) return

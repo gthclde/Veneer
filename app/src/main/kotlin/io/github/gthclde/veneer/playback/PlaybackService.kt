@@ -48,7 +48,25 @@ class PlaybackService : MediaSessionService() {
             .setMediaButtonPreferences(modeButtons(player))
             .build()
         player.addListener(listener)
+        (application as VeneerApp).player.followOutside = ::followOutside
         DebugLog.add("service: created")
+    }
+
+    /**
+     * Every play or pause from outside the app says in the log who sent it. After voice typing
+     * or a call, a car or headset sends "play" even to a video the user had paused before:
+     * that one is not followed ([OutsidePlayGuard]). The notification and the lock screen
+     * (a finger) always are.
+     */
+    private fun followOutside(play: Boolean): Boolean {
+        val sender = mediaSession?.controllerForCurrentRequest?.packageName ?: "unknown"
+        val byFinger = sender == SYSTEM_UI || sender == packageName
+        if (play && !byFinger && !(application as VeneerApp).outsidePlayAllowed()) {
+            DebugLog.add("system controls: play from $sender not followed (paused by hand before the interruption)")
+            return false
+        }
+        DebugLog.add("system controls: ${if (play) "play" else "pause"} from $sender")
+        return true
     }
 
     private fun showModeButtons() {
@@ -83,7 +101,10 @@ class PlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
 
     override fun onDestroy() {
-        (application as VeneerApp).player.player.removeListener(listener)
+        (application as VeneerApp).player.let {
+            it.player.removeListener(listener)
+            it.followOutside = null
+        }
         mediaSession?.release()
         mediaSession = null
         wakeLock?.takeIf { it.isHeld }?.release()
@@ -92,6 +113,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     private companion object {
+        const val SYSTEM_UI = "com.android.systemui"
         const val WAKE_LOCK_TIMEOUT_MS = 6 * 60 * 60 * 1000L
     }
 }
