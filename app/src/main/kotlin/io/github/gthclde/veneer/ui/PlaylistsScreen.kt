@@ -80,17 +80,20 @@ fun PlaylistsScreen(
     val scope = rememberCoroutineScope()
     var naming by remember { mutableStateOf(false) }
     Column(modifier) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f))
-            OutlinedButton(onClick = { naming = true }) { Text(stringResource(R.string.playlist_new)) }
-        }
         val items = all.orEmpty()
-        if (all != null && savedLoaded != null && items.isEmpty() && saved.isEmpty()) {
-            Text(
+        val nothing = all != null && savedLoaded != null && items.isEmpty() && saved.isEmpty()
+        // With no playlist yet, the button is part of the empty state below.
+        if (!nothing) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f))
+                OutlinedButton(onClick = { naming = true }) { Text(stringResource(R.string.playlist_new)) }
+            }
+        }
+        if (nothing) {
+            EmptyState(
+                R.drawable.ic_playlist_add,
                 stringResource(R.string.playlists_empty),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(24.dp),
+                action = EmptyAction(stringResource(R.string.playlist_new)) { naming = true },
             )
         }
         LazyColumn(Modifier.weight(1f)) {
@@ -217,12 +220,7 @@ fun PlaylistScreen(
             )
         }
         if (loaded != null && entries.isEmpty()) {
-            Text(
-                stringResource(R.string.playlist_empty),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(24.dp),
-            )
+            EmptyState(R.drawable.ic_playlist_add, stringResource(R.string.playlist_empty))
         }
         // Drag to reorder: hold an entry's handle and move it; the new place is saved when it is
         // let go. While dragging (and until the saved order comes back from the database) the

@@ -1151,6 +1151,15 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   (`AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK`), and Android's own lowering of the volume does not
   reach Gecko's sound, so it played over the video. Such a sound now pauses like the others
   and playback goes on, 2 s earlier, when it is over.
+- **2026-12-09 — Empty states lead somewhere (issue #57).** One design for every empty list
+  (`EmptyState`): centred, an icon, a sentence, and a filled button where there is a way
+  forward. The empty feed and the empty subscription list offer "Search for channels" and
+  "Import from NewPipe or Google Takeout" (the import was only at the bottom of Settings).
+  With no playlist yet, "New playlist" is in the empty state instead of far away at the top
+  right. The History tab says when nothing is recorded (watch history off, or incognito)
+  and has the button to change that, also above a list that already has videos; its header
+  row shows the number of videos, as the subscription list does. The icons are ones the app
+  already had.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

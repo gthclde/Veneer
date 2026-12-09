@@ -30,6 +30,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.gthclde.veneer.R
+import io.github.gthclde.veneer.player.AppSettings
+import androidx.compose.ui.res.pluralStringResource
+import androidx.annotation.StringRes
 import io.github.gthclde.veneer.data.repo.HistoryRepository
 import io.github.gthclde.veneer.player.PlayerController
 import kotlinx.coroutines.launch
@@ -42,16 +45,24 @@ import kotlinx.coroutines.launch
 fun HistoryScreen(
     history: HistoryRepository,
     player: PlayerController,
+    settings: AppSettings,
     onOpenChannel: (channelId: String, name: String?) -> Unit,
     modifier: Modifier,
 ) {
     val entries by remember { history.observeHistory() }.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
     var confirmClear by remember { mutableStateOf(false) }
+    var recording by remember { mutableStateOf(settings.watchHistoryEnabled) }
 
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Spacer(Modifier.weight(1f))
+            // How many, as the subscriptions list says it (issue #57).
+            Text(
+                entries?.takeIf { it.isNotEmpty() }?.let { pluralStringResource(R.plurals.playlist_count, it.size, it.size) }.orEmpty(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
             var menu by remember { mutableStateOf(false) }
             Box {
                 IconButton(onClick = { menu = true }) {
@@ -67,13 +78,28 @@ fun HistoryScreen(
             }
         }
         val items = entries.orEmpty()
-        if (entries != null && items.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(24.dp)) {
-                Text(stringResource(R.string.history_empty), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Nothing is recorded: say so, with the way back (issue #57). Above the list too, so
+        // it is clear why new videos do not appear.
+        val notRecording: (@Composable () -> Unit)? = when {
+            settings.incognito -> {
+                { NotRecording(R.string.history_incognito, R.string.incognito_off, items.isEmpty()) { settings.incognito = false } }
             }
+            !recording -> {
+                {
+                    NotRecording(R.string.history_off, R.string.history_turn_on, items.isEmpty()) {
+                        settings.watchHistoryEnabled = true
+                        recording = true
+                    }
+                }
+            }
+            else -> null
+        }
+        if (entries != null && items.isEmpty()) {
+            if (notRecording != null) notRecording() else EmptyState(R.drawable.ic_history, stringResource(R.string.history_empty))
             return@Column
         }
         LazyColumn(Modifier.weight(1f)) {
+            if (notRecording != null) item(key = "not-recording") { notRecording() }
             items(items, key = { it.video.id }) { entry ->
                 val watched = entry.finishedAt != null
                 val video = entry.video
@@ -110,5 +136,18 @@ fun HistoryScreen(
             },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.cancel)) } },
         )
+    }
+}
+
+/** Watch history is off or incognito is on: as the empty state, or as a line above the list. */
+@Composable
+private fun NotRecording(@StringRes text: Int, @StringRes action: Int, alone: Boolean, onAction: () -> Unit) {
+    if (alone) {
+        EmptyState(R.drawable.ic_history, stringResource(text), action = EmptyAction(stringResource(action), onAction))
+    } else {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            TextButton(onClick = onAction) { Text(stringResource(action)) }
+        }
     }
 }

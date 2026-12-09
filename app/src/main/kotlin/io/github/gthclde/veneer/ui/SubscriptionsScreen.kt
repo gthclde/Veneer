@@ -39,6 +39,8 @@ import kotlinx.coroutines.launch
 fun SubscriptionsScreen(
     subscriptions: SubscriptionRepository,
     onOpenChannel: (channelId: String, name: String?) -> Unit,
+    onOpenSearch: () -> Unit,
+    onImport: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // null until the database has answered: no "No subscriptions yet" flash.
@@ -49,12 +51,21 @@ fun SubscriptionsScreen(
 
     LazyColumn(modifier.fillMaxSize()) {
         if (loaded != null) item {
-            Text(
-                if (channels.isEmpty()) stringResource(R.string.subscriptions_empty) else pluralStringResource(R.plurals.subscriptions_count, channels.size, channels.size),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(16.dp),
-            )
+            if (channels.isEmpty()) {
+                EmptyState(
+                    R.drawable.ic_search,
+                    stringResource(R.string.subscriptions_empty),
+                    action = EmptyAction(stringResource(R.string.empty_search_channels), onOpenSearch),
+                    secondAction = EmptyAction(stringResource(R.string.settings_import_newpipe), onImport),
+                )
+            } else {
+                Text(
+                    pluralStringResource(R.plurals.subscriptions_count, channels.size, channels.size),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp),
+                )
+            }
         }
         items(channels, key = { it.channelId }) { channel ->
             Row(
