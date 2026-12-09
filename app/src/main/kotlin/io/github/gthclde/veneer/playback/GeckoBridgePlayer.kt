@@ -54,6 +54,9 @@ interface PlayerCommands {
 class GeckoBridgePlayer(looper: Looper, private val commands: PlayerCommands) : SimpleBasePlayer(looper) {
     private var snapshot = PlayerSnapshot()
 
+    /** Asked for every play (true) or pause from the system's side; false: do not follow it. */
+    var followOutside: ((play: Boolean) -> Boolean)? = null
+
     fun update(newSnapshot: PlayerSnapshot) {
         if (newSnapshot == snapshot) return
         snapshot = newSnapshot
@@ -101,9 +104,14 @@ class GeckoBridgePlayer(looper: Looper, private val commands: PlayerCommands) : 
     }
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
-        // From the system's side (notification, lock screen, headset, car): in the log, so a
-        // play nobody pressed can be told from the app's own.
-        DebugLog.add("system controls: ${if (playWhenReady) "play" else "pause"}")
+        // From the system's side (notification, lock screen, headset, car). The service knows
+        // the sender: it writes the log line and can turn a play nobody pressed away.
+        val follow = followOutside
+        if (follow == null) {
+            DebugLog.add("system controls: ${if (playWhenReady) "play" else "pause"}")
+        } else if (!follow(playWhenReady)) {
+            return Futures.immediateVoidFuture()
+        }
         if (playWhenReady) commands.play() else commands.pause()
         snapshot = snapshot.copy(playing = playWhenReady)
         return Futures.immediateVoidFuture()

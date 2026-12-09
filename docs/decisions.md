@@ -1160,6 +1160,25 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   and has the button to change that, also above a list that already has videos; its header
   row shows the number of videos, as the subscription list does. The icons are ones the app
   already had.
+- **2026-12-09 — A video paused by hand stays paused after voice typing.** The owner's log
+  from the car: the video was paused in the app, voice typing took the sound for a moment,
+  and 0.1 to 3.9 s after it was over a "play" came in through the system controls and
+  started the video, three times out of three. A car stereo or headset sends "pause" when
+  such a moment begins and "play" when it ends, whether or not anything was playing. Now a
+  play from outside the app is not followed while the interruption lasts and for 10 s after
+  it, if the video was paused before it began. A video the interruption itself paused
+  resumes as before. A tap in the app, on the notification or on the lock screen always
+  works. The cost: pressing play on the car or headset within those 10 s does nothing; a
+  second press later does. The log now names the sender of every play or pause from outside.
+  It is a workaround, not a fix (the play comes from the car, the app only declines it), so
+  it is a switch under Settings, Playback, on by default, with a note that says what it does.
+  First test in the car: the play still got through, because a media key reaches the app as
+  a broadcast to itself and so read as "from the app", which was let through as a finger.
+  Now only the system's notification and lock screen count as a finger; the log also names
+  each media key and its device. Second test: still through, because Media3 passes a media
+  key on as if the notification had sent it. The key ("KEYCODE_MEDIA_PLAY from Virtual",
+  about 4 s after the sound was back) is now taken out where it arrives, before that. The
+  notification's own buttons do not come as keys and keep working.
 - **2026-12-09 — Likes on the video page (issue #78; owner: likes only, no dislikes).** The
   line under the title reads "184,312 views · Dec 7, 2026 · 12,408 likes". The exact number
   comes from the page's own description of the video; where that is missing, from the like
@@ -1168,7 +1187,9 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   at from the build machine (YouTube asks it for a captcha): the owner's first log shows
   which source YouTube fills. Dislikes are left out: YouTube gives them only to the
   video's owner, and the one outside source estimates them. The comment count was already
-  on the Comments row.
+  on the Comments row. Later the same day, at the owner's wish: an eye and a thumb stand
+  for the words "views" and "likes" (the thumb as on a comment; the eye is Material's
+  "visibility", Apache 2.0). A screen reader still hears the words.
 - **2026-12-09 — A row above the home tabs (issue #51, owner's design from sketches).** The
   tabs shared one row with the search, the settings and the "Incognito" chip, so "Playlists"
   was out of sight in English and cut to "Play" in German. Now a row of its own holds the
