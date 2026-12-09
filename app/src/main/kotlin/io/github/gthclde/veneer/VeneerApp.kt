@@ -92,7 +92,7 @@ class VeneerApp : Application() {
     private var audioFocus: AudioFocusKeeper? = null
 
     /** Whether a "play" from outside the app (car, headset) may start the video right now. */
-    fun outsidePlayAllowed(): Boolean = audioFocus?.allowsOutsidePlay() ?: true
+    fun outsidePlayAllowed(): Boolean = !settings.stayPausedAfterInterruption || audioFocus?.allowsOutsidePlay() ?: true
 
     override fun onCreate() {
         super.onCreate()

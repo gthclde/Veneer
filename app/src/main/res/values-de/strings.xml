@@ -234,6 +234,8 @@
     <string name="settings_video_quality_hint">Im WLAN und in anderen Netzen ohne Datenlimit. Auch im Player einstellbar. Die Tonqualität wird nie gesenkt.</string>
     <string name="settings_mobile_quality">Höchste Videoqualität bei mobilen Daten</string>
     <string name="settings_quality_background">Videoqualität im Hintergrund senken</string>
+    <string name="settings_stay_paused">Nach Spracheingabe und Anrufen pausiert bleiben</string>
+    <string name="settings_stay_paused_hint">Eine Behelfslösung für Autos und Headsets, die „Wiedergabe“ senden, wenn eine Spracheingabe oder ein Anruf endet – auch wenn du das Video selbst pausiert hattest. Ist dies an, wird eine Wiedergabe vom Auto oder Headset während einer solchen Unterbrechung und 10 Sekunden danach ignoriert, wenn das Video vorher pausiert war. App, Benachrichtigung und Sperrbildschirm funktionieren immer.</string>
     <string name="settings_quality_background_hint">Nach 30 Sekunden, in denen die App nicht zu sehen ist. Spart Daten und Akku; der Ton bleibt gleich.</string>
     <string name="settings_mobile_quality_hint">Datensparen: gilt bei getakteten Verbindungen.</string>
     <string name="settings_search">Suche</string>

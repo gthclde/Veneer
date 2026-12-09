@@ -242,6 +242,8 @@
     <string name="settings_video_quality_hint">On Wi-Fi and other networks without a data limit. Also set from the player. Audio quality is never lowered.</string>
     <string name="settings_mobile_quality">Highest video quality on mobile data</string>
     <string name="settings_quality_background">Lower video quality in the background</string>
+    <string name="settings_stay_paused">Stay paused after voice typing and calls</string>
+    <string name="settings_stay_paused_hint">A workaround for cars and headsets that send “play” when voice typing or a call ends, even if you had paused the video yourself. While this is on, a play from the car or headset is ignored during such an interruption and for 10 seconds after it, if the video was paused before. The app, the notification and the lock screen always work.</string>
     <string name="settings_quality_background_hint">After 30 seconds with the app out of sight. Saves data and battery; the sound stays the same.</string>
     <string name="settings_mobile_quality_hint">Data saver: used on metered connections.</string>
     <string name="settings_search">Search</string>

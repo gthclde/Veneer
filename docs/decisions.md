@@ -1170,6 +1170,8 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   resumes as before. A tap in the app, on the notification or on the lock screen always
   works. The cost: pressing play on the car or headset within those 10 s does nothing; a
   second press later does. The log now names the sender of every play or pause from outside.
+  It is a workaround, not a fix (the play comes from the car, the app only declines it), so
+  it is a switch under Settings, Playback, on by default, with a note that says what it does.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
