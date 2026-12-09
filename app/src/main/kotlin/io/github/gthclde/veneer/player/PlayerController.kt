@@ -144,6 +144,13 @@ class PlayerController(
     /** The Media3 view of the player, for the MediaSession. */
     val player: Player get() = bridge
 
+    /** Asked for every play (true) or pause from the system controls; false: not followed. */
+    var followOutside: ((play: Boolean) -> Boolean)?
+        get() = bridge.followOutside
+        set(value) {
+            bridge.followOutside = value
+        }
+
     private val uids = AtomicLong()
     private var session: PlaySession? = null
     private var view: GeckoView? = null

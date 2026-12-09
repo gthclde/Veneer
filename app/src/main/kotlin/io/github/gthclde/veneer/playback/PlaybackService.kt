@@ -4,7 +4,9 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
+import android.view.KeyEvent
 import androidx.annotation.OptIn
+import androidx.core.content.IntentCompat
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CommandButton
@@ -46,9 +48,59 @@ class PlaybackService : MediaSessionService() {
         mediaSession = MediaSession.Builder(this, player)
             .setSessionActivity(activity)
             .setMediaButtonPreferences(modeButtons(player))
+            .setCallback(mediaKeys)
             .build()
         player.addListener(listener)
+        (application as VeneerApp).player.followOutside = ::followOutside
         DebugLog.add("service: created")
+    }
+
+    /**
+     * Every play or pause from outside the app says in the log who sent it. After voice typing
+     * or a call, a car or headset sends "play" even to a video the user had paused before:
+     * that one is not followed ([OutsidePlayGuard]). The notification and the lock screen
+     * (a finger) always are.
+     *
+     * A media key (car, headset) reaches the app as a broadcast to itself, so its sender reads
+     * as the app's own package (owner's log, 2026-12-09: the car's play came "from
+     * io.github.gthclde.veneer"). The app's own buttons never come this way, so its package is
+     * no sign of a finger; only the system's notification and the one Media3 draws are.
+     */
+    private fun followOutside(play: Boolean): Boolean {
+        val session = mediaSession
+        val controller = session?.controllerForCurrentRequest
+        val sender = controller?.packageName ?: "unknown"
+        val byFinger = sender == SYSTEM_UI || (controller != null && session.isMediaNotificationController(controller))
+        if (play && !byFinger && !(application as VeneerApp).outsidePlayAllowed()) {
+            DebugLog.add("system controls: play from $sender not followed (paused by hand before the interruption)")
+            return false
+        }
+        DebugLog.add("system controls: ${if (play) "play" else "pause"} from $sender")
+        return true
+    }
+
+    /**
+     * Media keys (car, headset, and what the phone itself sends when voice typing ends) are in
+     * the log with the device they came from. A key that would start a video the user had
+     * paused before voice typing or a call is taken out here ([OutsidePlayGuard]).
+     *
+     * This is the place for it: Media3 passes a media key on as if the notification had sent
+     * it, so further down it cannot be told from a finger on the notification (owner's log,
+     * 2026-12-09: "key KEYCODE_MEDIA_PLAY from Virtual", then "play from" the app itself).
+     */
+    private val mediaKeys = object : MediaSession.Callback {
+        override fun onMediaButtonEvent(session: MediaSession, controllerInfo: MediaSession.ControllerInfo, intent: Intent): Boolean {
+            val key = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java) ?: return false
+            val down = key.action == KeyEvent.ACTION_DOWN
+            val name = "${KeyEvent.keyCodeToString(key.keyCode)} from ${key.device?.name ?: "no device"}"
+            val wouldPlay = key.keyCode in PLAY_KEYS && !session.player.playWhenReady
+            if (wouldPlay && !(application as VeneerApp).outsidePlayAllowed()) {
+                if (down) DebugLog.add("system controls: key $name not followed (paused by hand before the interruption)")
+                return true
+            }
+            if (down) DebugLog.add("system controls: key $name")
+            return false
+        }
     }
 
     private fun showModeButtons() {
@@ -83,7 +135,10 @@ class PlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
 
     override fun onDestroy() {
-        (application as VeneerApp).player.player.removeListener(listener)
+        (application as VeneerApp).player.let {
+            it.player.removeListener(listener)
+            it.followOutside = null
+        }
         mediaSession?.release()
         mediaSession = null
         wakeLock?.takeIf { it.isHeld }?.release()
@@ -92,6 +147,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     private companion object {
+        const val SYSTEM_UI = "com.android.systemui"
+        val PLAY_KEYS = setOf(KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK)
         const val WAKE_LOCK_TIMEOUT_MS = 6 * 60 * 60 * 1000L
     }
 }
