@@ -1169,6 +1169,22 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   which source YouTube fills. Dislikes are left out: YouTube gives them only to the
   video's owner, and the one outside source estimates them. The comment count was already
   on the Comments row.
+- **2026-12-09 — A row above the home tabs (issue #51, owner's design from sketches).** The
+  tabs shared one row with the search, the settings and the "Incognito" chip, so "Playlists"
+  was out of sight in English and cut to "Play" in German. Now a row of its own holds the
+  search as a field ("Search or paste a link", which opens the search page; with large fonts
+  just "Search"), incognito as an icon with a small switch (grey when off, green on a tinted
+  pill when on; always there, so it can be switched on from the home page too), and the
+  settings. The tabs have the full width: each as wide as its word needs, plus an equal
+  share of what is left, without Material's minimum width. Where they still do not fit (large
+  fonts), the row scrolls and fades out at the edge. The row slides away when the list is
+  moved up and comes back when it is moved down or the tab changes. Dragging a tab to
+  reorder still works. Tabs at the bottom were considered and not chosen (they would stack
+  with the mini player). The incognito icon is "incognito" from Material Design Icons
+  (Pictogrammers, Apache 2.0). Added the same day at the owner's wish: the top of the feed fades
+  out while there is something above it, after scrolling down and when a refresh put new
+  videos above the one that was first (the list stays where it was). The fade comes in over
+  0.6 s, not at once.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

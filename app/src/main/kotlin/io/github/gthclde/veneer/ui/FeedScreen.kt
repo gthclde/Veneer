@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -208,7 +209,10 @@ fun FeedScreen(
             modifier = Modifier.weight(1f),
         ) {
             val items = feed.orEmpty()
-            LazyColumn(Modifier.fillMaxSize()) {
+            // The top fades out while there is something above: by position while scrolling, and
+            // slowly when a refresh put new videos above the one that was first.
+            val listState = rememberLazyListState()
+            LazyColumn(Modifier.fillMaxSize().fadingTop(listState, animateJumps = true), state = listState) {
                 if (!progress.running && progress.failed > 0) {
                     // The channels that failed are marked on the subscription list.
                     item {
