@@ -1172,6 +1172,10 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   second press later does. The log now names the sender of every play or pause from outside.
   It is a workaround, not a fix (the play comes from the car, the app only declines it), so
   it is a switch under Settings, Playback, on by default, with a note that says what it does.
+  First test in the car: the play still got through, because a media key reaches the app as
+  a broadcast to itself and so read as "from the app", which was let through as a finger.
+  Now only the system's notification and lock screen count as a finger; the log also names
+  each media key and its device.
 - **2026-12-09 — Likes on the video page (issue #78; owner: likes only, no dislikes).** The
   line under the title reads "184,312 views · Dec 7, 2026 · 12,408 likes". The exact number
   comes from the page's own description of the video; where that is missing, from the like

@@ -4,7 +4,9 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
+import android.view.KeyEvent
 import androidx.annotation.OptIn
+import androidx.core.content.IntentCompat
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CommandButton
@@ -46,6 +48,7 @@ class PlaybackService : MediaSessionService() {
         mediaSession = MediaSession.Builder(this, player)
             .setSessionActivity(activity)
             .setMediaButtonPreferences(modeButtons(player))
+            .setCallback(mediaKeys)
             .build()
         player.addListener(listener)
         (application as VeneerApp).player.followOutside = ::followOutside
@@ -57,16 +60,34 @@ class PlaybackService : MediaSessionService() {
      * or a call, a car or headset sends "play" even to a video the user had paused before:
      * that one is not followed ([OutsidePlayGuard]). The notification and the lock screen
      * (a finger) always are.
+     *
+     * A media key (car, headset) reaches the app as a broadcast to itself, so its sender reads
+     * as the app's own package (owner's log, 2026-12-09: the car's play came "from
+     * io.github.gthclde.veneer"). The app's own buttons never come this way, so its package is
+     * no sign of a finger; only the system's notification and the one Media3 draws are.
      */
     private fun followOutside(play: Boolean): Boolean {
-        val sender = mediaSession?.controllerForCurrentRequest?.packageName ?: "unknown"
-        val byFinger = sender == SYSTEM_UI || sender == packageName
+        val session = mediaSession
+        val controller = session?.controllerForCurrentRequest
+        val sender = controller?.packageName ?: "unknown"
+        val byFinger = sender == SYSTEM_UI || (controller != null && session.isMediaNotificationController(controller))
         if (play && !byFinger && !(application as VeneerApp).outsidePlayAllowed()) {
             DebugLog.add("system controls: play from $sender not followed (paused by hand before the interruption)")
             return false
         }
         DebugLog.add("system controls: ${if (play) "play" else "pause"} from $sender")
         return true
+    }
+
+    /** Media keys in the log, with the device they came from; handled as usual. */
+    private val mediaKeys = object : MediaSession.Callback {
+        override fun onMediaButtonEvent(session: MediaSession, controllerInfo: MediaSession.ControllerInfo, intent: Intent): Boolean {
+            val key = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java)
+            if (key != null && key.action == KeyEvent.ACTION_DOWN) {
+                DebugLog.add("system controls: key ${KeyEvent.keyCodeToString(key.keyCode)} from ${key.device?.name ?: "no device"}")
+            }
+            return false
+        }
     }
 
     private fun showModeButtons() {
