@@ -582,6 +582,10 @@ private fun VideoFacts(details: VideoDetails) {
             pluralStringResource(R.plurals.video_views, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), NumberFormat.getIntegerInstance(textLocale()).format(count))
         },
         details.publishDate?.let { dateText(it) },
+        // The exact number where YouTube gives it, else its short one ("12K"); none when hidden.
+        details.likeCount?.let { count ->
+            pluralStringResource(R.plurals.video_likes, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), NumberFormat.getIntegerInstance(textLocale()).format(count))
+        } ?: details.likeText?.let { stringResource(R.string.video_likes_short, it) },
     )
     if (parts.isNotEmpty()) {
         Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

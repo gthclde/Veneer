@@ -192,6 +192,11 @@
         <item quantity="one">%1$s Aufruf</item>
         <item quantity="other">%1$s Aufrufe</item>
     </plurals>
+    <plurals name="video_likes">
+        <item quantity="one">%1$s Like</item>
+        <item quantity="other">%1$s Likes</item>
+    </plurals>
+    <string name="video_likes_short">%1$s Likes</string>
     <plurals name="playlist_count">
         <item quantity="one">%1$d Video</item>
         <item quantity="other">%1$d Videos</item>

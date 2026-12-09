@@ -179,6 +179,7 @@ abstract class ScreenshotBase {
                 details = VideoDetails(
                     description = description,
                     viewCount = 184_312,
+                    likeCount = 12_408,
                     publishDate = LocalDate.now().minusDays(2),
                     chapters = listOf(
                         Chapter("Why build one", 0),

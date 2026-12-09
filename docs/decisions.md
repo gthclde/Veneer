@@ -1160,6 +1160,15 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   and has the button to change that, also above a list that already has videos; its header
   row shows the number of videos, as the subscription list does. The icons are ones the app
   already had.
+- **2026-12-09 — Likes on the video page (issue #78; owner: likes only, no dislikes).** The
+  line under the title reads "184,312 views · Dec 7, 2026 · 12,408 likes". The exact number
+  comes from the page's own description of the video; where that is missing, from the like
+  button (its spoken label, or its short "12K"). Nothing is shown when the uploader hides
+  the count. The log says where the number was read, because the page could not be looked
+  at from the build machine (YouTube asks it for a captcha): the owner's first log shows
+  which source YouTube fills. Dislikes are left out: YouTube gives them only to the
+  video's owner, and the one outside source estimates them. The comment count was already
+  on the Comments row.
 - **2026-12-09 — A row above the home tabs (issue #51, owner's design from sketches).** The
   tabs shared one row with the search, the settings and the "Incognito" chip, so "Playlists"
   was out of sight in English and cut to "Play" in German. Now a row of its own holds the
