@@ -232,9 +232,7 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
 
     @Test fun channel() {
         home(fixtures = true)
-        compose.onNodeWithText(text(R.string.tab_subscriptions)).performClick()
-        compose.onNodeWithText("Orbit Lab").performClick()
-        settle()
+        openSampleChannel()
         capture(dir, "18_channel")
     }
 
