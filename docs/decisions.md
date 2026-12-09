@@ -1185,6 +1185,11 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   out while there is something above it, after scrolling down and when a refresh put new
   videos above the one that was first (the list stays where it was). The fade comes in over
   0.6 s, not at once.
+- **2026-12-09 — A second "play" while the video loads does not restart it.** Owner's log:
+  after an app update the car sent "play" twice, 2.5 s apart. The first loaded the video at
+  its place (1429 s); the second found no page yet, took that for a lost page and loaded it
+  again at the position known then, which is 0 while loading. Now a play during loading
+  does nothing: the video is on its way and plays by itself.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
