@@ -1,22 +1,8 @@
 package io.github.gthclde.veneer.ui
 
-import coil3.compose.AsyncImage
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.draw.rotate
-import androidx.compose.material3.IconToggleButton
-import androidx.compose.runtime.withFrameNanos
-import io.github.gthclde.veneer.player.RepeatMode
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import android.graphics.Rect
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.AnchoredDraggableDefaults
@@ -25,39 +11,49 @@ import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.anchoredDraggable
 import androidx.compose.foundation.gestures.animateTo
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.exclude
-import androidx.compose.foundation.layout.imeAnimationTarget
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -68,10 +64,13 @@ import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -79,27 +78,47 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.zIndex
+import coil3.compose.AsyncImage
 import io.github.gthclde.veneer.R
 import io.github.gthclde.veneer.adapter.AdapterUpdates
 import io.github.gthclde.veneer.data.repo.HistoryRepository
@@ -110,33 +129,21 @@ import io.github.gthclde.veneer.feed.FeedRefresher
 import io.github.gthclde.veneer.feed.YouTubeHttp
 import io.github.gthclde.veneer.player.AppSettings
 import io.github.gthclde.veneer.player.Chapter
+import io.github.gthclde.veneer.player.HomeTab
 import io.github.gthclde.veneer.player.PlayerController
 import io.github.gthclde.veneer.player.PlayerState
 import io.github.gthclde.veneer.player.QueueItem
+import io.github.gthclde.veneer.player.RepeatMode
 import io.github.gthclde.veneer.player.VideoDetails
 import io.github.gthclde.veneer.player.YouTubeLinks
+import java.text.NumberFormat
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import java.text.NumberFormat
-import kotlin.math.roundToInt
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.annotation.StringRes
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.ui.zIndex
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import io.github.gthclde.veneer.player.HomeTab
 
 private val MINI_HEIGHT = 64.dp
 
@@ -567,22 +574,54 @@ private fun ShareButton(videoId: String, title: String?, positionSec: () -> Long
     }
 }
 
+/**
+ * Views, date and likes under the title: an eye and a thumb instead of the words (owner's
+ * wish, like the thumb on a comment). A screen reader hears the words.
+ */
 @Composable
 private fun VideoFacts(details: VideoDetails) {
-    val parts = listOfNotNull(
-        details.viewCount?.let { count ->
-            pluralStringResource(R.plurals.video_views, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), NumberFormat.getIntegerInstance(textLocale()).format(count))
-        },
-        details.publishDate?.let { dateText(it) },
-        // The exact number where YouTube gives it, else its short one ("12K"); none when hidden.
-        details.likeCount?.let { count ->
-            pluralStringResource(R.plurals.video_likes, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), NumberFormat.getIntegerInstance(textLocale()).format(count))
-        } ?: details.likeText?.let { stringResource(R.string.video_likes_short, it) },
-    )
-    if (parts.isNotEmpty()) {
-        Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val number = NumberFormat.getIntegerInstance(textLocale())
+    val views = details.viewCount?.let { number.format(it) }
+    val date = details.publishDate?.let { dateText(it) }
+    // The exact number where YouTube gives it, else its short one ("12K"); none when hidden.
+    val likes = details.likeCount?.let { number.format(it) } ?: details.likeText
+    if (views == null && date == null && likes == null) return
+    val spoken = listOfNotNull(
+        details.viewCount?.let { pluralStringResource(R.plurals.video_views, it.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), views.orEmpty()) },
+        date,
+        details.likeCount?.let { pluralStringResource(R.plurals.video_likes, it.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), likes.orEmpty()) }
+            ?: details.likeText?.let { stringResource(R.string.video_likes_short, it) },
+    ).joinToString(" · ")
+    val line = buildAnnotatedString {
+        val parts = listOfNotNull(views?.let { FACT_VIEWS to it }, date?.let { null to it }, likes?.let { FACT_LIKES to it })
+        parts.forEachIndexed { index, (icon, value) ->
+            if (index > 0) append("  ·  ")
+            if (icon != null) {
+                appendInlineContent(icon, " ")
+                append(" ")
+            }
+            append(value)
+        }
     }
+    val tint = MaterialTheme.colorScheme.onSurfaceVariant
+    val icon = @Composable { drawable: Int ->
+        Icon(painterResource(drawable), contentDescription = null, tint = tint, modifier = Modifier.fillMaxSize())
+    }
+    val place = Placeholder(1.15.em, 1.15.em, PlaceholderVerticalAlign.TextCenter)
+    Text(
+        line,
+        style = MaterialTheme.typography.bodySmall,
+        color = tint,
+        inlineContent = mapOf(
+            FACT_VIEWS to InlineTextContent(place) { icon(R.drawable.ic_views) },
+            FACT_LIKES to InlineTextContent(place) { icon(R.drawable.ic_thumb_up) },
+        ),
+        modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
+    )
 }
+
+private const val FACT_VIEWS = "views"
+private const val FACT_LIKES = "likes"
 
 /** The video's chapters; the current one is shown, a tap lists all, a chapter tap seeks there. */
 @Composable
