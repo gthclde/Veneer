@@ -327,6 +327,7 @@ function readMeta() {
     ].slice(0, 40);
     meta.comments = readComments(data);
   }
+  meta.likes = readLikes(pr, data);
   try { meta.visitorData = page.ytcfg?.get("VISITOR_DATA") || null; } catch (e) { meta.visitorData = null; }
   // What the app's own "load more" requests need to look like this page's (client name, version, language).
   try {
@@ -357,6 +358,28 @@ function readComments(data) {
   const message = findAll(section, "messageRenderer").map((m) => plain(m.text) || plain(m.subtext))[0] || null;
   if (!section && !panel) return null;
   return { count: text(header?.contextualInfo) || null, top: sortToken(0) || first, newest: sortToken(1), message };
+}
+
+// A video's likes (issue #78). The exact number is in the page's own description of the video;
+// the like button only carries the short one ("12K") and, for screen readers, a sentence with
+// the number in it. "source" goes to the log, to see which of them YouTube still fills.
+// Nothing when the uploader hides the count.
+function readLikes(pr, data) {
+  const exact = Number(pr?.microformat?.playerMicroformatRenderer?.likeCount);
+  if (exact > 0) return { count: exact, text: null, source: "microformat" };
+  const segmented = findAll(data?.contents?.twoColumnWatchNextResults?.results, "segmentedLikeDislikeButtonViewModel")[0];
+  const button = findAll(segmented?.likeButtonViewModel, "buttonViewModel")[0];
+  if (!button) return null;
+  // "like this video along with 12,345 other people": one number, grouped as the language does.
+  const spoken = String(button.accessibilityText || "").match(/\d[\d.,\u00a0\u202f ]*\d|\d/g) || [];
+  const digits = spoken.length === 1 ? spoken[0].replace(/\D/g, "") : "";
+  const short = /\d/.test(button.title || "") ? button.title : null;
+  // The sentence may also carry the short form ("12K", "1.2K"): a number counts as exact only
+  // when the button shows the same digits, or when it has four or more and no decimal ending.
+  const sameAsShort = short !== null && /^\d+$/.test(short.trim()) && short.trim() === digits;
+  const whole = sameAsShort || (digits.length >= 4 && !/[.,]\d{1,2}$/.test(spoken[0])) ? Number(digits) : 0;
+  if (whole > 0) return { count: whole, text: short, source: "button label" };
+  return short ? { count: null, text: short, source: "button" } : null;
 }
 
 function readStats() {

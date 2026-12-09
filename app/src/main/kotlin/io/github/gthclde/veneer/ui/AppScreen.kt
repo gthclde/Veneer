@@ -100,6 +100,14 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.text.rememberTextMeasurer
 import io.github.gthclde.veneer.R
 import io.github.gthclde.veneer.adapter.AdapterUpdates
 import io.github.gthclde.veneer.data.repo.HistoryRepository
@@ -574,6 +582,10 @@ private fun VideoFacts(details: VideoDetails) {
             pluralStringResource(R.plurals.video_views, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), NumberFormat.getIntegerInstance(textLocale()).format(count))
         },
         details.publishDate?.let { dateText(it) },
+        // The exact number where YouTube gives it, else its short one ("12K"); none when hidden.
+        details.likeCount?.let { count ->
+            pluralStringResource(R.plurals.video_likes, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), NumberFormat.getIntegerInstance(textLocale()).format(count))
+        } ?: details.likeText?.let { stringResource(R.string.video_likes_short, it) },
     )
     if (parts.isNotEmpty()) {
         Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -969,16 +981,53 @@ private fun HomeTabs(
     var dragOffset by remember { mutableFloatStateOf(0f) }
     val widths = remember { mutableMapOf<HomeTab, Int>() }
     val haptics = LocalHapticFeedback.current
-    Column(modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // Scrollable: four tabs plus two icons do not fit a phone's width at a fixed size.
+    // The search row slides away when the list below is moved up and comes back when it is
+    // moved down (owner's choice): it gives the list the height the row costs.
+    val density = LocalDensity.current
+    val barHeight = with(density) { HOME_BAR_HEIGHT.toPx() }
+    var barOffset by rememberSaveable { mutableFloatStateOf(0f) }
+    val barScroll = remember(barHeight) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                val moved = (barOffset + available.y).coerceIn(-barHeight, 0f)
+                val used = moved - barOffset
+                barOffset = moved
+                return Offset(0f, used)
+            }
+        }
+    }
+    // Another tab starts with the row in sight.
+    LaunchedEffect(tab) { barOffset = 0f }
+    Column(modifier.nestedScroll(barScroll)) {
+        // Not there at all once out of sight, also for screen readers.
+        if (barHeight + barOffset > 0.5f) Box(Modifier.fillMaxWidth().height(with(density) { (barHeight + barOffset).toDp() }).clipToBounds()) {
+            HomeTopBar(
+                settings,
+                onOpenSearch,
+                onOpenSettings,
+                Modifier.wrapContentHeight(Alignment.Bottom, unbounded = true).height(HOME_BAR_HEIGHT),
+            )
+        }
+        BoxWithConstraints {
+            // The tabs share the width: each as wide as its word needs, and what is left over
+            // in equal parts. Where they do not fit (large fonts), the row scrolls and fades
+            // out at the edge.
+            val measurer = rememberTextMeasurer()
+            val style = MaterialTheme.typography.titleSmall
+            val natural = order.associateWith { entry ->
+                with(density) { measurer.measure(stringResource(entry.label), style, maxLines = 1).size.width.toDp() } + TAB_PADDING * 2
+            }
+            val spare = ((maxWidth - natural.values.fold(0.dp) { sum, width -> sum + width }) / order.size).coerceAtLeast(0.dp)
+            val tabScroll = rememberScrollState()
             PrimaryScrollableTabRow(
                 selectedTabIndex = order.indexOf(tab),
+                scrollState = tabScroll,
                 edgePadding = 0.dp,
+                minTabWidth = 0.dp,
                 indicator = {
                     TabRowDefaults.PrimaryIndicator(Modifier.tabIndicatorOffset(order.indexOf(tab), matchContentSize = true), width = Dp.Unspecified, color = Neon)
                 },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth().fadingEdges(tabScroll.canScrollBackward, tabScroll.canScrollForward),
             ) {
                 order.forEach { entry ->
                     // Keyed, so a tab keeps its drag gesture while it changes places.
@@ -991,8 +1040,9 @@ private fun HomeTabs(
                         Tab(
                             selected = tab == entry,
                             onClick = { tab = entry },
-                            text = { Text(stringResource(entry.label)) },
+                            text = { Text(stringResource(entry.label), maxLines = 1, softWrap = false) },
                             modifier = Modifier
+                                .width(natural.getValue(entry) + spare)
                                 .onSizeChanged { widths[entry] = it.width }
                                 .zIndex(if (dragging == entry) 1f else 0f)
                                 .graphicsLayer { translationX = if (dragging == entry) dragOffset else 0f }
@@ -1017,22 +1067,6 @@ private fun HomeTabs(
                     }
                 }
             }
-            if (settings.incognito) {
-                // Visible while nothing is recorded; a tap ends it.
-                AssistChip(
-                    onClick = { settings.incognito = false },
-                    label = { Text(stringResource(R.string.incognito_chip), color = NeonText) },
-                    trailingIcon = {
-                        Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.incognito_off), modifier = Modifier.size(16.dp))
-                    },
-                )
-            }
-            IconButton(onClick = onOpenSearch) {
-                Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.search_open), tint = MaterialTheme.colorScheme.onSurface)
-            }
-            IconButton(onClick = onOpenSettings) {
-                Icon(painterResource(R.drawable.ic_settings), contentDescription = stringResource(R.string.settings_title), tint = MaterialTheme.colorScheme.onSurface)
-            }
         }
         when (tab) {
             HomeTab.Feed -> FeedScreen(player, subscriptions, refresher, settings, watchHistory, onOpenChannel, onOpenSubscriptions = { tab = HomeTab.Subscriptions }, onOpenSearch = onOpenSearch, onImport = onImport, modifier = Modifier.weight(1f))
@@ -1042,3 +1076,8 @@ private fun HomeTabs(
         }
     }
 }
+
+private val HOME_BAR_HEIGHT = 52.dp
+
+/** Material's padding at each side of a tab's word. */
+private val TAB_PADDING = 16.dp

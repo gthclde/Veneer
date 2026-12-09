@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -98,7 +99,8 @@ fun HistoryScreen(
             if (notRecording != null) notRecording() else EmptyState(R.drawable.ic_history, stringResource(R.string.history_empty))
             return@Column
         }
-        LazyColumn(Modifier.weight(1f)) {
+        val listState = rememberLazyListState()
+        LazyColumn(Modifier.weight(1f).fadingTop(listState), state = listState) {
             if (notRecording != null) item(key = "not-recording") { notRecording() }
             items(items, key = { it.video.id }) { entry ->
                 val watched = entry.finishedAt != null

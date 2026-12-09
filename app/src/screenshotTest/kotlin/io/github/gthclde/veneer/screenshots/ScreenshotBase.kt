@@ -120,6 +120,9 @@ abstract class ScreenshotBase {
     /** Opens the sample channel (Orbit Lab) from the Subscriptions tab. */
     protected fun openSampleChannel() {
         compose.onNodeWithText(text(R.string.tab_subscriptions)).performClick()
+        // The list comes from the database a moment after the tab: without waiting, "Orbit Lab"
+        // is sometimes not there yet, or still only on a feed row.
+        settle()
         compose.onNodeWithText("Orbit Lab").performClick()
         settle()
     }
@@ -176,6 +179,7 @@ abstract class ScreenshotBase {
                 details = VideoDetails(
                     description = description,
                     viewCount = 184_312,
+                    likeCount = 12_408,
                     publishDate = LocalDate.now().minusDays(2),
                     chapters = listOf(
                         Chapter("Why build one", 0),

@@ -37,6 +37,12 @@ data class VideoDetails(
     val comments: CommentsEntry? = null,
     /** What the comment requests send as the client, read from the same page. */
     val client: WebClient? = null,
+    /** The exact number of likes; null when YouTube gives only the short one, or none. */
+    val likeCount: Long? = null,
+    /** YouTube's short count in the page language ("12K"), for when the exact one is missing. */
+    val likeText: String? = null,
+    /** Where on the page the likes were read, for the log. */
+    val likeSource: String? = null,
 ) {
     companion object {
         /** From the adapter's metadata message; null when the page had no player data. */
@@ -70,6 +76,9 @@ data class VideoDetails(
                         message = c["message"].string?.takeIf { it.isNotBlank() },
                     ).takeIf { it.canLoad || it.message != null }
                 },
+                likeCount = meta["likes"]["count"].long?.takeIf { it > 0 },
+                likeText = meta["likes"]["text"].string?.takeIf { it.isNotBlank() },
+                likeSource = meta["likes"]["source"].string,
                 client = meta["client"]?.let { c ->
                     WebClient(
                         name = c["name"].string ?: return@let null,
