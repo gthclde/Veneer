@@ -125,6 +125,14 @@ class AppSettings(context: Context) : PrivacySettings {
         get() = prefs.getBoolean(KEY_LOWER_IN_BACKGROUND, true)
         set(value) = prefs.edit { putBoolean(KEY_LOWER_IN_BACKGROUND, value) }
 
+    /**
+     * A "play" from a car or headset right after voice typing or a call does not start a video
+     * the user had paused before (a workaround for what those devices send; on by default).
+     */
+    var stayPausedAfterInterruption: Boolean
+        get() = prefs.getBoolean(KEY_STAY_PAUSED, true)
+        set(value) = prefs.edit { putBoolean(KEY_STAY_PAUSED, value) }
+
     /** Highest video quality on networks that are not metered. Before 0.36: the fixed choice. */
     var maxQuality: VideoQuality
         get() = VideoQuality.fromName(prefs.getString(KEY_MAX, null))
@@ -221,6 +229,7 @@ class AppSettings(context: Context) : PrivacySettings {
         private const val KEY_QUALITY_AUTO = "quality_auto"
         private const val KEY_MAX = "max_quality"
         private const val KEY_LOWER_IN_BACKGROUND = "lower_quality_in_background"
+        private const val KEY_STAY_PAUSED = "stay_paused_after_interruption"
         private const val KEY_MAX_MOBILE = "max_quality_mobile"
         private const val KEY_SHOW_SHORTS = "show_shorts"
         private const val KEY_THEME = "theme"
