@@ -1172,7 +1172,10 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   moved up and comes back when it is moved down or the tab changes. Dragging a tab to
   reorder still works. Tabs at the bottom were considered and not chosen (they would stack
   with the mini player). The incognito icon is "incognito" from Material Design Icons
-  (Pictogrammers, Apache 2.0).
+  (Pictogrammers, Apache 2.0). Added the same day at the owner's wish: the top of the feed fades
+  out while there is something above it, after scrolling down and when a refresh put new
+  videos above the one that was first (the list stays where it was). The fade comes in over
+  0.6 s, not at once.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

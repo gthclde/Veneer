@@ -148,3 +148,21 @@ fun Modifier.fadingEdges(moreBefore: Boolean, moreAfter: Boolean): Modifier =
             }
         }
     }
+
+/**
+ * Fades the top of a list out while there is more above it, so a row that is partly out of
+ * sight, or one that is no longer the first after a refresh, looks like it: [strength] goes
+ * from 0 (nothing above, no fade) to 1.
+ */
+fun Modifier.fadingTop(strength: () -> Float): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        val fade = strength()
+        if (fade > 0f) {
+            drawRect(
+                Brush.verticalGradient(listOf(Color.Black.copy(alpha = 1f - fade), Color.Black), startY = 0f, endY = 48.dp.toPx()),
+                size = size.copy(height = 48.dp.toPx()),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+    }

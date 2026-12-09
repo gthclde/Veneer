@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import io.github.gthclde.veneer.R
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -70,5 +71,21 @@ class HomeTopBarTest : ScreenshotBase() {
         compose.onNodeWithText(text(R.string.tab_playlists)).assertIsDisplayed()
         moveList(0.5f, 0.6f)
         assertEquals("back with a small move down", 1, count(text(R.string.search_hint)))
+    }
+
+    /** The owner's wish: a refresh does not move the list; the new video waits above, and the top fades. */
+    @Test fun aNewVideoWaitsAboveTheOneThatWasFirst() {
+        val world = world()
+        show(world)
+        settle()
+        val first = world.feed.first()
+        compose.onNodeWithText(first.title).assertIsDisplayed()
+        val new = first.copy(id = "smplnew0001", title = "Just published: the dish is up", publishedAt = (first.publishedAt ?: 0L) + 3_600_000)
+        runBlocking { world.subscriptions.storeFeed(world.orbitLab.id, world.feed.filter { it.channelId == world.orbitLab.id } + new) }
+        settle()
+        compose.onNodeWithText(first.title).assertIsDisplayed()
+        assertTrue("the new one is above, out of sight", runCatching { compose.onNodeWithText(new.title).assertIsDisplayed() }.isFailure)
+        moveList(0.5f, 0.8f)
+        compose.onNodeWithText(new.title).assertIsDisplayed()
     }
 }

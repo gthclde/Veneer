@@ -3,6 +3,8 @@ package io.github.gthclde.veneer.ui
 import io.github.gthclde.veneer.data.db.FeedItem
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -208,7 +211,15 @@ fun FeedScreen(
             modifier = Modifier.weight(1f),
         ) {
             val items = feed.orEmpty()
-            LazyColumn(Modifier.fillMaxSize()) {
+            // The top fades out while there is something above: after scrolling down, and when a
+            // refresh put new videos above the one that was first. It comes in slowly, not at once.
+            val listState = rememberLazyListState()
+            val topFade by animateFloatAsState(
+                if (listState.canScrollBackward) 1f else 0f,
+                animationSpec = tween(TOP_FADE_MS),
+                label = "feed top fade",
+            )
+            LazyColumn(Modifier.fillMaxSize().fadingTop { topFade }, state = listState) {
                 if (!progress.running && progress.failed > 0) {
                     // The channels that failed are marked on the subscription list.
                     item {
@@ -340,3 +351,5 @@ private fun startsLine(video: VideoEntity): String? {
     val start = video.liveStartAt ?: return null
     return stringResource(R.string.stream_starts, dateTimeText(start))
 }
+
+private const val TOP_FADE_MS = 600
