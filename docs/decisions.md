@@ -1187,7 +1187,9 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   at from the build machine (YouTube asks it for a captcha): the owner's first log shows
   which source YouTube fills. Dislikes are left out: YouTube gives them only to the
   video's owner, and the one outside source estimates them. The comment count was already
-  on the Comments row.
+  on the Comments row. Later the same day, at the owner's wish: an eye and a thumb stand
+  for the words "views" and "likes" (the thumb as on a comment; the eye is Material's
+  "visibility", Apache 2.0). A screen reader still hears the words.
 - **2026-12-09 — A row above the home tabs (issue #51, owner's design from sketches).** The
   tabs shared one row with the search, the settings and the "Incognito" chip, so "Playlists"
   was out of sight in English and cut to "Play" in German. Now a row of its own holds the
