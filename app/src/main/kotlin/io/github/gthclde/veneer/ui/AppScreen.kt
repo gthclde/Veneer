@@ -339,7 +339,16 @@ fun AppScreen(
                 state = state,
                 videoWidth = miniVideoWidth,
                 onExpand = { scope.launch { sheet.animateTo(Sheet.Expanded) } },
-                modifier = Modifier.offset { IntOffset(0, collapsedTop.roundToPx() - keyboard.getBottom(this)) }.alpha(f),
+                // The whole bar can be dragged up, not only the small picture (issue #58).
+                modifier = Modifier.offset { IntOffset(0, collapsedTop.roundToPx() - keyboard.getBottom(this)) }.alpha(f)
+                    .anchoredDraggable(
+                        state = sheet,
+                        orientation = Orientation.Vertical,
+                        flingBehavior = AnchoredDraggableDefaults.flingBehavior(
+                            state = sheet,
+                            positionalThreshold = { distance -> distance * SNAP_THRESHOLD },
+                        ),
+                    ),
             )
         }
         // The video itself, on top. Dragging it moves the sheet.
@@ -370,6 +379,7 @@ fun AppScreen(
                 videoSize = DpSize(expandedVideoWidth, expandedVideoHeight),
                 fullscreen = fullscreen,
                 onToggleFullscreen = onToggleFullscreen,
+                onCollapse = { scope.launch { sheet.animateTo(Sheet.Collapsed) } },
                 onCompactTap = { scope.launch { sheet.animateTo(Sheet.Expanded) } },
             )
         }
@@ -436,11 +446,16 @@ private fun ExpandedPage(
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        // Picture and a strong name, so the row reads as "the channel, tap it"
+                        // (issue #58: a grey name alone did not).
+                        Avatar(details?.channelAvatar, size = 36)
                         Text(
                             state.channelName.orEmpty(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(start = 12.dp, end = 4.dp),
                         )
                         val current = state.queue.current
                         if (current != null) {
@@ -450,7 +465,7 @@ private fun ExpandedPage(
                                 Icon(painterResource(R.drawable.ic_playlist_add), contentDescription = stringResource(R.string.playlist_add_to), tint = MaterialTheme.colorScheme.onSurface)
                             }
                         }
-                        if (channelId != null) SubscribeButton(channelId, state.channelName, subscriptions, refresher)
+                        if (channelId != null) SubscribeButton(channelId, state.channelName, subscriptions, refresher, avatarUrl = details?.channelAvatar)
                     }
                     if (details != null && details.description.isNotBlank()) {
                         ExpandableText(details.description, collapsedLines = 3, modifier = Modifier.padding(top = 4.dp), linkVideoId = playingVideoId, onLink = openLink)
@@ -930,15 +945,25 @@ fun SubscribeButton(
 ) {
     val subscribed by remember(channelId) { subscriptions.observeIsSubscribed(channelId) }.collectAsState(initial = false)
     val scope = rememberCoroutineScope()
+    // Both wordings take part in the width, so the button, and what stands next to it, keeps
+    // its place when the word changes (issue #58).
+    val label: @Composable (Int) -> Unit = { shown ->
+        Box(contentAlignment = Alignment.Center) {
+            for (word in listOf(R.string.subscribe, R.string.subscribed)) {
+                if (word == shown) Text(stringResource(word), maxLines = 1)
+                else Text(stringResource(word), maxLines = 1, modifier = Modifier.alpha(0f).clearAndSetSemantics { })
+            }
+        }
+    }
     if (subscribed) {
-        OutlinedButton(onClick = { scope.launch { subscriptions.unsubscribe(channelId) } }) { Text(stringResource(R.string.subscribed)) }
+        OutlinedButton(onClick = { scope.launch { subscriptions.unsubscribe(channelId) } }) { label(R.string.subscribed) }
     } else {
         Button(onClick = {
             scope.launch {
                 subscriptions.subscribe(channelId, channelName ?: channelId, avatarUrl)
                 refresher.startChannel(channelId)
             }
-        }) { Text(stringResource(R.string.subscribe)) }
+        }) { label(R.string.subscribe) }
     }
 }
 

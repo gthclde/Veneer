@@ -222,7 +222,8 @@ fun CommentsRow(entry: CommentsEntry, onOpen: () -> Unit) {
             Spacer(Modifier.weight(1f))
         }
         if (entry.canLoad) {
-            Icon(painterResource(R.drawable.ic_expand_more), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Points sideways: the comments open as a page of their own, nothing folds out here.
+            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
         }
     }
 }

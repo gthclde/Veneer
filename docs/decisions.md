@@ -1211,6 +1211,16 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   its place (1429 s); the second found no page yet, took that for a lost page and loaded it
   again at the position known then, which is 0 while loading. Now a play during loading
   does nothing: the video is on its way and plays by itself.
+- **2026-12-10 — Player page polish (issue #58; owner chose from sketches).** The player has
+  an arrow at its top left: down to the mini player, or out of full screen. The channel row
+  shows the channel's picture (read from the watch page, `videoOwnerRenderer`) and a strong
+  name, and stays one row ("A" of the sketches; a second row with labelled Share and Save
+  buttons was "B"). The Subscribe button is as wide as the longer of its two words, so the
+  icons next to it keep their place. The quality button reads "Auto · 720p" while YouTube
+  chooses (not a gear icon). Full screen shows the title next to the arrow and the chapter
+  after the time. The seek bar now stands above the time and the buttons (owner: the buttons
+  above the bar felt unnatural). The comments row ends in a chevron pointing right. The whole
+  mini bar can be dragged up, not only the small picture.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
