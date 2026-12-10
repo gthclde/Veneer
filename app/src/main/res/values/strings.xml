@@ -78,6 +78,7 @@
     <string name="subscriptions_empty">No subscriptions yet. Search for a channel and tap Subscribe on its page, or bring your subscriptions from another app.</string>
     <string name="unsubscribe">Unsubscribe</string>
     <string name="unsubscribe_confirm">Unsubscribe from %1$s?</string>
+    <string name="done">Done</string>
     <string name="cancel">Cancel</string>
 
     <!-- Search, channel and video pages -->
@@ -232,6 +233,10 @@
     <string name="incognito_off">Turn off incognito</string>
 
     <!-- Settings: playback, search, language -->
+    <string name="settings_tab_order">Start tab and tab order</string>
+    <string name="settings_tab_order_hint">The first tab is the one the app starts on. Drag a tab by its handle here, or hold a tab on the start page and drag it.</string>
+    <string name="settings_tab_order_separator" translatable="false">\u0020·\u0020</string>
+    <string name="settings_start_tab">Start tab</string>
     <string name="settings_app_language">App language</string>
     <string name="settings_playback">Playback</string>
     <string name="settings_prefer_original">Prefer original audio</string>

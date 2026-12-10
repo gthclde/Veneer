@@ -1,5 +1,12 @@
 package io.github.gthclde.veneer.ui
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import kotlin.math.abs
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -46,6 +53,12 @@ fun SwipeableRow(
     var width by remember { mutableIntStateOf(0) }
     var drag by remember { mutableFloatStateOf(0f) }
     val draggable = rememberDraggableState { delta -> drag += delta }
+    // Past a third of the width, letting go carries the swipe out: a tick and a stronger
+    // colour say so (issue #66: nothing showed where that point is).
+    val past by remember { derivedStateOf { width > 0 && abs(drag) > width / 3f } }
+    val haptics = LocalHapticFeedback.current
+    var held by remember { mutableStateOf(false) }
+    LaunchedEffect(past) { if (past && held) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) }
     Box(modifier.onSizeChanged { width = it.width }.clipToBounds()) {
         if (drag != 0f) {
             val toEnd = drag > 0
@@ -56,11 +69,27 @@ fun SwipeableRow(
             }
             Box(
                 Modifier.matchParentSize()
-                    .background(if (toEnd) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest)
+                    .background(
+                        when {
+                            toEnd && past -> Neon
+                            toEnd -> MaterialTheme.colorScheme.secondaryContainer
+                            past -> MaterialTheme.colorScheme.inverseSurface
+                            else -> MaterialTheme.colorScheme.surfaceContainerHighest
+                        },
+                    )
                     .padding(horizontal = 24.dp),
                 contentAlignment = if (toEnd) Alignment.CenterStart else Alignment.CenterEnd,
             ) {
-                Text(label, style = MaterialTheme.typography.labelLarge, color = if (toEnd) NeonText else MaterialTheme.colorScheme.onSurface)
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = when {
+                        toEnd && past -> Color.Black
+                        toEnd -> NeonText
+                        past -> MaterialTheme.colorScheme.inverseOnSurface
+                        else -> MaterialTheme.colorScheme.onSurface
+                    },
+                )
             }
         }
         Box(
@@ -69,7 +98,9 @@ fun SwipeableRow(
                 .draggable(
                     state = draggable,
                     orientation = Orientation.Horizontal,
+                    onDragStarted = { held = true },
                     onDragStopped = {
+                        held = false
                         val threshold = width / 3f
                         when {
                             drag > threshold -> onSwipeWatched()

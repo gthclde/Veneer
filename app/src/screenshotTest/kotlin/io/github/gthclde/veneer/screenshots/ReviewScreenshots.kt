@@ -392,6 +392,24 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         capture(dir, "50_home_tabs_large_font")
     }
 
+    /** A swipe that has not reached the point where letting go carries it out (issue #66). */
+    @Test fun channelSwipeStarted() {
+        home(fixtures = true)
+        val videos = sampleChannelVideos()
+        openSampleChannel()
+        swipeRow(videos[0].title, 0.2f, release = false)
+        capture(dir, "52_channel_swipe_started")
+    }
+
+    /** Settings: the home tabs' order, with the start tab on top. */
+    @Test fun settingsTabOrder() {
+        home()
+        compose.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
+        compose.onNodeWithText(text(R.string.settings_tab_order)).performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        capture(dir, "53_settings_tab_order")
+    }
+
     @Test fun feedLoading() {
         val world = world(fill = false).also { it.subscribeOnly() }
         val hold = CountDownLatch(1).also { world.hold = it }

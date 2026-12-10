@@ -1,5 +1,25 @@
 package io.github.gthclde.veneer.ui
 
+import androidx.compose.foundation.layout.offset
+import io.github.gthclde.veneer.player.HomeTab
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.key
 import java.util.Locale
 import io.github.gthclde.veneer.player.VideoQuality
 import io.github.gthclde.veneer.player.PlayerController
@@ -125,6 +145,7 @@ fun SettingsScreen(
             ClickRow(stringResource(R.string.settings_app_language), locale.getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }) {
                 context.startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", context.packageName, null)))
             }
+            TabOrderRow(settings)
 
             SectionTitle(R.string.settings_playback)
             SwitchRow(stringResource(R.string.settings_prefer_original), preferOriginal, stringResource(R.string.settings_prefer_original_hint)) {
@@ -446,6 +467,95 @@ private fun <T> ChoiceRow(
         )
     }
 }
+
+/**
+ * The home tabs in their order; the first is the start tab. A visible way to what holding
+ * and dragging a tab does (issue #66), with the handles the playlists have (owner's choice
+ * over arrows). Stored when the finger lets go. A screen reader gets "move up / down".
+ */
+@Composable
+private fun TabOrderRow(settings: AppSettings) {
+    var open by remember { mutableStateOf(false) }
+    var order by remember { mutableStateOf(settings.tabOrder) }
+    val title = stringResource(R.string.settings_tab_order)
+    val names = order.associateWith { stringResource(it.label) }
+    ClickRow(title, order.joinToString(stringResource(R.string.settings_tab_order_separator)) { names.getValue(it) }) { open = true }
+    if (!open) return
+    var dragging by remember { mutableStateOf<HomeTab?>(null) }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+    val rowPx = with(LocalDensity.current) { TAB_ORDER_ROW.toPx() }
+    val haptics = LocalHapticFeedback.current
+    fun move(tab: HomeTab, by: Int) {
+        val from = order.indexOf(tab)
+        order = order.toMutableList().apply { add(from + by, removeAt(from)) }
+        settings.tabOrder = order
+    }
+    AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(title) },
+        text = {
+            Column {
+                Text(stringResource(R.string.settings_tab_order_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 8.dp))
+                order.forEachIndexed { index, tab ->
+                    // Keyed, so a row keeps its drag gesture while it changes places.
+                    key(tab) {
+                        val isDragged = dragging == tab
+                        val endDrag = {
+                            dragging = null
+                            dragOffset = 0f
+                            settings.tabOrder = order
+                        }
+                        val up = CustomAccessibilityAction(stringResource(R.string.playlist_move_up)) { move(tab, -1); true }.takeIf { index > 0 }
+                        val down = CustomAccessibilityAction(stringResource(R.string.playlist_move_down)) { move(tab, 1); true }.takeIf { index < order.lastIndex }
+                        Row(
+                            Modifier.fillMaxWidth().height(TAB_ORDER_ROW)
+                                .zIndex(if (isDragged) 1f else 0f)
+                                .graphicsLayer { translationY = if (isDragged) dragOffset else 0f }
+                                .background(if (isDragged) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent, RoundedCornerShape(8.dp))
+                                .semantics(mergeDescendants = true) { customActions = listOfNotNull(up, down) },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                // The handle's lines start where the dialog's texts do.
+                                Modifier.offset(x = (-12).dp).size(48.dp).pointerInput(tab) {
+                                    detectDragGestures(
+                                        onDragStart = {
+                                            dragging = tab
+                                            dragOffset = 0f
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        },
+                                        onDrag = { change, amount ->
+                                            change.consume()
+                                            val drag = DragOrder(order, dragOffset).moved(tab, amount.y) { rowPx }
+                                            order = drag.order
+                                            dragOffset = drag.offset
+                                        },
+                                        onDragEnd = endDrag,
+                                        onDragCancel = endDrag,
+                                    )
+                                },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    painterResource(R.drawable.ic_drag_handle),
+                                    contentDescription = stringResource(R.string.playlist_drag),
+                                    tint = if (isDragged) NeonText else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(names.getValue(tab), color = MaterialTheme.colorScheme.onSurface)
+                                if (index == 0) Text(stringResource(R.string.settings_start_tab), style = MaterialTheme.typography.bodySmall, color = NeonText)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.done)) } },
+    )
+}
+
+private val TAB_ORDER_ROW = 56.dp
 
 /**
  * Whether Android sends YouTube links to Veneer, and a shortcut to the system page that
