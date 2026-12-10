@@ -82,6 +82,22 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         capture(dir, "06_player")
     }
 
+    /** A finger on the seek bar: the time (and the frame, where a video has them) above it. */
+    @Test fun playerSeeking() {
+        val world = world()
+        play(world)
+        show(world)
+        revealControls()
+        val pause = compose.onNodeWithContentDescription(text(R.string.player_pause)).fetchSemanticsNode().boundsInRoot
+        // The bar lies under the middle buttons, above the time.
+        val time = compose.onNodeWithText(compose.activity.getString(R.string.player_time, "8:54", "24:17")).fetchSemanticsNode().boundsInRoot
+        val y = (pause.bottom + time.top) / 2 + 10f
+        compose.onRoot().performTouchInput { down(Offset(width * 0.3f, y)); moveTo(Offset(width * 0.6f, y)) }
+        compose.mainClock.advanceTimeBy(500)
+        capture(dir, "51_player_seeking")
+        compose.onRoot().performTouchInput { up() }
+    }
+
     /** Issue #95: links and timestamps in the description, shown in full. */
     @Test fun playerDescriptionLinks() {
         val world = world()

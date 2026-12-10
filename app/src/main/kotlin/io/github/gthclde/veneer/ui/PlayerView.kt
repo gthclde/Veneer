@@ -118,6 +118,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -465,13 +466,19 @@ private fun SeekBar(player: PlayerController, state: PlayerState, onTouch: () ->
                 storyboard = state.details?.storyboard,
                 positionMs = (fraction * duration * 1000).toLong(),
                 durationMs = (duration * 1000).toLong(),
-                modifier = Modifier.align(Alignment.BottomStart).offset(x = x).padding(bottom = 36.dp),
+                // Clear of the bar and of the finger on it (owner's report: the picture sat
+                // behind the finger). Taller than the bar's own box, so it is let out of it
+                // and stands on the box's lower edge, then lifted.
+                modifier = Modifier.align(Alignment.BottomStart).offset(x = x, y = -PREVIEW_LIFT)
+                    .wrapContentHeight(align = Alignment.Bottom, unbounded = true),
             )
         }
     }
 }
 
 private val PREVIEW_WIDTH = 160.dp
+/** From the lower edge of the bar's touch area (18 dp below the line) to the preview. */
+private val PREVIEW_LIFT = 46.dp
 
 /** One storyboard frame, cut out of its sprite sheet, with the time below it. */
 @Composable
