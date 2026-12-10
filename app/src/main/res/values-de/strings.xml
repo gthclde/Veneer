@@ -72,6 +72,7 @@
     <string name="subscriptions_empty">Noch keine Abos. Suche einen Kanal und tippe auf seiner Seite auf Abonnieren, oder übernimm deine Abos aus einer anderen App.</string>
     <string name="unsubscribe">Abo beenden</string>
     <string name="unsubscribe_confirm">Abo von %1$s beenden?</string>
+    <string name="done">Fertig</string>
     <string name="cancel">Abbrechen</string>
 
     <!-- Suche, Kanal- und Videoseiten -->
@@ -224,6 +225,9 @@
     <string name="incognito_off">Inkognito ausschalten</string>
 
     <!-- Settings: playback, search, language -->
+    <string name="settings_tab_order">Start-Tab und Reihenfolge der Tabs</string>
+    <string name="settings_tab_order_hint">Mit dem ersten Tab startet die App. Zieh einen Tab hier am Griff, oder halte ihn auf der Startseite gedrückt und zieh ihn.</string>
+    <string name="settings_start_tab">Start-Tab</string>
     <string name="settings_app_language">App-Sprache</string>
     <string name="settings_playback">Wiedergabe</string>
     <string name="settings_prefer_original">Originalton bevorzugen</string>

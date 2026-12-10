@@ -257,6 +257,8 @@ fun AppScreen(
             adapterUpdates = adapterUpdates,
             http = http,
             navigator = navigator,
+            // The home tabs' own Back is declared after the player's and would win over it.
+            homeBack = !(playerVisible && sheet.targetValue == Sheet.Expanded) && !fullscreen,
             onOpenDiagnostics = onOpenDiagnostics,
             onImport = onImport,
             modifier = Modifier.fillMaxSize()
@@ -980,6 +982,7 @@ private fun MainContent(
     adapterUpdates: AdapterUpdates,
     http: YouTubeHttp,
     navigator: Navigator,
+    homeBack: Boolean,
     onOpenDiagnostics: () -> Unit,
     onImport: () -> Unit,
     modifier: Modifier,
@@ -1002,6 +1005,7 @@ private fun MainContent(
                 onImport = onImport,
                 onOpenSettings = { navigator.open(Route.Settings) },
                 onOpenChannel = openChannel,
+                backToStartTab = homeBack,
                 modifier = modifier,
             )
             Route.Search -> SearchScreen(search, searchHistory, watchHistory, player, openChannel, onOpen = navigator::open, onBack = navigator::back, modifier = modifier)
@@ -1013,7 +1017,7 @@ private fun MainContent(
     }
 }
 
-private val HomeTab.label: Int
+internal val HomeTab.label: Int
     @StringRes get() = when (this) {
         HomeTab.Feed -> R.string.tab_feed
         HomeTab.Subscriptions -> R.string.tab_subscriptions
@@ -1036,11 +1040,15 @@ private fun HomeTabs(
     onImport: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenChannel: (channelId: String, name: String?) -> Unit,
+    /** Whether Back is this page's to take (not while the player covers it). */
+    backToStartTab: Boolean,
     modifier: Modifier,
 ) {
     // The first tab in the user's order is the start tab. Hold a tab and drag it to move it.
     var order by remember { mutableStateOf(settings.tabOrder) }
     var tab by rememberSaveable { mutableStateOf(settings.tabOrder.first()) }
+    // Back on another tab goes to the start tab first; Back there leaves the app (issue #66).
+    BackHandler(enabled = backToStartTab && tab != order.first()) { tab = order.first() }
     var dragging by remember { mutableStateOf<HomeTab?>(null) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
     val widths = remember { mutableMapOf<HomeTab, Int>() }

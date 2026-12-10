@@ -1221,6 +1221,14 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   after the time. The seek bar now stands above the time and the buttons (owner: the buttons
   above the bar felt unnatural). The comments row ends in a chevron pointing right. The whole
   mini bar can be dragged up, not only the small picture.
+- **2026-12-10 — Gestures (issue #66; the owner chose all four, without the one-time swipe
+  hint).** Holding a video row opens its menu, with a short vibration. A swipe on a feed row
+  ticks and changes to a strong colour (neon for "watched", light for "hide") once it is past
+  the third of the width where letting go carries it out. Back on another home tab goes to
+  the start tab first; Back there leaves the app. Settings → Appearance has "Start tab and
+  tab order" with drag handles as in a playlist (owner's choice over arrows), next to holding
+  and dragging a tab. Incognito in the History menu
+  was dropped: the switch in the top bar (#51) covers it.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

@@ -1,5 +1,8 @@
 package io.github.gthclde.veneer.ui
 
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.foundation.combinedClickable
 import android.icu.text.CompactDecimalFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -74,10 +77,20 @@ fun VideoRow(
 ) {
     var menu by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     Row(
         modifier.fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
-            .clickable(onClick = onPlay)
+            // Holding a row opens its menu, as the ⋮ does (issue #66: what YouTube and NewPipe
+            // users try first).
+            .combinedClickable(
+                onLongClickLabel = stringResource(R.string.video_more),
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    menu = true
+                },
+                onClick = onPlay,
+            )
             // A graphics layer only where needed: cheaper while scrolling.
             .then(if (dimmed) Modifier.alpha(0.45f) else Modifier)
             .padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
