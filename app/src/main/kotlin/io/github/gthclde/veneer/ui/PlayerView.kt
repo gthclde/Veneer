@@ -109,9 +109,6 @@ import org.mozilla.geckoview.GeckoView
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.min
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -121,6 +118,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.PaddingValues
 
 private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 private const val CONTROLS_HIDE_MS = 3_000L
@@ -139,6 +141,8 @@ fun PlayerView(
     videoSize: DpSize? = null,
     fullscreen: Boolean = false,
     onToggleFullscreen: () -> Unit = {},
+    /** The arrow at the top left: down to the mini player. */
+    onCollapse: () -> Unit = {},
     onCompactTap: () -> Unit = player::togglePlay,
 ) {
     // The screen stays on while a video plays and the player is on screen (also in the mini
@@ -186,7 +190,7 @@ fun PlayerView(
                     FilledTonalButton(onClick = player::retry) { Text(stringResource(R.string.player_retry)) }
                 }
             }
-            else -> if (!compact) Controls(player, state, fullscreen, onToggleFullscreen) else Shield(onCompactTap)
+            else -> if (!compact) Controls(player, state, fullscreen, onToggleFullscreen, onCollapse) else Shield(onCompactTap)
         }
     }
 }
@@ -202,7 +206,7 @@ private fun Shield(onTap: () -> Unit) {
 }
 
 @Composable
-private fun Controls(player: PlayerController, state: PlayerState, fullscreen: Boolean, onToggleFullscreen: () -> Unit) {
+private fun Controls(player: PlayerController, state: PlayerState, fullscreen: Boolean, onToggleFullscreen: () -> Unit, onCollapse: () -> Unit) {
     var visible by remember { mutableStateOf(true) }
     var lastTouch by remember { mutableLongStateOf(0L) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -269,14 +273,16 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
             Text(
                 stringResource(R.string.player_ended),
                 color = Color.White,
-                modifier = Modifier.align(Alignment.TopCenter).padding(8.dp).background(Color(0x99000000)).padding(4.dp),
+                // Below the arrow and, in full screen, the title.
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = if (fullscreen) 52.dp else 8.dp).background(Color(0x99000000)).padding(4.dp),
             )
         }
         if (state.adShowing) {
             Text(
                 stringResource(R.string.player_ad),
                 color = Color.White,
-                modifier = Modifier.align(Alignment.TopStart).padding(8.dp).background(Color(0x99000000)).padding(4.dp),
+                // The top left belongs to the arrow.
+                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).background(Color(0x99000000)).padding(4.dp),
             )
         }
         SeekPulse(seeking, seekSeconds, forward = if (seekSeconds == 0.0) seekTapForward else seekSeconds > 0, taps = seekTapCount)
@@ -284,6 +290,37 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
         // Soft shades behind the controls instead of a grey wash over the whole picture.
         Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().fillMaxHeight(0.3f).background(Brush.verticalGradient(listOf(Color(0x66000000), Color.Transparent))))
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.45f).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000)))))
+        // Top left: the way out (issue #58). Down to the mini player, or out of full screen,
+        // where the title stands next to it. Its arrow lines up with the time below.
+        val edges = if (fullscreen) gestureEdges() else PaddingValues(horizontal = 12.dp)
+        val direction = LocalLayoutDirection.current
+        Row(
+            Modifier.align(Alignment.TopStart).fillMaxWidth().padding(
+                start = (edges.calculateStartPadding(direction) - 8.dp).coerceAtLeast(0.dp),
+                end = edges.calculateEndPadding(direction),
+                top = if (fullscreen) 4.dp else 0.dp,
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ControlButton(
+                R.drawable.ic_expand_more,
+                if (fullscreen) R.string.player_exit_fullscreen else R.string.player_collapse,
+                size = 24,
+                touch = 48,
+                onClick = if (fullscreen) onToggleFullscreen else onCollapse,
+            )
+            val title = state.title
+            if (fullscreen && title != null) {
+                Text(
+                    title,
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(start = 4.dp),
+                )
+            }
+        }
         Row(
             Modifier.align(Alignment.Center),
             horizontalArrangement = Arrangement.spacedBy(28.dp),
@@ -303,19 +340,41 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
             }
             RoundButton(R.drawable.ic_skip_next, R.string.player_next, size = 44, enabled = state.queue.hasNext) { player.next() }
         }
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(if (fullscreen) Modifier.awayFromGestureEdges() else Modifier.padding(horizontal = 12.dp).padding(bottom = 4.dp))) {
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(if (fullscreen) Modifier.padding(edges) else Modifier.padding(horizontal = 12.dp).padding(bottom = 4.dp)),
+            // The bar's touch area and the row's are both taller than what they show: pulled
+            // together, so the bar keeps clear of the buttons in the middle.
+            verticalArrangement = Arrangement.spacedBy((-8).dp),
+        ) {
+            // The bar first, the time and the buttons under it (owner's wish: the buttons
+            // above the bar felt upside down). A stream on air has no length to seek along;
+            // double-tap still skips back and forth.
+            if (!state.isLive) SeekBar(player, state) { lastTouch = System.nanoTime() }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (state.isLive) {
                     Box(Modifier.weight(1f)) {
                         LiveBadge(atLiveHead = state.atLiveHead) { player.goLive(); lastTouch = System.nanoTime() }
                     }
                 } else {
-                    Text(
-                        stringResource(R.string.player_time, formatTime(state.positionSec), formatTime(state.durationSec)),
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.weight(1f).padding(start = 4.dp),
-                    )
+                    Row(Modifier.weight(1f).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(R.string.player_time, formatTime(state.positionSec), formatTime(state.durationSec)),
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                        )
+                        // Full screen has no page below the video to say which chapter plays.
+                        val chapter = if (fullscreen) state.details?.chapters?.lastOrNull { it.startSeconds <= state.positionSec } else null
+                        if (chapter != null) {
+                            Text(
+                                stringResource(R.string.player_chapter_after_time, chapter.title),
+                                color = Color.White.copy(alpha = 0.8f),
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(start = 6.dp, end = 8.dp),
+                            )
+                        }
+                    }
                 }
                 val tracks = state.details?.captions.orEmpty()
                 if (tracks.isNotEmpty()) {
@@ -351,8 +410,6 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
                     onClick = onToggleFullscreen,
                 )
             }
-            // A stream on air has no length to seek along; double-tap still skips back and forth.
-            if (state.isLive) Spacer(Modifier.height(12.dp)) else SeekBar(player, state) { lastTouch = System.nanoTime() }
         }
     }
 }
@@ -409,13 +466,19 @@ private fun SeekBar(player: PlayerController, state: PlayerState, onTouch: () ->
                 storyboard = state.details?.storyboard,
                 positionMs = (fraction * duration * 1000).toLong(),
                 durationMs = (duration * 1000).toLong(),
-                modifier = Modifier.align(Alignment.BottomStart).offset(x = x).padding(bottom = 64.dp),
+                // Clear of the bar and of the finger on it (owner's report: the picture sat
+                // behind the finger). Taller than the bar's own box, so it is let out of it
+                // and stands on the box's lower edge, then lifted.
+                modifier = Modifier.align(Alignment.BottomStart).offset(x = x, y = -PREVIEW_LIFT)
+                    .wrapContentHeight(align = Alignment.Bottom, unbounded = true),
             )
         }
     }
 }
 
 private val PREVIEW_WIDTH = 160.dp
+/** From the lower edge of the bar's touch area (18 dp below the line) to the preview. */
+private val PREVIEW_LIFT = 46.dp
 
 /** One storyboard frame, cut out of its sprite sheet, with the time below it. */
 @Composable
@@ -519,16 +582,17 @@ private fun QualityButton(
     val chosen = options.firstOrNull { it.height <= max.height } ?: options.lastOrNull()
     Box {
         TextButton(onClick = { onOpenChange(true) }) {
-            // What YouTube plays, once known, with a small "AUTO" while YouTube chooses; the
-            // choice until then.
+            // "Auto · 720p" while YouTube chooses (issue #58: "Auto" alone did not say it is the
+            // quality, and the small "AUTO" behind the number was easy to miss); else what
+            // plays, or the choice until that is known.
             Text(
-                buildAnnotatedString {
-                    append(playing ?: if (auto) autoLabel else max.label)
-                    if (auto && playing != null) {
-                        withStyle(SpanStyle(fontSize = 9.sp, color = NeonOnMedia)) { append(" " + autoLabel.uppercase()) }
-                    }
+                when {
+                    auto && playing != null -> stringResource(R.string.player_quality_auto_playing, playing)
+                    auto -> autoLabel
+                    else -> playing ?: max.label
                 },
                 color = Color.White,
+                maxLines = 1,
             )
         }
         DropdownMenu(expanded = open, onDismissRequest = { onOpenChange(false) }) {
@@ -559,7 +623,7 @@ private fun QualityButton(
  * cutout counts too in landscape. With minimums, as some modes report no zones.
  */
 @Composable
-private fun Modifier.awayFromGestureEdges(): Modifier {
+private fun gestureEdges(): PaddingValues {
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     val gestures = WindowInsets.systemGestures
@@ -567,7 +631,7 @@ private fun Modifier.awayFromGestureEdges(): Modifier {
     val start = with(density) { maxOf(gestures.getLeft(this, direction), cutout.getLeft(this, direction)).toDp() }
     val end = with(density) { maxOf(gestures.getRight(this, direction), cutout.getRight(this, direction)).toDp() }
     val bottom = with(density) { maxOf(gestures.getBottom(this), cutout.getBottom(this)).toDp() }
-    return padding(
+    return PaddingValues(
         start = maxOf(start, 16.dp) + 8.dp,
         end = maxOf(end, 16.dp) + 8.dp,
         bottom = maxOf(bottom, 24.dp) + 12.dp,
@@ -633,8 +697,8 @@ private fun RoundButton(@DrawableRes icon: Int, @StringRes label: Int, size: Int
 }
 
 @Composable
-private fun ControlButton(@DrawableRes icon: Int, @StringRes label: Int, enabled: Boolean = true, size: Int = 40, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size((size + 8).dp)) {
+private fun ControlButton(@DrawableRes icon: Int, @StringRes label: Int, enabled: Boolean = true, size: Int = 40, touch: Int = size + 8, onClick: () -> Unit) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(touch.dp)) {
         Icon(
             painterResource(icon),
             contentDescription = stringResource(label),

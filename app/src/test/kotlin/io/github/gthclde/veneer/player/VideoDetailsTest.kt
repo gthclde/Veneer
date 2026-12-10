@@ -44,6 +44,15 @@ class VideoDetailsTest {
     }
 
     @Test
+    fun `reads the channel's picture, with a scheme when the page left it out`() {
+        val full = parse("""{"hasPlayerResponse":true,"channelAvatar":"https://yt3.example/a=s176"}""")!!
+        assertEquals("https://yt3.example/a=s176", full.channelAvatar)
+        val bare = parse("""{"hasPlayerResponse":true,"channelAvatar":"//yt3.example/a=s176"}""")!!
+        assertEquals("https://yt3.example/a=s176", bare.channelAvatar)
+        assertNull(parse("""{"hasPlayerResponse":true,"channelAvatar":null}""")!!.channelAvatar)
+    }
+
+    @Test
     fun `lists that do not start at zero are not chapters`() {
         val details = parse("""{"hasPlayerResponse":true,"chapters":[{"title":"Key moment","at":"3:00"}]}""")!!
         assertTrue(details.chapters.isEmpty())

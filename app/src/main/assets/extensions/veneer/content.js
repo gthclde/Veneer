@@ -326,6 +326,8 @@ function readMeta() {
       ...findAll(secondary, "lockupViewModel").map((r) => ({ lockupViewModel: r })),
     ].slice(0, 40);
     meta.comments = readComments(data);
+    // The channel's picture next to its name; the last one listed is the largest.
+    meta.channelAvatar = findAll(data, "videoOwnerRenderer")[0]?.thumbnail?.thumbnails?.at(-1)?.url || null;
   }
   meta.likes = readLikes(pr, data);
   try { meta.visitorData = page.ytcfg?.get("VISITOR_DATA") || null; } catch (e) { meta.visitorData = null; }

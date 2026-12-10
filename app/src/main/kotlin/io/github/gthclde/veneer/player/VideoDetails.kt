@@ -43,6 +43,8 @@ data class VideoDetails(
     val likeText: String? = null,
     /** Where on the page the likes were read, for the log. */
     val likeSource: String? = null,
+    /** The channel's picture, as the watch page shows it next to the name. */
+    val channelAvatar: String? = null,
 ) {
     companion object {
         /** From the adapter's metadata message; null when the page had no player data. */
@@ -79,6 +81,7 @@ data class VideoDetails(
                 likeCount = meta["likes"]["count"].long?.takeIf { it > 0 },
                 likeText = meta["likes"]["text"].string?.takeIf { it.isNotBlank() },
                 likeSource = meta["likes"]["source"].string,
+                channelAvatar = meta["channelAvatar"].string?.takeIf { it.isNotBlank() }?.let { if (it.startsWith("//")) "https:$it" else it },
                 client = meta["client"]?.let { c ->
                     WebClient(
                         name = c["name"].string ?: return@let null,

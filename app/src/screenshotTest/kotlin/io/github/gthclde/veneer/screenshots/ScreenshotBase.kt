@@ -176,7 +176,9 @@ abstract class ScreenshotBase {
                 channelId = video.channelId,
                 positionSec = 534.0,
                 durationSec = video.durationSeconds!!.toDouble(),
+                playingQuality = "720p",
                 details = VideoDetails(
+                    channelAvatar = world.channels.firstOrNull { it.id == video.channelId }?.avatarUrl,
                     description = description,
                     viewCount = 184_312,
                     likeCount = 12_408,
