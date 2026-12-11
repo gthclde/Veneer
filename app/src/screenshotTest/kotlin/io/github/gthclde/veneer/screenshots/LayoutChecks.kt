@@ -48,6 +48,9 @@ class LayoutChecks(context: Context, private val density: Density) {
         fun walk(node: SemanticsNode, area: Rect) {
             checkText(screen, node, area, found)
             checkTouchTarget(screen, node, screenBounds, found)
+            // What a node clears for the screen reader is not on show either (the page under
+            // the open player): the unmerged tree still lists it.
+            if (node.config.isClearingSemantics) return
             val inner = node.boundsInRoot.takeUnless { it.isEmpty } ?: area
             node.children.forEach { walk(it, inner) }
         }

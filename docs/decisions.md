@@ -1229,6 +1229,29 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   tab order" with drag handles as in a playlist (owner's choice over arrows), next to holding
   and dragging a tab. Incognito in the History menu
   was dropped: the switch in the top bar (#51) covers it.
+- **2026-12-11 — Accessibility pass (issues #62, #63, #64).**
+  - *Screen reader, player:* with touch exploration on, the controls do not hide; the video
+    offers "show / hide controls" and ten seconds back and forth as actions; the seek bar is a
+    slider that says the position as lengths and can be set; the page under the open player
+    is not in the tree, and the video is read before the page below it. The browser view is
+    hidden from the screen reader, except while YouTube's own page is shown (a consent form
+    needs a touch).
+  - *Screen reader, lists and labels:* a video row is one sentence (title, channel, facts,
+    length as a length, watched or part watched, hidden) and offers its menu as actions, which
+    also stand in for the swipes. Tabs offer "move left / right". Menus, chapters and the
+    subtitle button say what is selected; speed and quality say what they are; "Previous /
+    Next video" instead of the German "Zurück", which was also "back". Section titles are
+    headings. A comment is one stop. The drag handles keep their label: the rows they sit in
+    already offer "move up / down".
+  - *Contrast:* the light theme's green for switches, radio buttons and the tab line is
+    #138A00 (4.3:1; #22D30A was 1.9:1); switches that are off have a grey outline and knob;
+    tabs that are not selected are grey; the third line of a row is full strength in light.
+    A hidden video dims only its picture, greys the title and carries a "Hidden" label
+    (the whole row at 45 % was down to 1.7:1). Text over the video has a soft dark edge and
+    the lower shade is stronger.
+  - *Sizes:* choice dialog rows are at least 48 dp. The player's controls follow the font
+    size up to 1.3 times: their one row has no room for more. The mini bar drops the channel
+    line above that size.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

@@ -1,5 +1,7 @@
 package io.github.gthclde.veneer.ui
 
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.SwitchColors
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -29,12 +31,16 @@ private data class BrandColors(
     val markText: Color,
     /** Section titles (Settings): green, but quieter than the neon (issue #61). */
     val section: Color,
+    /** How strong the quiet third line of a list row is drawn. */
+    val metaAlpha: Float,
 )
 
-private val DarkBrand = BrandColors(mark = NeonOnMedia, markText = NeonOnMedia, section = Color(0xFF8FCF84))
+private val DarkBrand = BrandColors(mark = NeonOnMedia, markText = NeonOnMedia, section = Color(0xFF8FCF84), metaAlpha = 0.8f)
 
-// Pure neon is nearly invisible on white; a slightly deeper green keeps the look and shows.
-private val LightBrand = BrandColors(mark = Color(0xFF22D30A), markText = Color(0xFF0D7A00), section = Color(0xFF0D7A00))
+// Pure neon is nearly invisible on white, and the brighter green used at first (#22D30A) was
+// 1.9:1 against the light base: too weak for a switch, a radio button or the line under the
+// selected tab (issue #64). This green is 4.3:1. Grey text keeps its full strength in light.
+private val LightBrand = BrandColors(mark = Color(0xFF138A00), markText = Color(0xFF0D7A00), section = Color(0xFF0D7A00), metaAlpha = 1f)
 
 private val LocalBrand = staticCompositionLocalOf { DarkBrand }
 
@@ -47,6 +53,23 @@ val Neon: Color
 val NeonText: Color
     @Composable @ReadOnlyComposable
     get() = LocalBrand.current.markText
+
+/** The third line of a list row (views, age): a little quieter in dark, full strength in light. */
+val MetaText: Color
+    @Composable @ReadOnlyComposable
+    get() = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = LocalBrand.current.metaAlpha)
+
+/**
+ * Switches in the brand colour. Off, the outline and the knob take the grey of secondary
+ * text: Material's own outline was 2:1 and less against the background (issue #64).
+ */
+@Composable
+fun veneerSwitchColors(): SwitchColors = SwitchDefaults.colors(
+    checkedTrackColor = Neon,
+    checkedThumbColor = MaterialTheme.colorScheme.background,
+    uncheckedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+)
 
 /** Section titles: a quieter green than [NeonText]. */
 val SectionText: Color

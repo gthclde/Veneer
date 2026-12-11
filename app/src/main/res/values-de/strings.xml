@@ -20,8 +20,8 @@
     <!-- Player -->
     <string name="player_play">Abspielen</string>
     <string name="player_pause">Pause</string>
-    <string name="player_next">Weiter</string>
-    <string name="player_previous">Zurück</string>
+    <string name="player_next">Nächstes Video</string>
+    <string name="player_previous">Vorheriges Video</string>
     <string name="player_replay">Nochmal abspielen</string>
     <string name="player_speed_value">%1$s×</string>
     <string name="player_time">%1$s / %2$s</string>
@@ -52,6 +52,30 @@
     <string name="player_collapse">Player verkleinern</string>
     <string name="player_quality_auto_playing">Auto · %1$s</string>
     <string name="player_chapter_after_time">·\u0020%1$s</string>
+    <string name="player_video">Video</string>
+    <string name="player_show_controls">Bedienelemente einblenden</string>
+    <string name="player_hide_controls">Bedienelemente ausblenden</string>
+    <string name="player_seek_bar">Position im Video</string>
+    <string name="player_position_of">Position: %1$s. Länge: %2$s</string>
+    <plurals name="player_back_seconds">
+        <item quantity="one">%1$d Sekunde zurück</item>
+        <item quantity="other">%1$d Sekunden zurück</item>
+    </plurals>
+    <plurals name="player_forward_seconds">
+        <item quantity="one">%1$d Sekunde vor</item>
+        <item quantity="other">%1$d Sekunden vor</item>
+    </plurals>
+    <string name="player_speed_spoken">Wiedergabegeschwindigkeit: %1$s</string>
+    <string name="player_quality_spoken">Qualität: %1$s</string>
+    <string name="player_live_now">Live</string>
+    <string name="player_live_behind">Live, hinter der Übertragung</string>
+    <string name="video_live_spoken">Live</string>
+    <string name="video_watched_percent">%1$d %% gesehen</string>
+    <string name="video_hidden">Ausgeblendet</string>
+    <string name="tab_move_left">Nach links</string>
+    <string name="tab_move_right">Nach rechts</string>
+    <string name="comments_verified">Verifiziert</string>
+    <string name="comments_likes_count">%1$s Likes</string>
     <string name="player_expand">Player öffnen</string>
     <string name="player_close">Player schließen</string>
     <string name="queue_clear">Warteschlange leeren</string>
@@ -98,7 +122,6 @@
     <string name="comments_sort_newest">Neueste</string>
     <string name="comments_pinned">Angepinnt</string>
     <string name="comments_hearted">Mit Herz vom Kanal</string>
-    <string name="comments_likes">Mag ich</string>
     <string name="comments_hide_replies">Antworten ausblenden</string>
     <string name="comments_more_replies">Weitere Antworten</string>
     <string name="comments_off">Kommentare sind deaktiviert.</string>

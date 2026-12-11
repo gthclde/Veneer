@@ -1,5 +1,7 @@
 package io.github.gthclde.veneer.ui
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.offset
 import io.github.gthclde.veneer.player.HomeTab
 import androidx.compose.ui.input.pointer.pointerInput
@@ -55,7 +57,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -387,7 +388,8 @@ private fun SectionTitle(text: Int) {
         style = MaterialTheme.typography.titleSmall,
         // Quieter than the neon, which stays for the switches (issue #61).
         color = SectionText,
-        modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp),
+        // A heading, so a screen reader can jump from section to section (issue #63).
+        modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp).semantics { heading() },
     )
 }
 
@@ -408,7 +410,7 @@ private fun SwitchRow(label: String, checked: Boolean, hint: String? = null, onC
         Switch(
             checked = checked,
             onCheckedChange = null,
-            colors = SwitchDefaults.colors(checkedTrackColor = Neon, checkedThumbColor = MaterialTheme.colorScheme.background),
+            colors = veneerSwitchColors(),
         )
     }
 }
@@ -453,7 +455,8 @@ private fun <T> ChoiceRow(
                                     open = false
                                     onSelect(option)
                                 }
-                                .padding(vertical = 8.dp),
+                                // A full-size touch target (issue #64: these were about 40 dp).
+                                .heightIn(min = 48.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             RadioButton(selected = option == selected, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = Neon))

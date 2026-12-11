@@ -1,5 +1,6 @@
 package io.github.gthclde.veneer.ui
 
+import androidx.compose.ui.semantics.heading
 import io.github.gthclde.veneer.data.db.FeedItem
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.HorizontalDivider
@@ -23,7 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -311,7 +311,7 @@ private fun FeedMenu(switches: List<MenuSwitch>) {
                         Switch(
                             checked = item.checked,
                             onCheckedChange = null,
-                            colors = SwitchDefaults.colors(checkedTrackColor = Neon, checkedThumbColor = MaterialTheme.colorScheme.background),
+                            colors = veneerSwitchColors(),
                         )
                     },
                 )
@@ -328,7 +328,7 @@ private enum class FeedTab { Videos, Shorts, Streams }
 
 @Composable
 private fun SectionHeader(title: String) {
-    Text(title, style = MaterialTheme.typography.titleSmall, color = NeonText, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+    Text(title, style = MaterialTheme.typography.titleSmall, color = NeonText, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() })
 }
 
 /** "4.9M views · 2 days ago", leaving out what is not known. */

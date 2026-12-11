@@ -92,7 +92,7 @@ fun DiagnosticsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Switch(checked = drawInBackground, onCheckedChange = null)
+                Switch(checked = drawInBackground, onCheckedChange = null, colors = veneerSwitchColors())
             }
             if (showUblock) UblockDashboard(host, Modifier.fillMaxWidth().height(420.dp))
             Text(stringResource(R.string.diagnostics_log_header), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(16.dp))

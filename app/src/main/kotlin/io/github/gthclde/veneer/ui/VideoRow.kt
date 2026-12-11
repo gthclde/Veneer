@@ -1,5 +1,14 @@
 package io.github.gthclde.veneer.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import android.icu.util.MeasureUnit
+import android.icu.util.Measure
+import android.icu.text.MeasureFormat
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.foundation.combinedClickable
@@ -78,9 +87,50 @@ fun VideoRow(
     var menu by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
+    val duration = video.durationSeconds
+    val fraction = when {
+        watched -> 1f
+        positionMs != null && duration != null && duration > 0 -> (positionMs / 1000f / duration).coerceIn(0f, 1f)
+        else -> null
+    }
+    val liveNow = video.liveStatus == LiveStatus.LIVE || (video.liveStatus == null && video.isLive)
+    // Everything the menu offers. A screen reader gets the same list as the row's actions
+    // (issue #63), which also stand in for the swipes.
+    val menuItems = buildList {
+        add(RowAction(stringResource(R.string.video_play_next), onPlayNext))
+        add(RowAction(stringResource(R.string.video_enqueue), onEnqueue))
+        if (onOpenChannel != null) add(RowAction(stringResource(R.string.video_open_channel), onOpenChannel))
+        addAll(actions)
+        add(RowAction(stringResource(R.string.video_share)) { shareVideo(context, video.id, video.title) })
+    }
+    // One sentence for the row: the title first, the length as a length (not "14:00" read as
+    // a time of day), and what only the bar and the dimming showed.
+    val spoken = listOfNotNull(
+        video.title,
+        channelLine?.takeIf { it.isNotBlank() },
+        metaLine?.takeIf { it.isNotBlank() },
+        when {
+            liveNow -> stringResource(R.string.video_live_spoken)
+            video.liveStatus == LiveStatus.UPCOMING -> stringResource(R.string.video_upcoming)
+            video.isShort == true -> stringResource(R.string.video_short)
+            duration != null -> spokenDuration(duration)
+            else -> null
+        },
+        when {
+            watched -> stringResource(R.string.swipe_watched)
+            fraction != null && fraction >= 0.01f -> stringResource(R.string.video_watched_percent, (fraction * 100).toInt())
+            else -> null
+        },
+        stringResource(R.string.video_hidden).takeIf { dimmed },
+    ).joinToString(", ")
+    val playLabel = stringResource(R.string.player_play)
     Row(
         modifier.fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
+            .semantics {
+                contentDescription = spoken
+                customActions = menuItems.map { item -> CustomAccessibilityAction(item.label) { item.onClick(); true } }
+            }
             // Holding a row opens its menu, as the ⋮ does (issue #66: what YouTube and NewPipe
             // users try first).
             .combinedClickable(
@@ -89,32 +139,27 @@ fun VideoRow(
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     menu = true
                 },
+                onClickLabel = playLabel,
                 onClick = onPlay,
             )
-            // A graphics layer only where needed: cheaper while scrolling.
-            .then(if (dimmed) Modifier.alpha(0.45f) else Modifier)
             .padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Box(Modifier.width(160.dp).aspectRatio(16f / 9f).background(Color.Black)) {
+        // A hidden video: only the picture is dimmed, and a label says why. Dimming the whole
+        // row left its text at 1.7:1 to 2.9:1 (issue #64). A graphics layer only where
+        // needed: cheaper while scrolling.
+        Box(Modifier.width(160.dp).aspectRatio(16f / 9f).background(Color.Black).then(if (dimmed) Modifier.alpha(0.45f) else Modifier)) {
             AsyncImage(
                 model = thumbnailUrl(video.id),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
             )
-            val duration = video.durationSeconds
-            val fraction = when {
-                watched -> 1f
-                positionMs != null && duration != null && duration > 0 -> (positionMs / 1000f / duration).coerceIn(0f, 1f)
-                else -> null
-            }
             if (fraction != null) {
                 // A light track under the neon bar, so even a little progress stands out.
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.35f)))
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(fraction).height(3.dp).background(NeonOnMedia))
             }
-            val liveNow = video.liveStatus == LiveStatus.LIVE || (video.liveStatus == null && video.isLive)
             val label = when {
                 liveNow -> stringResource(R.string.video_live)
                 video.liveStatus == LiveStatus.UPCOMING -> stringResource(R.string.video_upcoming)
@@ -137,7 +182,13 @@ fun VideoRow(
         // Title, then one line each for the channel and the details, so every row reads the
         // same way and long titles get the room.
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(video.title, style = ListTitleStyle, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(
+                video.title,
+                style = ListTitleStyle,
+                color = if (dimmed) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
             if (!channelLine.isNullOrBlank()) {
                 Text(
                     channelLine,
@@ -151,21 +202,25 @@ fun VideoRow(
             if (!metaLine.isNullOrBlank()) {
                 MetaLine(metaLine, Modifier.padding(top = if (channelLine.isNullOrBlank()) 4.dp else 0.dp))
             }
+            if (dimmed) {
+                Text(
+                    stringResource(R.string.video_hidden),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp)
+                        .border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant, RoundedCornerShape(4.dp))
+                        .padding(horizontal = 6.dp, vertical = 1.dp),
+                )
+            }
         }
         Box {
             IconButton(onClick = { menu = true }) {
                 Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.video_more), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.video_play_next)) }, onClick = { menu = false; onPlayNext() })
-                DropdownMenuItem(text = { Text(stringResource(R.string.video_enqueue)) }, onClick = { menu = false; onEnqueue() })
-                if (onOpenChannel != null) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.video_open_channel)) }, onClick = { menu = false; onOpenChannel() })
-                }
-                actions.forEach { action ->
+                menuItems.forEach { action ->
                     DropdownMenuItem(text = { Text(action.label) }, onClick = { menu = false; action.onClick() })
                 }
-                DropdownMenuItem(text = { Text(stringResource(R.string.video_share)) }, onClick = { menu = false; shareVideo(context, video.id, video.title) })
             }
         }
     }
@@ -203,6 +258,16 @@ private fun views(text: String?): String? = text?.let { ViewerCount.parse(it)?.l
 @Composable
 fun textLocale(): Locale = Locale.forLanguageTag(stringResource(R.string.text_language))
 
+/** A length as a screen reader should say it: "14 minutes, 5 seconds", in the app's language. */
+@Composable
+fun spokenDuration(seconds: Long): String {
+    val total = seconds.coerceAtLeast(0)
+    val parts = listOf(MeasureUnit.HOUR to total / 3600, MeasureUnit.MINUTE to total % 3600 / 60, MeasureUnit.SECOND to total % 60)
+        .dropWhile { (unit, amount) -> amount == 0L && unit != MeasureUnit.SECOND }
+        .map { (unit, amount) -> Measure(amount, unit) }
+    return MeasureFormat.getInstance(textLocale(), MeasureFormat.FormatWidth.WIDE).formatMeasures(*parts.toTypedArray())
+}
+
 /** "4.9M" ("4,9 Mio."): a short number, for lists. */
 @Composable
 fun compactNumber(count: Long): String =
@@ -224,7 +289,7 @@ internal val ListTitleStyle = TextStyle(fontSize = 13.sp, lineHeight = 17.sp, fo
 @Composable
 private fun MetaLine(text: String, modifier: Modifier = Modifier) {
     val style = MaterialTheme.typography.bodySmall
-    val color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+    val color = MetaText
     val split = text.lastIndexOf(META_SEPARATOR)
     if (split < 0) {
         Text(text, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)

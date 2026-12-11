@@ -1,5 +1,22 @@
 package io.github.gthclde.veneer.ui
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.unit.Density
+import androidx.compose.runtime.CompositionLocalProvider
+import android.view.accessibility.AccessibilityManager
+import android.view.View
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -124,6 +141,10 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.PaddingValues
 
+/** White text over the picture: a soft dark edge keeps it readable on a bright frame (issue #64). */
+private val OnVideo = TextStyle(shadow = Shadow(color = Color(0xCC000000), blurRadius = 6f))
+private const val MAX_CONTROLS_FONT_SCALE = 1.3f
+
 private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 private const val CONTROLS_HIDE_MS = 3_000L
 private const val DOUBLE_TAP_SEEK_S = 10.0
@@ -171,6 +192,12 @@ fun PlayerView(
                 factory = { context ->
                     GeckoView(context).apply { setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW) }.also(player::attachView)
                 },
+                // A screen reader never lands on YouTube's own page under the app's controls
+                // (issue #63), except when the page itself is shown and needs a touch.
+                update = { view ->
+                    view.importantForAccessibility =
+                        if (state.phase == Phase.ShowingPage) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                },
                 onRelease = player::detachView,
                 modifier = if (videoSize == null) Modifier.fillMaxSize() else Modifier.scaledToFit(videoSize),
             )
@@ -195,6 +222,34 @@ fun PlayerView(
     }
 }
 
+/** Whether a screen reader's touch exploration (TalkBack) is on, kept up to date. */
+@Composable
+internal fun touchExplorationOn(): Boolean {
+    val context = LocalContext.current
+    val manager = remember(context) { context.getSystemService(AccessibilityManager::class.java) }
+    var on by remember { mutableStateOf(manager?.isTouchExplorationEnabled == true) }
+    DisposableEffect(manager) {
+        val listener = AccessibilityManager.TouchExplorationStateChangeListener { on = it }
+        manager?.addTouchExplorationStateChangeListener(listener)
+        onDispose { manager?.removeTouchExplorationStateChangeListener(listener) }
+    }
+    return on
+}
+
+/** The double tap's ten seconds back and forth, as actions a screen reader offers. */
+@Composable
+private fun seekActions(player: PlayerController): List<CustomAccessibilityAction> {
+    val seconds = DOUBLE_TAP_SEEK_S.toInt()
+    val back = pluralStringResource(R.plurals.player_back_seconds, seconds, seconds)
+    val forward = pluralStringResource(R.plurals.player_forward_seconds, seconds, seconds)
+    return remember(player, back, forward) {
+        listOf(
+            CustomAccessibilityAction(back) { player.seekBy(-DOUBLE_TAP_SEEK_S); true },
+            CustomAccessibilityAction(forward) { player.seekBy(DOUBLE_TAP_SEEK_S); true },
+        )
+    }
+}
+
 /** Mini player and picture-in-picture: no controls, but still no touch on the page. */
 @Composable
 private fun Shield(onTap: () -> Unit) {
@@ -212,9 +267,13 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
     var menuOpen by remember { mutableStateOf(false) }
     var captionsMenuOpen by remember { mutableStateOf(false) }
     var qualityMenuOpen by remember { mutableStateOf(false) }
+    // With a screen reader the controls stay: once hidden they were out of its reach, and
+    // three seconds are not enough to find a button by touch (issue #62).
+    val exploring = touchExplorationOn()
+    LaunchedEffect(exploring) { if (exploring) visible = true }
     // Hide after a while of no touch, but never while a menu is open.
-    LaunchedEffect(visible, state.isPlaying, lastTouch, menuOpen, qualityMenuOpen, captionsMenuOpen) {
-        if (visible && state.isPlaying && !menuOpen && !qualityMenuOpen && !captionsMenuOpen) {
+    LaunchedEffect(visible, state.isPlaying, lastTouch, menuOpen, qualityMenuOpen, captionsMenuOpen, exploring) {
+        if (visible && state.isPlaying && !menuOpen && !qualityMenuOpen && !captionsMenuOpen && !exploring) {
             delay(CONTROLS_HIDE_MS)
             visible = false
         }
@@ -228,9 +287,23 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
     var seeking by remember { mutableStateOf(false) }
     var seekTapCount by remember { mutableIntStateOf(0) }
     var seekTapForward by remember { mutableStateOf(true) }
+    // What the taps on the picture do, for those who cannot tap it: show or hide the
+    // controls, and the double tap's ten seconds back and forth.
+    val videoLabel = stringResource(R.string.player_video)
+    val toggleLabel = stringResource(if (visible) R.string.player_hide_controls else R.string.player_show_controls)
+    val seekActions = seekActions(player)
+    // The controls keep their size at large font sizes up to a point: the row of time,
+    // quality and speed has one line and no room for twice the size (issue #64).
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(MAX_CONTROLS_FONT_SCALE))) {
     Box(
         Modifier
             .fillMaxSize()
+            .semantics {
+                contentDescription = videoLabel
+                onClick(toggleLabel) { visible = !visible; true }
+                customActions = seekActions
+            }
             .pointerInput(taps) {
                 detectTapGestures(
                     onTap = { offset ->
@@ -289,7 +362,7 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
         if (!visible) return@Box
         // Soft shades behind the controls instead of a grey wash over the whole picture.
         Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().fillMaxHeight(0.3f).background(Brush.verticalGradient(listOf(Color(0x66000000), Color.Transparent))))
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.45f).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000)))))
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.45f).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000), Color(0xCC000000)))))
         // Top left: the way out (issue #58). Down to the mini player, or out of full screen,
         // where the title stands next to it. Its arrow lines up with the time below.
         val edges = if (fullscreen) gestureEdges() else PaddingValues(horizontal = 12.dp)
@@ -314,7 +387,7 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
                 Text(
                     title,
                     color = Color.White,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleSmall.merge(OnVideo),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(start = 4.dp),
@@ -359,8 +432,10 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
                         Text(
                             stringResource(R.string.player_time, formatTime(state.positionSec), formatTime(state.durationSec)),
                             color = Color.White,
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelMedium.merge(OnVideo),
                             maxLines = 1,
+                            // The seek bar says the position.
+                            modifier = Modifier.clearAndSetSemantics { },
                         )
                         // Full screen has no page below the video to say which chapter plays.
                         val chapter = if (fullscreen) state.details?.chapters?.lastOrNull { it.startSeconds <= state.positionSec } else null
@@ -368,7 +443,7 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
                             Text(
                                 stringResource(R.string.player_chapter_after_time, chapter.title),
                                 color = Color.White.copy(alpha = 0.8f),
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelMedium.merge(OnVideo),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(start = 6.dp, end = 8.dp),
@@ -412,6 +487,7 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
             }
         }
     }
+    }
 }
 
 /**
@@ -428,10 +504,25 @@ private fun SeekBar(player: PlayerController, state: PlayerState, onTouch: () ->
     val dragging = dragFraction != null
     val trackHeight by animateDpAsState(if (dragging) 5.dp else 3.dp, label = "track")
     val thumbSize by animateDpAsState(if (dragging) 16.dp else 10.dp, label = "thumb")
+    // For a screen reader a slider: it says the position and can be moved (issue #62).
+    val seekLabel = stringResource(R.string.player_seek_bar)
+    val position = stringResource(R.string.player_position_of, spokenDuration(state.positionSec.toLong()), spokenDuration(state.durationSec.toLong()))
+    val seekActions = seekActions(player)
     BoxWithConstraints(
         Modifier.fillMaxWidth()
             .height(36.dp)
             .systemGestureExclusion()
+            .semantics(mergeDescendants = true) {
+                contentDescription = seekLabel
+                stateDescription = position
+                progressBarRangeInfo = ProgressBarRangeInfo(state.positionSec.toFloat().coerceIn(0f, duration), 0f..duration)
+                setProgress { seconds ->
+                    player.seekTo((seconds.coerceIn(0f, duration) * 1000).toLong())
+                    onTouch()
+                    true
+                }
+                customActions = seekActions
+            }
             .pointerInput(duration) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
@@ -524,7 +615,8 @@ private fun SeekPreview(storyboard: Storyboard?, positionMs: Long, durationMs: L
 @Composable
 private fun CaptionsButton(player: PlayerController, tracks: List<CaptionTrack>, current: CaptionTrack?, open: Boolean, onOpenChange: (Boolean) -> Unit) {
     Box {
-        IconButton(onClick = { onOpenChange(true) }) {
+        val captionsState = current?.name ?: stringResource(R.string.player_subtitles_off)
+        IconButton(onClick = { onOpenChange(true) }, modifier = Modifier.semantics { stateDescription = captionsState }) {
             Icon(
                 painterResource(R.drawable.ic_closed_caption),
                 contentDescription = stringResource(R.string.player_subtitles),
@@ -546,8 +638,11 @@ private fun CaptionsButton(player: PlayerController, tracks: List<CaptionTrack>,
 @Composable
 private fun SpeedButton(player: PlayerController, rate: Float, open: Boolean, onOpenChange: (Boolean) -> Unit) {
     Box {
-        TextButton(onClick = { onOpenChange(true) }) {
-            Text(stringResource(R.string.player_speed_value, formatRate(rate, textLocale())), color = Color.White)
+        val speed = stringResource(R.string.player_speed_value, formatRate(rate, textLocale()))
+        // "1.0×, button" alone does not say what it is (issue #63).
+        val spoken = stringResource(R.string.player_speed_spoken, speed)
+        TextButton(onClick = { onOpenChange(true) }, modifier = Modifier.semantics { contentDescription = spoken }) {
+            Text(speed, color = Color.White, style = LocalTextStyle.current.merge(OnVideo), maxLines = 1)
         }
         DropdownMenu(expanded = open, onDismissRequest = { onOpenChange(false) }) {
             SPEEDS.forEach { speed ->
@@ -581,19 +676,17 @@ private fun QualityButton(
     val options = if (available.isEmpty()) VideoQuality.entries else VideoQuality.entries.filter { it in available }
     val chosen = options.firstOrNull { it.height <= max.height } ?: options.lastOrNull()
     Box {
-        TextButton(onClick = { onOpenChange(true) }) {
+        val shown = when {
+            auto && playing != null -> stringResource(R.string.player_quality_auto_playing, playing)
+            auto -> autoLabel
+            else -> playing ?: max.label
+        }
+        val spoken = stringResource(R.string.player_quality_spoken, shown)
+        TextButton(onClick = { onOpenChange(true) }, modifier = Modifier.semantics { contentDescription = spoken }) {
             // "Auto · 720p" while YouTube chooses (issue #58: "Auto" alone did not say it is the
             // quality, and the small "AUTO" behind the number was easy to miss); else what
             // plays, or the choice until that is known.
-            Text(
-                when {
-                    auto && playing != null -> stringResource(R.string.player_quality_auto_playing, playing)
-                    auto -> autoLabel
-                    else -> playing ?: max.label
-                },
-                color = Color.White,
-                maxLines = 1,
-            )
+            Text(shown, color = Color.White, style = LocalTextStyle.current.merge(OnVideo), maxLines = 1)
         }
         DropdownMenu(expanded = open, onDismissRequest = { onOpenChange(false) }) {
             val notes = listOfNotNull(
@@ -646,9 +739,13 @@ private fun gestureEdges(): PaddingValues {
 private fun LiveBadge(atLiveHead: Boolean, onGoLive: () -> Unit) {
     val color = if (atLiveHead) NeonOnMedia else Color(0xFFBDBDBD)
     val description = stringResource(R.string.player_go_live)
+    // Said as a word ("LIVE" in capitals may be spelled out), with whether it is at the live
+    // edge, which only the colour showed (issue #63).
+    val spoken = stringResource(if (atLiveHead) R.string.player_live_now else R.string.player_live_behind)
     Row(
         Modifier
             .then(if (atLiveHead) Modifier else Modifier.clickable(onClickLabel = description, onClick = onGoLive))
+            .clearAndSetSemantics { contentDescription = spoken }
             .padding(horizontal = 4.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -656,7 +753,7 @@ private fun LiveBadge(atLiveHead: Boolean, onGoLive: () -> Unit) {
         Text(
             stringResource(R.string.video_live),
             color = color,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelMedium.merge(OnVideo),
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(start = 6.dp),
         )
@@ -669,6 +766,8 @@ private fun ChoiceItem(label: String, selected: Boolean, onClick: () -> Unit) {
     DropdownMenuItem(
         text = { Text(label, color = if (selected) NeonText else Color.Unspecified) },
         onClick = onClick,
+        // The tick and the colour, said (issue #63).
+        modifier = Modifier.semantics { this.selected = selected },
         leadingIcon = {
             if (selected) {
                 Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = NeonText, modifier = Modifier.size(18.dp))

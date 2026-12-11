@@ -22,8 +22,8 @@
     <!-- Player -->
     <string name="player_play">Play</string>
     <string name="player_pause">Pause</string>
-    <string name="player_next">Next</string>
-    <string name="player_previous">Previous</string>
+    <string name="player_next">Next video</string>
+    <string name="player_previous">Previous video</string>
     <string name="player_replay">Play again</string>
     <string name="player_speed_value">%1$s×</string>
     <string name="player_time">%1$s / %2$s</string>
@@ -54,6 +54,30 @@
     <string name="player_collapse">Minimise player</string>
     <string name="player_quality_auto_playing">Auto · %1$s</string>
     <string name="player_chapter_after_time">·\u0020%1$s</string>
+    <string name="player_video">Video</string>
+    <string name="player_show_controls">Show controls</string>
+    <string name="player_hide_controls">Hide controls</string>
+    <string name="player_seek_bar">Position in the video</string>
+    <string name="player_position_of">Position: %1$s. Length: %2$s</string>
+    <plurals name="player_back_seconds">
+        <item quantity="one">Back %1$d second</item>
+        <item quantity="other">Back %1$d seconds</item>
+    </plurals>
+    <plurals name="player_forward_seconds">
+        <item quantity="one">Forward %1$d second</item>
+        <item quantity="other">Forward %1$d seconds</item>
+    </plurals>
+    <string name="player_speed_spoken">Playback speed: %1$s</string>
+    <string name="player_quality_spoken">Quality: %1$s</string>
+    <string name="player_live_now">Live</string>
+    <string name="player_live_behind">Live, behind the broadcast</string>
+    <string name="video_live_spoken">Live</string>
+    <string name="video_watched_percent">%1$d%% watched</string>
+    <string name="video_hidden">Hidden</string>
+    <string name="tab_move_left">Move left</string>
+    <string name="tab_move_right">Move right</string>
+    <string name="comments_verified">Verified</string>
+    <string name="comments_likes_count">%1$s likes</string>
     <string name="player_expand">Open player</string>
     <string name="player_close">Close player</string>
     <string name="queue_clear">Clear queue</string>
@@ -105,7 +129,6 @@
     <string name="comments_sort_newest">Newest</string>
     <string name="comments_pinned">Pinned</string>
     <string name="comments_hearted">Hearted by the creator</string>
-    <string name="comments_likes">Likes</string>
     <string name="comments_hide_replies">Hide replies</string>
     <string name="comments_more_replies">Show more replies</string>
     <string name="comments_off">Comments are turned off.</string>

@@ -88,10 +88,7 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         play(world)
         show(world)
         revealControls()
-        val pause = compose.onNodeWithContentDescription(text(R.string.player_pause)).fetchSemanticsNode().boundsInRoot
-        // The bar lies under the middle buttons, above the time.
-        val time = compose.onNodeWithText(compose.activity.getString(R.string.player_time, "8:54", "24:17")).fetchSemanticsNode().boundsInRoot
-        val y = (pause.bottom + time.top) / 2 + 10f
+        val y = compose.onNodeWithContentDescription(text(R.string.player_seek_bar)).fetchSemanticsNode().boundsInRoot.center.y
         compose.onRoot().performTouchInput { down(Offset(width * 0.3f, y)); moveTo(Offset(width * 0.6f, y)) }
         compose.mainClock.advanceTimeBy(500)
         capture(dir, "51_player_seeking")
@@ -408,6 +405,34 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         compose.onNodeWithText(text(R.string.settings_tab_order)).performClick()
         compose.mainClock.advanceTimeBy(1_000)
         capture(dir, "53_settings_tab_order")
+    }
+
+    /** Twice the font size (issue #64): the feed, and the player with its mini bar. */
+    @Test fun feedFontDoubled() {
+        org.robolectric.RuntimeEnvironment.setFontScale(2f)
+        val world = world()
+        play(world)
+        show(world)
+        back()
+        capture(dir, "54_feed_font_200")
+    }
+
+    @Test fun playerFontDoubled() {
+        org.robolectric.RuntimeEnvironment.setFontScale(2f)
+        val world = world()
+        play(world, withComments = true)
+        show(world)
+        revealControls()
+        capture(dir, "55_player_font_200")
+    }
+
+    /** A setting's list of choices (issue #64: its rows were under 48 dp). */
+    @Test fun settingsChoiceDialog() {
+        home()
+        compose.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
+        compose.onNodeWithText(text(R.string.settings_audio_language)).performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        capture(dir, "56_settings_choice_dialog")
     }
 
     @Test fun feedLoading() {
