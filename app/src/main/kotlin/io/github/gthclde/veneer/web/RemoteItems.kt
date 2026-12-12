@@ -60,7 +60,12 @@ data class SearchPage(
  * count behind an icon ("12.7K" after a person); then [icon] says which, and [spoken] has the
  * words for a screen reader ("12.7 thousand subscribers") where the page gives them.
  */
-data class ChannelStat(val text: String, val icon: Icon? = null, val spoken: String? = null) {
+data class ChannelStat(
+    val text: String,
+    val icon: Icon? = null,
+    /** Words for a screen reader; empty when a figure before it already says this one too. */
+    val spoken: String? = null,
+) {
     enum class Icon { Subscribers, Videos }
 }
 

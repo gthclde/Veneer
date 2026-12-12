@@ -80,6 +80,19 @@ class PageParsersTest {
     }
 
     @Test
+    fun `a German spoken label that does not split goes whole with the first count`() {
+        // "12.700 Abonnenten und 1940 Videos": joined with "und", not a comma.
+        val page = PageParsers.channelPage(fixture("channel-icon-counts-de"))!!
+        assertEquals(
+            listOf(
+                ChannelStat("12.700", ChannelStat.Icon.Subscribers, "12.700 Abonnenten und 1940 Videos"),
+                ChannelStat("1940", ChannelStat.Icon.Videos, ""),
+            ),
+            page.stats,
+        )
+    }
+
+    @Test
     fun `channel page reads header and the Videos tab`() {
         val page = PageParsers.channelPage(fixture("channel"))!!
         assertEquals("UCsXVk37bltHxD1rDPwtNM8Q", page.channel.id)

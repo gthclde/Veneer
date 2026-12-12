@@ -324,7 +324,7 @@ private fun ChannelStats(stats: List<ChannelStat>) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         for (stat in stats) {
             val spoken = stat.spoken ?: stat.text
-            Row(Modifier.clearAndSetSemantics { contentDescription = spoken }, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.clearAndSetSemantics { if (spoken.isNotEmpty()) contentDescription = spoken }, verticalAlignment = Alignment.CenterVertically) {
                 val icon = when (stat.icon) {
                     ChannelStat.Icon.Subscribers -> R.drawable.ic_person
                     ChannelStat.Icon.Videos -> R.drawable.ic_video

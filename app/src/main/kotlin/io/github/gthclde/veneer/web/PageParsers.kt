@@ -186,8 +186,10 @@ object PageParsers {
      * The figures in one part of a channel header's metadata line. A part is plain text
      * ("25.8M subscribers"), or several counts told apart by icons only: "12.7K1.9K" with a
      * person icon in front and a video icon after the fifth character. The part's spoken label
-     * has the words ("12.7 thousand subscribers, 1.9K videos"). Icons this app does not know
-     * leave the label's words, or else the bare counts.
+     * has the words: "12.7 thousand subscribers, 1.9K videos", or in German "12.700 Abonnenten
+     * und 1940 Videos". Where the label does not split at commas into one piece per count, the
+     * first count carries the whole label and the others are silent. Icons this app does not
+     * know leave the label's words, or else the bare counts.
      */
     private fun channelStats(part: JsonElement): List<ChannelStat> {
         val content = part["text"].text ?: return emptyList()
@@ -199,11 +201,15 @@ object PageParsers {
         val cuts = listOf(0) + runs.map { it.first } + content.length
         val counts = cuts.zipWithNext { from, to -> content.substring(from, to).trim() }
         val icons = listOf(statIcon(part["leadingIcon"])) + runs.map { it.second }
-        val spoken = part["accessibilityLabel"].string?.split(", ")?.map(String::trim)?.takeIf { it.size == counts.size }
+        val label = part["accessibilityLabel"].string?.trim()?.takeIf(String::isNotEmpty)
+        val pieces = label?.split(", ")?.map(String::trim)?.takeIf { it.size == counts.size }
         return if (counts.none(String::isEmpty) && icons.none { it == null }) {
-            counts.mapIndexed { i, count -> ChannelStat(count, icons[i], spoken?.get(i)) }
+            counts.mapIndexed { i, count ->
+                val spoken = pieces?.get(i) ?: label?.let { if (i == 0) it else "" }
+                ChannelStat(count, icons[i], spoken)
+            }
         } else {
-            (spoken ?: counts.filter(String::isNotEmpty)).map { ChannelStat(it) }
+            (pieces ?: listOfNotNull(label).ifEmpty { counts.filter(String::isNotEmpty) }).map { ChannelStat(it) }
         }
     }
 
