@@ -60,6 +60,11 @@ class GeckoHost(
                 .consoleOutput(false)
                 .aboutConfigEnabled(false)
                 .remoteDebuggingEnabled(false)
+                // YouTube renders a first visit (no cookies) in its light theme. A page that then
+                // finds the browser preferring dark sets a theme cookie and reloads itself
+                // ("&themeRefresh=1"), restarting the first video after every app start in dark
+                // mode (owner's log, 2026-12-12). Light matches what the server sends.
+                .preferredColorScheme(GeckoRuntimeSettings.COLOR_SCHEME_LIGHT)
                 // No crash handler and no telemetry delegate are registered: nothing is reported.
                 .contentBlocking(
                     ContentBlocking.Settings.Builder()
