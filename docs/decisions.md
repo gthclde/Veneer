@@ -1252,6 +1252,12 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   - *Sizes:* choice dialog rows are at least 48 dp. The player's controls follow the font
     size up to 1.3 times: their one row has no room for more. The mini bar drops the channel
     line above that size.
+- **2026-12-12 — No theme reload of the first video.** The first video after an app start
+  restarted about three seconds in when the phone was in dark mode (owner's log): YouTube serves
+  a visit without cookies in its light theme, the page sees the browser preferring dark, sets a
+  `PREF` cookie and reloads itself with `&themeRefresh=1`. GeckoView now prefers the light
+  colour scheme, which matches what the server sends. The page is hidden behind the player;
+  the rare YouTube pages shown (bot check, errors) are light.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
