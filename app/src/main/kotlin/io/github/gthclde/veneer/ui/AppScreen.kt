@@ -1,5 +1,9 @@
 package io.github.gthclde.veneer.ui
 
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.semantics.isTraversalGroup
 import android.graphics.Rect
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
@@ -261,7 +265,8 @@ fun AppScreen(
             homeBack = !(playerVisible && sheet.targetValue == Sheet.Expanded) && !fullscreen,
             onOpenDiagnostics = onOpenDiagnostics,
             onImport = onImport,
-            modifier = Modifier.fillMaxSize()
+            // Covered by the open player: not there for a screen reader either (issue #62).
+            modifier = Modifier.then(if (expanded || fullscreen) Modifier.clearAndSetSemantics { } else Modifier).fillMaxSize()
                 .windowInsetsPadding(keyboard)
                 .padding(bottom = if (playerVisible) MINI_HEIGHT else 0.dp),
         )
@@ -298,7 +303,7 @@ fun AppScreen(
 
         // Expanded page behind the video: title and queue, or the comments in its place.
         if (f < 1f && !landscape && !fullscreen) {
-            val pageModifier = Modifier.fillMaxSize().offset { IntOffset(0, videoY()) }.alpha(1f - f)
+            val pageModifier = Modifier.fillMaxSize().offset { IntOffset(0, videoY()) }.alpha(1f - f).semantics { isTraversalGroup = true }
             // A page opened from the player: the player collapses to the mini bar above it.
             val openRoute = { route: Route ->
                 navigator.open(route)
@@ -358,6 +363,9 @@ fun AppScreen(
             Modifier
                 .offset { IntOffset(0, videoY()) }
                 .size(lerp(expandedVideoWidth, miniVideoWidth, f), lerp(expandedVideoHeight, MINI_HEIGHT, f))
+                // Drawn last, so it lies on top, but read first: the video and its controls
+                // come before the page below them (issue #62).
+                .semantics { isTraversalGroup = true; traversalIndex = -1f }
                 .anchoredDraggable(
                     state = sheet,
                     orientation = Orientation.Vertical,
@@ -442,14 +450,12 @@ private fun ExpandedPage(
                     state.title?.let { Text(it, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis) }
                     if (details != null) VideoFacts(details)
                     val channelId = state.channelId
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .then(if (channelId != null) Modifier.clickable { onOpenChannel(channelId, state.channelName) } else Modifier)
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        // Picture and a strong name, so the row reads as "the channel, tap it"
-                        // (issue #58: a grey name alone did not).
+                    val channelRow = Modifier.fillMaxWidth()
+                        .then(if (channelId != null) Modifier.clickable { onOpenChannel(channelId, state.channelName) } else Modifier)
+                        .padding(vertical = 4.dp)
+                    // Picture and a strong name, so the row reads as "the channel, tap it"
+                    // (issue #58: a grey name alone did not).
+                    val channel: @Composable RowScope.() -> Unit = {
                         Avatar(details?.channelAvatar, size = 36)
                         Text(
                             state.channelName.orEmpty(),
@@ -459,6 +465,8 @@ private fun ExpandedPage(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f).padding(start = 12.dp, end = 4.dp),
                         )
+                    }
+                    val buttons: @Composable RowScope.() -> Unit = {
                         val current = state.queue.current
                         if (current != null) {
                             val picker = LocalPlaylistPicker.current
@@ -468,6 +476,19 @@ private fun ExpandedPage(
                             }
                         }
                         if (channelId != null) SubscribeButton(channelId, state.channelName, subscriptions, refresher, avatarUrl = details?.channelAvatar)
+                    }
+                    if (LocalDensity.current.fontScale > 1.3f) {
+                        // At large font sizes the buttons left the name a few letters
+                        // (issue #64): the name gets the line, the buttons the next.
+                        Column(channelRow) {
+                            Row(verticalAlignment = Alignment.CenterVertically) { channel() }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { buttons() }
+                        }
+                    } else {
+                        Row(channelRow, verticalAlignment = Alignment.CenterVertically) {
+                            channel()
+                            buttons()
+                        }
                     }
                     if (details != null && details.description.isNotBlank()) {
                         ExpandableText(details.description, collapsedLines = 3, modifier = Modifier.padding(top = 4.dp), linkVideoId = playingVideoId, onLink = openLink)
@@ -544,7 +565,7 @@ private fun ExpandedPage(
                         stringResource(R.string.details_related),
                         style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
-                            .padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
+                            .padding(start = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
                     )
                 }
                 // A pinned queue header would stay pinned over Related; this one takes its place.
@@ -679,6 +700,7 @@ private fun Chapters(chapters: List<Chapter>, positionSec: Double, onSeek: (Long
                 Row(
                     Modifier.fillMaxWidth()
                         .clickable { onSeek(chapter.startSeconds) }
+                        .semantics { this.selected = selected }
                         .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                 ) {
@@ -909,7 +931,8 @@ private fun MiniBar(player: PlayerController, state: PlayerState, videoWidth: Dp
                 Spacer(Modifier.width(videoWidth))
                 Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                     Text(state.title ?: state.queue.current?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-                    state.channelName?.let {
+                    // At large font sizes the bar's height holds one line: the title.
+                    state.channelName?.takeIf { LocalDensity.current.fontScale <= 1.3f }?.let {
                         Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -1109,11 +1132,26 @@ private fun HomeTabs(
                             dragOffset = 0f
                             settings.tabOrder = order
                         }
+                        // A screen reader cannot hold and drag: it gets the moves as actions.
+                        val at = order.indexOf(entry)
+                        fun moveTab(by: Int) {
+                            order = order.toMutableList().apply { add(at + by, removeAt(at)) }
+                            settings.tabOrder = order
+                        }
+                        val moves = listOfNotNull(
+                            CustomAccessibilityAction(stringResource(R.string.tab_move_left)) { moveTab(-1); true }.takeIf { at > 0 },
+                            CustomAccessibilityAction(stringResource(R.string.tab_move_right)) { moveTab(1); true }.takeIf { at < order.lastIndex },
+                        )
                         Tab(
                             selected = tab == entry,
                             onClick = { tab = entry },
                             text = { Text(stringResource(entry.label), maxLines = 1, softWrap = false) },
+                            // The other tabs in grey: the line alone did not set the selected
+                            // one apart (issue #64).
+                            selectedContentColor = MaterialTheme.colorScheme.onSurface,
+                            unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier
+                                .semantics { customActions = moves }
                                 .width(natural.getValue(entry) + spare)
                                 .onSizeChanged { widths[entry] = it.width }
                                 .zIndex(if (dragging == entry) 1f else 0f)

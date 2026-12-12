@@ -340,7 +340,9 @@ private fun CommentItem(
     onToggleReplies: () -> Unit,
     indent: Dp = 0.dp,
 ) {
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp + indent, end = 16.dp, top = 10.dp, bottom = 2.dp)) {
+    // One stop for a screen reader instead of one per piece (issue #63); what can be tapped
+    // inside (links, the replies) stays a stop of its own.
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }.padding(start = 16.dp + indent, end = 16.dp, top = 10.dp, bottom = 2.dp)) {
         Avatar(comment.avatarUrl, size = if (indent > 0.dp) 24 else 32)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             if (comment.pinned) {
@@ -367,7 +369,7 @@ private fun CommentItem(
                     Text(comment.author, style = authorStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 }
                 if (comment.verified) {
-                    Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 2.dp).size(12.dp))
+                    Icon(painterResource(R.drawable.ic_check), contentDescription = stringResource(R.string.comments_verified), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 2.dp).size(12.dp))
                 }
                 comment.publishedText?.let {
                     Text(" · $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -375,7 +377,7 @@ private fun CommentItem(
             }
             LinkedText(comment, onLink)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val likes = stringResource(R.string.comments_likes)
+                val likes = stringResource(R.string.comments_likes_count, comment.likesText ?: "0")
                 Icon(
                     painterResource(R.drawable.ic_thumb_up),
                     contentDescription = null,
@@ -386,7 +388,7 @@ private fun CommentItem(
                     comment.likesText?.let { "  $it" }.orEmpty(),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.semantics { contentDescription = "$likes ${comment.likesText ?: 0}" },
+                    modifier = Modifier.semantics { contentDescription = likes },
                 )
                 if (comment.hearted) {
                     val hearted = stringResource(R.string.comments_hearted)
