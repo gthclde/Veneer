@@ -183,6 +183,47 @@ object PageParsers {
     // ---- Channel -----------------------------------------------------------------------------
 
     /**
+     * The figures in one part of a channel header's metadata line. A part is plain text
+     * ("25.8M subscribers"), or several counts told apart by icons only: "12.7K1.9K" with a
+     * person icon in front and a video icon after the fifth character. The part's spoken label
+     * has the words: "12.7 thousand subscribers, 1.9K videos", or in German "12.700 Abonnenten
+     * und 1940 Videos". Where the label does not split at commas into one piece per count, the
+     * first count carries the whole label and the others are silent. Icons this app does not
+     * know leave the label's words, or else the bare counts.
+     */
+    private fun channelStats(part: JsonElement): List<ChannelStat> {
+        val content = part["text"].text ?: return emptyList()
+        val runs = part["text"]["attachmentRuns"].array
+            .mapNotNull { run -> run["startIndex"].long?.toInt()?.let { it to statIcon(run) } }
+            .filter { it.first in 1 until content.length }
+            .distinctBy { it.first }.sortedBy { it.first }
+        if (runs.isEmpty()) return listOf(ChannelStat(content))
+        val cuts = listOf(0) + runs.map { it.first } + content.length
+        val counts = cuts.zipWithNext { from, to -> content.substring(from, to).trim() }
+        val icons = listOf(statIcon(part["leadingIcon"])) + runs.map { it.second }
+        val label = part["accessibilityLabel"].string?.trim()?.takeIf(String::isNotEmpty)
+        val pieces = label?.split(", ")?.map(String::trim)?.takeIf { it.size == counts.size }
+        return if (counts.none(String::isEmpty) && icons.none { it == null }) {
+            counts.mapIndexed { i, count ->
+                val spoken = pieces?.get(i) ?: label?.let { if (i == 0) it else "" }
+                ChannelStat(count, icons[i], spoken)
+            }
+        } else {
+            (pieces ?: listOfNotNull(label).ifEmpty { counts.filter(String::isNotEmpty) }).map { ChannelStat(it) }
+        }
+    }
+
+    /** Which figure an icon of YouTube's stands for ("YTICON_OUTLINE_PERSON2_S24"). */
+    private fun statIcon(holder: JsonElement?): ChannelStat.Icon? {
+        val name = holder.findFirst("icon").string ?: return null
+        return when {
+            "PERSON" in name -> ChannelStat.Icon.Subscribers
+            "VIDEO" in name -> ChannelStat.Icon.Videos
+            else -> null
+        }
+    }
+
+    /**
      * A channel page: header and the items of the selected tab. With [tab] (its path, "streams"),
      * a page showing another tab has no items: YouTube answers a tab the channel does not have
      * (Kurzgesagt has no Live tab) with the channel's Home tab.
@@ -192,8 +233,8 @@ object PageParsers {
         val header = data.at("header", "pageHeaderRenderer", "content", "pageHeaderViewModel")
         val id = meta["externalId"].string ?: return null
         val rows = header.at("metadata", "contentMetadataViewModel", "metadataRows").array
-        val parts = rows.flatMap { it["metadataParts"].array }.mapNotNull { it["text"].text }
-        val handle = parts.firstOrNull { it.startsWith("@") }
+        val parts = rows.flatMap { it["metadataParts"].array }.flatMap(::channelStats)
+        val handle = parts.firstOrNull { it.text.startsWith("@") }?.text
             ?: meta["vanityChannelUrl"].string?.substringAfterLast('/')?.takeIf { it.startsWith("@") }
         val channel = RemoteChannel(
             id = id,
@@ -215,7 +256,7 @@ object PageParsers {
             channel = channel,
             description = meta["description"].string?.takeIf { it.isNotBlank() },
             bannerUrl = header.at("banner", "imageBannerViewModel", "image").bestImageUrl(),
-            statsText = parts.filterNot { it.startsWith("@") }.joinToString(" • ").takeIf { it.isNotEmpty() },
+            stats = parts.filterNot { it.text.startsWith("@") },
             videos = videos,
             isLive = header["image"].findFirst("liveData") != null,
             // The grid's own "load more" item. The sort chips above the grid (Latest, Popular,

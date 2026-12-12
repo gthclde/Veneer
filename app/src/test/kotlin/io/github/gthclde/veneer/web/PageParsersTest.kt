@@ -66,12 +66,39 @@ class PageParsersTest {
     }
 
     @Test
+    fun `channel counts told apart by icons only are read with their icons and words`() {
+        // Since December 2026 the header has "12.7K1.9K" in one part, with a video icon between.
+        val page = PageParsers.channelPage(fixture("channel-icon-counts"))!!
+        assertEquals("@seminarschlossbogenhofen", page.channel.handle)
+        assertEquals(
+            listOf(
+                ChannelStat("12.7K", ChannelStat.Icon.Subscribers, "12.7 thousand subscribers"),
+                ChannelStat("1.9K", ChannelStat.Icon.Videos, "1.9K videos"),
+            ),
+            page.stats,
+        )
+    }
+
+    @Test
+    fun `a German spoken label that does not split goes whole with the first count`() {
+        // "12.700 Abonnenten und 1940 Videos": joined with "und", not a comma.
+        val page = PageParsers.channelPage(fixture("channel-icon-counts-de"))!!
+        assertEquals(
+            listOf(
+                ChannelStat("12.700", ChannelStat.Icon.Subscribers, "12.700 Abonnenten und 1940 Videos"),
+                ChannelStat("1940", ChannelStat.Icon.Videos, ""),
+            ),
+            page.stats,
+        )
+    }
+
+    @Test
     fun `channel page reads header and the Videos tab`() {
         val page = PageParsers.channelPage(fixture("channel"))!!
         assertEquals("UCsXVk37bltHxD1rDPwtNM8Q", page.channel.id)
         assertEquals("Kurzgesagt – In a Nutshell", page.channel.name)
         assertEquals("@kurzgesagt", page.channel.handle)
-        assertEquals("25.8M subscribers • 402 videos", page.statsText)
+        assertEquals(listOf(ChannelStat("25.8M subscribers"), ChannelStat("402 videos")), page.stats)
         assertTrue(page.description!!.startsWith("Animation videos explaining things"))
         assertNotNull(page.bannerUrl)
         assertEquals(30, page.videos.size)
