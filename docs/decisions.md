@@ -1252,6 +1252,16 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   - *Sizes:* choice dialog rows are at least 48 dp. The player's controls follow the font
     size up to 1.3 times: their one row has no room for more. The mini bar drops the channel
     line above that size.
+- **2026-12-12 — No theme reload of the first video.** The first video after an app start
+  restarted three to four seconds in (owner's logs): the page loaded itself again with
+  `&themeRefresh=1`. YouTube's start-up code does this when the visitor has no saved theme and
+  the theme the page was drawn in differs from the browser's `prefers-color-scheme`
+  (`SP() && isAppDarkTheme() !== Bd()` in its main script). Every play starts in a fresh
+  private cookie store, so there was never a saved theme. Telling GeckoView to prefer light did
+  not reach the page (second log). The adapter's background script now sets `PREF=f6=80000`
+  (flag 174, "light theme"; flag 165, `f6=400`, is dark) in the private store and on the first
+  request whenever no `PREF` is there, so the comparison never runs. The cookie is discarded
+  with the private session, like the others.
 - **2026-12-12 — One-tap destructive actions (issue #59).** Emptying the queue ("Clear queue"
   and the mini bar's close button) stays one tap, but for about ten seconds a bar at the bottom
   offers **Undo**: the queue comes back and its video continues where it was. Undo was chosen
