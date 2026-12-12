@@ -145,6 +145,13 @@ class PlayerController(
     val player: Player get() = bridge
 
     /** Asked for every play (true) or pause from the system controls; false: not followed. */
+    /** Who sent a command from the system's side, for the log ([PlaybackService] sets it). */
+    var commandSender: (() -> String)?
+        get() = bridge.sender
+        set(value) {
+            bridge.sender = value
+        }
+
     var followOutside: ((play: Boolean) -> Boolean)?
         get() = bridge.followOutside
         set(value) {
@@ -188,6 +195,7 @@ class PlayerController(
     init {
         host.onBackgroundEvent = { DebugLog.add("background: $it") }
         _state.update { it.copy(repeat = settings.repeatMode) }
+        DebugLog.add("repeat at start: ${settings.repeatMode}")
         onQuality(QualityState.Event.NetworkChanged(metered.value))
         scope.launch { metered.collect { onQuality(QualityState.Event.NetworkChanged(it)) } }
     }
@@ -222,11 +230,13 @@ class PlayerController(
 
     /** Shuffle on or off while playing (issue #77); the playing video goes on. */
     fun setShuffle(on: Boolean) {
+        DebugLog.add("shuffle: ${if (on) "on" else "off"}")
         _state.update { it.copy(queue = if (on) it.queue.shuffledOn() else it.queue.shuffledOff()) }
         publish()
     }
 
     fun setRepeat(mode: RepeatMode) {
+        DebugLog.add("repeat: $mode (was ${_state.value.repeat})")
         settings.repeatMode = mode
         _state.update { it.copy(repeat = mode) }
         publish()
