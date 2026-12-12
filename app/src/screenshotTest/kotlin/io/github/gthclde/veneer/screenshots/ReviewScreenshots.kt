@@ -249,6 +249,19 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         capture(dir, "18_channel")
     }
 
+    /** The header's counts behind icons, as YouTube sends them to some channels. */
+    @Test fun channelIconCounts() {
+        SampleAnswers.iconCounts = true
+        try {
+            home(fixtures = true)
+            openSampleChannel()
+            compose.onNodeWithContentDescription("25.8 million subscribers").assertIsDisplayed()
+            capture(dir, "60_channel_icon_counts")
+        } finally {
+            SampleAnswers.iconCounts = false
+        }
+    }
+
     /** Issue #93: a video hidden from the feed stays on its channel page, dimmed. */
     @Test fun channelHidden() {
         val world = home(fixtures = true)

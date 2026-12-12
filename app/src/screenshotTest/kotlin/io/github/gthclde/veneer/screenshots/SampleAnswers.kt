@@ -13,13 +13,28 @@ import java.io.IOException
  * content, so they never go into the store screenshots. Everything else fails at once.
  */
 object SampleAnswers {
+    /**
+     * The channel header as YouTube sends it to some channels since December 2026: bare counts
+     * behind icons instead of "25.8M subscribers" and "402 videos".
+     */
+    @Volatile var iconCounts = false
+
+    private const val WORD_COUNTS =
+        """{"text":{"content":"25.8M subscribers"},"accessibilityLabel":"25.8 million subscribers"},""" +
+            """{"text":{"content":"402 videos","styleRuns":[{"startIndex":0,"length":10}]}}"""
+    private const val ICON_COUNTS =
+        """{"text":{"content":"25.8M402","attachmentRuns":[{"startIndex":5,"length":0,"element":{"type":{"imageType":{"image":""" +
+            """{"sources":[{"customImageSource":{"youtubeIconSource":{"clientResource":{"icon":"YTICON_OUTLINE_VIDEO_S24"}}}}]}}}}}]},""" +
+            """"accessibilityLabel":"25.8 million subscribers, 402 videos",""" +
+            """"leadingIcon":{"ytIcon":{"sources":[{"customImageSource":{"youtubeIconSource":{"clientResource":{"icon":"YTICON_OUTLINE_PERSON2_S24"}}}}]}}}"""
+
     fun answer(request: Request): Response {
         val path = request.url.encodedPath
         val body = when {
             path == "/results" -> page("search")
             path.startsWith("/channel/") && path.endsWith("/streams") -> page("channel-streams")
             path.startsWith("/channel/") && path.endsWith("/shorts") -> page("channel-shorts")
-            path.startsWith("/channel/") -> page("channel")
+            path.startsWith("/channel/") -> page("channel").let { if (iconCounts) it.replace(WORD_COUNTS, ICON_COUNTS) else it }
             path == "/playlist" -> page("playlist")
             path == "/youtubei/v1/next" -> saved("comments-pinned")
             else -> throw IOException("no sample answer for $path")

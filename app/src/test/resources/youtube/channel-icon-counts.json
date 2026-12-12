@@ -27,11 +27,45 @@
             "attachmentRuns": [
              {
               "startIndex": 5,
-              "length": 0
+              "length": 0,
+              "element": {
+               "type": {
+                "imageType": {
+                 "image": {
+                  "sources": [
+                   {
+                    "customImageSource": {
+                     "youtubeIconSource": {
+                      "clientResource": {
+                       "icon": "YTICON_OUTLINE_VIDEO_S24"
+                      }
+                     }
+                    }
+                   }
+                  ]
+                 }
+                }
+               }
+              }
              }
             ]
            },
-           "accessibilityLabel": "12.7 thousand subscribers, 1.9K videos"
+           "accessibilityLabel": "12.7 thousand subscribers, 1.9K videos",
+           "leadingIcon": {
+            "ytIcon": {
+             "sources": [
+              {
+               "customImageSource": {
+                "youtubeIconSource": {
+                 "clientResource": {
+                  "icon": "YTICON_OUTLINE_PERSON2_S24"
+                 }
+                }
+               }
+              }
+             ]
+            }
+           }
           }
          ]
         }
