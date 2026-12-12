@@ -1262,6 +1262,17 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   (flag 174, "light theme"; flag 165, `f6=400`, is dark) in the private store and on the first
   request whenever no `PREF` is there, so the comparison never runs. The cookie is discarded
   with the private session, like the others.
+- **2026-12-12 — One-tap destructive actions (issue #59).** Emptying the queue ("Clear queue"
+  and the mini bar's close button) stays one tap, but for about ten seconds a bar at the bottom
+  offers **Undo**: the queue comes back and its video continues where it was. Undo was chosen
+  over a question because closing the player is usually meant; the offer ends when something
+  else is played. Ending a subscription asks first everywhere: the "Subscribed" button in the
+  player and on a channel's page now shows the same question as the Subscriptions list. In
+  that list "Unsubscribe" moved from a button on every row into the row's ⋮ menu. Holding a
+  row there starts selecting (owner: a menu on long-press "is a little bit weird"): taps add
+  or remove channels, a column of checkboxes slides in before the pictures (owner's choice
+  over a tick on the picture), a bar at the top counts them and offers "Select all" and "Unsubscribe",
+  which asks once for all of them. Back or ✕ ends the selection.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

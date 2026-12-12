@@ -163,4 +163,18 @@ class PlayQueueShuffleTest {
         assertEquals(1L, q.current?.uid)
         assertTrue(PlayQueue().restarted().isEmpty)
     }
+
+    @Test
+    fun `a queue put back continues its current video at the given position`() {
+        val queue = PlayQueue().replaced(listOf(QueueItem(1, "a", "A"), QueueItem(2, "b", "B")), startIndex = 1)
+        val at = queue.resumingAt(90)
+        assertEquals(90L, at.current?.startSeconds)
+        assertEquals(false, at.current?.resume)
+        assertEquals(null, at.items[0].startSeconds)
+        // Without a position (a live stream, nothing played yet) the watch history decides.
+        val unknown = queue.resumingAt(null)
+        assertEquals(null, unknown.current?.startSeconds)
+        assertEquals(true, unknown.current?.resume)
+        assertEquals(PlayQueue(), PlayQueue().resumingAt(90))
+    }
 }

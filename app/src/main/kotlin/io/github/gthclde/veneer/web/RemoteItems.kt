@@ -55,12 +55,26 @@ data class SearchPage(
     val hasMore: Boolean get() = continuation != null && client != null
 }
 
+/**
+ * One figure of a channel's header. YouTube sends either words ("25.8M subscribers") or a bare
+ * count behind an icon ("12.7K" after a person); then [icon] says which, and [spoken] has the
+ * words for a screen reader ("12.7 thousand subscribers") where the page gives them.
+ */
+data class ChannelStat(
+    val text: String,
+    val icon: Icon? = null,
+    /** Words for a screen reader; empty when a figure before it already says this one too. */
+    val spoken: String? = null,
+) {
+    enum class Icon { Subscribers, Videos }
+}
+
 data class ChannelPage(
     val channel: RemoteChannel,
     val description: String?,
     val bannerUrl: String?,
-    /** Subscriber and video counts as the page words them ("25.8M subscribers • 402 videos"). */
-    val statsText: String?,
+    /** Subscriber and video counts, as the header has them. */
+    val stats: List<ChannelStat>,
     val videos: List<RemoteVideo>,
     val continuation: String?,
     val client: WebClient? = null,
