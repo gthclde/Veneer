@@ -1,15 +1,20 @@
 package io.github.gthclde.veneer.ui
 
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.AnimatedVisibility
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.combinedClickable
@@ -139,17 +144,21 @@ fun SubscriptionsScreen(
                     .padding(start = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Avatar(channel.avatarUrl, size = 40)
-                    if (isSelected) {
-                        Box(
-                            Modifier.size(40.dp).clip(CircleShape).background(Neon),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = Color.Black)
-                        }
-                    }
+                // A column of checkboxes slides in while selecting (owner's choice over a tick on
+                // the picture). The row takes the taps; the box only shows the state.
+                AnimatedVisibility(
+                    visible = selecting,
+                    enter = expandHorizontally() + fadeIn(),
+                    exit = shrinkHorizontally() + fadeOut(),
+                ) {
+                    Checkbox(
+                        checked = isSelected,
+                        onCheckedChange = null,
+                        colors = CheckboxDefaults.colors(checkedColor = Neon, checkmarkColor = Color.Black),
+                        modifier = Modifier.padding(end = 16.dp),
+                    )
                 }
+                Avatar(channel.avatarUrl, size = 40)
                 Column(Modifier.weight(1f).padding(start = 12.dp, top = 10.dp, bottom = 10.dp)) {
                     Text(channel.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (channel.refreshFailures > 0) {

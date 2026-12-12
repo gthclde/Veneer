@@ -1260,7 +1260,8 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   player and on a channel's page now shows the same question as the Subscriptions list. In
   that list "Unsubscribe" moved from a button on every row into the row's ⋮ menu. Holding a
   row there starts selecting (owner: a menu on long-press "is a little bit weird"): taps add
-  or remove channels, a bar at the top counts them and offers "Select all" and "Unsubscribe",
+  or remove channels, a column of checkboxes slides in before the pictures (owner's choice
+  over a tick on the picture), a bar at the top counts them and offers "Select all" and "Unsubscribe",
   which asks once for all of them. Back or ✕ ends the selection.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
