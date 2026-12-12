@@ -52,6 +52,7 @@ class PlaybackService : MediaSessionService() {
             .build()
         player.addListener(listener)
         (application as VeneerApp).player.followOutside = ::followOutside
+        (application as VeneerApp).player.commandSender = ::sender
         DebugLog.add("service: created")
     }
 
@@ -66,6 +67,9 @@ class PlaybackService : MediaSessionService() {
      * io.github.gthclde.veneer"). The app's own buttons never come this way, so its package is
      * no sign of a finger; only the system's notification and the one Media3 draws are.
      */
+    /** The package of the controller whose command is being handled: system UI, a car, a watch. */
+    private fun sender(): String = mediaSession?.controllerForCurrentRequest?.packageName ?: "unknown"
+
     private fun followOutside(play: Boolean): Boolean {
         val session = mediaSession
         val controller = session?.controllerForCurrentRequest
@@ -138,6 +142,7 @@ class PlaybackService : MediaSessionService() {
         (application as VeneerApp).player.let {
             it.player.removeListener(listener)
             it.followOutside = null
+            it.commandSender = null
         }
         mediaSession?.release()
         mediaSession = null
