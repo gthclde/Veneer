@@ -249,6 +249,19 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         capture(dir, "18_channel")
     }
 
+    /** The header's counts behind icons, as YouTube sends them to some channels. */
+    @Test fun channelIconCounts() {
+        SampleAnswers.iconCounts = true
+        try {
+            home(fixtures = true)
+            openSampleChannel()
+            compose.onNodeWithContentDescription("25.8 million subscribers").assertIsDisplayed()
+            capture(dir, "60_channel_icon_counts")
+        } finally {
+            SampleAnswers.iconCounts = false
+        }
+    }
+
     /** Issue #93: a video hidden from the feed stays on its channel page, dimmed. */
     @Test fun channelHidden() {
         val world = home(fixtures = true)
@@ -491,6 +504,47 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         compose.onNodeWithContentDescription(text(R.string.queue_more)).performClick()
         settle()
         capture(dir, "37_player_queue_menu")
+    }
+
+    /** Issue #59: what took one tap can be undone or asks first. */
+    @Test fun destructiveActions() {
+        val world = world()
+        play(world)
+        show(world)
+        settle()
+        compose.onNodeWithText(text(R.string.subscribed)).performClick()
+        settle()
+        capture(dir, "57_player_unsubscribe_confirm")
+        compose.onNodeWithText(text(R.string.cancel)).performClick()
+        settle()
+        compose.onNodeWithContentDescription(text(R.string.queue_more)).performClick()
+        settle()
+        compose.onNodeWithText(text(R.string.queue_clear)).performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        capture(dir, "58_queue_cleared_undo")
+    }
+
+    @Test fun subscriptionsMenu() {
+        home()
+        compose.onNodeWithText(text(R.string.tab_subscriptions)).performClick()
+        settle()
+        compose.onAllNodesWithContentDescription(text(R.string.video_more))[0].performClick()
+        settle()
+        capture(dir, "59_subscriptions_menu")
+    }
+
+    @Test fun subscriptionsSelecting() {
+        home()
+        compose.onNodeWithText(text(R.string.tab_subscriptions)).performClick()
+        settle()
+        compose.onNodeWithText("Field Notes").performTouchInput { longClick() }
+        settle()
+        compose.onNodeWithText("Orbit Lab").performClick()
+        settle()
+        capture(dir, "61_subscriptions_selecting")
+        compose.onNodeWithText(text(R.string.unsubscribe)).performClick()
+        settle()
+        capture(dir, "62_subscriptions_unsubscribe_many")
     }
 
     @Test fun playerOffline() {

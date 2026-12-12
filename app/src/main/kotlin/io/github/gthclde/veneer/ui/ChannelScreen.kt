@@ -1,5 +1,12 @@
 package io.github.gthclde.veneer.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import io.github.gthclde.veneer.web.ChannelStat
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.FilterChip
@@ -233,10 +240,10 @@ private fun ChannelContent(
                 Avatar(header.channel.avatarUrl, size = 64)
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(header.channel.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val details = listOfNotNull(header.channel.handle, header.statsText).joinToString(" • ")
-                    if (details.isNotEmpty()) {
-                        Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    header.channel.handle?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    ChannelStats(header.stats)
                 }
                 SubscribeButton(header.channel.id, header.channel.name, subscriptions, refresher, avatarUrl = header.channel.avatarUrl)
             }
@@ -303,3 +310,31 @@ private val ChannelTab.label: Int
         ChannelTab.Shorts -> R.string.feed_shorts
         ChannelTab.Streams -> R.string.feed_streams_tab
     }
+
+/**
+ * Subscribers and videos under a channel's name: a count behind its icon where YouTube sends
+ * icons (a screen reader hears the words), else the words as the page has them.
+ */
+@Composable
+private fun ChannelStats(stats: List<ChannelStat>) {
+    if (stats.isEmpty()) return
+    val style = MaterialTheme.typography.bodySmall
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    val iconSize = with(LocalDensity.current) { style.fontSize.toDp() }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        for (stat in stats) {
+            val spoken = stat.spoken ?: stat.text
+            Row(Modifier.clearAndSetSemantics { if (spoken.isNotEmpty()) contentDescription = spoken }, verticalAlignment = Alignment.CenterVertically) {
+                val icon = when (stat.icon) {
+                    ChannelStat.Icon.Subscribers -> R.drawable.ic_person
+                    ChannelStat.Icon.Videos -> R.drawable.ic_video
+                    null -> null
+                }
+                if (icon != null) {
+                    Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.padding(end = 4.dp).size(iconSize))
+                }
+                Text(stat.text, style = style, color = color, maxLines = 1)
+            }
+        }
+    }
+}
