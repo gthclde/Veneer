@@ -183,6 +183,25 @@ object PageParsers {
     // ---- Channel -----------------------------------------------------------------------------
 
     /**
+     * The texts of one part of a header's metadata line. YouTube may put several counts in one
+     * part and tell them apart by icons only ("12.7K1.9K" with a video icon after the fifth
+     * character); the part's spoken label has the words ("12.7 thousand subscribers, 1.9K
+     * videos"). The label's pieces are used when there is one per count, else the bare counts.
+     */
+    private fun metadataTexts(part: JsonElement): List<String> {
+        val content = part["text"].text ?: return emptyList()
+        val cuts = part["text"]["attachmentRuns"].array
+            .mapNotNull { it["startIndex"].long?.toInt() }
+            .filter { it in 1 until content.length }
+            .distinct().sorted()
+        if (cuts.isEmpty()) return listOf(content)
+        val counts = (listOf(0) + cuts + content.length).zipWithNext { from, to -> content.substring(from, to).trim() }
+            .filter { it.isNotEmpty() }
+        val spoken = part["accessibilityLabel"].string?.split(", ")?.map(String::trim).orEmpty()
+        return if (spoken.size == counts.size) spoken else counts
+    }
+
+    /**
      * A channel page: header and the items of the selected tab. With [tab] (its path, "streams"),
      * a page showing another tab has no items: YouTube answers a tab the channel does not have
      * (Kurzgesagt has no Live tab) with the channel's Home tab.
@@ -192,7 +211,7 @@ object PageParsers {
         val header = data.at("header", "pageHeaderRenderer", "content", "pageHeaderViewModel")
         val id = meta["externalId"].string ?: return null
         val rows = header.at("metadata", "contentMetadataViewModel", "metadataRows").array
-        val parts = rows.flatMap { it["metadataParts"].array }.mapNotNull { it["text"].text }
+        val parts = rows.flatMap { it["metadataParts"].array }.flatMap(::metadataTexts)
         val handle = parts.firstOrNull { it.startsWith("@") }
             ?: meta["vanityChannelUrl"].string?.substringAfterLast('/')?.takeIf { it.startsWith("@") }
         val channel = RemoteChannel(

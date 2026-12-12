@@ -1,0 +1,45 @@
+{
+ "metadata": {
+  "channelMetadataRenderer": {
+   "externalId": "UCckm6L6ssLhe-yb_wok10Ig",
+   "title": "Seminar Schloss Bogenhofen",
+   "description": "",
+   "vanityChannelUrl": "http://www.youtube.com/@seminarschlossbogenhofen"
+  }
+ },
+ "header": {
+  "pageHeaderRenderer": {
+   "content": {
+    "pageHeaderViewModel": {
+     "metadata": {
+      "contentMetadataViewModel": {
+       "metadataRows": [
+        {
+         "metadataParts": [
+          {
+           "text": {
+            "content": "@seminarschlossbogenhofen"
+           }
+          },
+          {
+           "text": {
+            "content": "12.7K1.9K",
+            "attachmentRuns": [
+             {
+              "startIndex": 5,
+              "length": 0
+             }
+            ]
+           },
+           "accessibilityLabel": "12.7 thousand subscribers, 1.9K videos"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    }
+   }
+  }
+ }
+}

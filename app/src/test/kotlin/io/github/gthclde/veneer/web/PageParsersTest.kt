@@ -66,6 +66,14 @@ class PageParsersTest {
     }
 
     @Test
+    fun `channel counts told apart by icons only are read with their words`() {
+        // Since December 2026 the header has "12.7K1.9K" in one part, with a video icon between.
+        val page = PageParsers.channelPage(fixture("channel-icon-counts"))!!
+        assertEquals("@seminarschlossbogenhofen", page.channel.handle)
+        assertEquals("12.7 thousand subscribers • 1.9K videos", page.statsText)
+    }
+
+    @Test
     fun `channel page reads header and the Videos tab`() {
         val page = PageParsers.channelPage(fixture("channel"))!!
         assertEquals("UCsXVk37bltHxD1rDPwtNM8Q", page.channel.id)
