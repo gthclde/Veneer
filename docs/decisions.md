@@ -1253,11 +1253,15 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
     size up to 1.3 times: their one row has no room for more. The mini bar drops the channel
     line above that size.
 - **2026-12-12 — No theme reload of the first video.** The first video after an app start
-  restarted about three seconds in when the phone was in dark mode (owner's log): YouTube serves
-  a visit without cookies in its light theme, the page sees the browser preferring dark, sets a
-  `PREF` cookie and reloads itself with `&themeRefresh=1`. GeckoView now prefers the light
-  colour scheme, which matches what the server sends. The page is hidden behind the player;
-  the rare YouTube pages shown (bot check, errors) are light.
+  restarted three to four seconds in (owner's logs): the page loaded itself again with
+  `&themeRefresh=1`. YouTube's start-up code does this when the visitor has no saved theme and
+  the theme the page was drawn in differs from the browser's `prefers-color-scheme`
+  (`SP() && isAppDarkTheme() !== Bd()` in its main script). Every play starts in a fresh
+  private cookie store, so there was never a saved theme. Telling GeckoView to prefer light did
+  not reach the page (second log). The adapter's background script now sets `PREF=f6=80000`
+  (flag 174, "light theme"; flag 165, `f6=400`, is dark) in the private store and on the first
+  request whenever no `PREF` is there, so the comparison never runs. The cookie is discarded
+  with the private session, like the others.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

@@ -6,6 +6,13 @@
 const CONSENT_COOKIE = "SOCS=CAI";
 let presetConsent = true;
 
+// A saved light theme ("PREF" flag 174, f6=80000), set before the first page of a fresh cookie
+// store loads. Without a saved theme the page compares its theme with the browser's
+// prefers-color-scheme at start and, if they differ, reloads itself ("&themeRefresh=1"),
+// restarting the first video after every app start (owner's logs, 2026-12-12). The store is
+// the private session's, discarded with it.
+const THEME_COOKIE = { name: "PREF", value: "f6=80000" };
+
 // JSON round trip before every message: GeckoView crashes the app on NaN or Infinity.
 const clean = (value) => JSON.parse(JSON.stringify(value));
 let lastStoreId = null;
@@ -16,9 +23,24 @@ browser.webRequest.onBeforeSendHeaders.addListener(
   (details) => {
     const headers = details.requestHeaders;
     const cookie = headers.find((h) => h.name.toLowerCase() === "cookie");
+    let presetTheme = false;
     if (details.type === "main_frame") {
       // Cookies the very first request of a play carries: anything here survived from earlier.
       lastStoreId = details.cookieStoreId || lastStoreId;
+      if (!cookie || !/(^|;\s*)PREF=/.test(cookie.value)) {
+        presetTheme = true;
+        // For the page's own script, which reads document.cookie; the header below is for
+        // this request, which the cookie would be too late for.
+        browser.cookies.set({
+          url: "https://www.youtube.com/",
+          domain: ".youtube.com",
+          path: "/",
+          secure: true,
+          name: THEME_COOKIE.name,
+          value: THEME_COOKIE.value,
+          storeId: details.cookieStoreId,
+        }).catch((e) => report({ type: "themePresetFailed", error: String(e) }));
+      }
       report({
         type: "firstRequestCookies",
         url: details.url,
@@ -26,14 +48,17 @@ browser.webRequest.onBeforeSendHeaders.addListener(
         incognito: details.incognito,
         names: cookie ? cookie.value.split(";").map((c) => c.split("=")[0].trim()) : [],
         presetConsent,
+        presetTheme,
       });
     }
-    if (!presetConsent) return {};
+    const add = [];
+    if (presetConsent && !(cookie && /(^|;\s*)SOCS=/.test(cookie.value))) add.push(CONSENT_COOKIE);
+    if (presetTheme) add.push(`${THEME_COOKIE.name}=${THEME_COOKIE.value}`);
+    if (add.length === 0) return {};
     if (cookie) {
-      if (/(^|;\s*)SOCS=/.test(cookie.value)) return {};
-      cookie.value = `${cookie.value}; ${CONSENT_COOKIE}`;
+      cookie.value = [cookie.value, ...add].join("; ");
     } else {
-      headers.push({ name: "Cookie", value: CONSENT_COOKIE });
+      headers.push({ name: "Cookie", value: add.join("; ") });
     }
     return { requestHeaders: headers };
   },
