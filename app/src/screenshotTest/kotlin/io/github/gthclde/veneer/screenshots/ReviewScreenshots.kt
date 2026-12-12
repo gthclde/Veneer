@@ -520,6 +520,20 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         capture(dir, "59_subscriptions_menu")
     }
 
+    @Test fun subscriptionsSelecting() {
+        home()
+        compose.onNodeWithText(text(R.string.tab_subscriptions)).performClick()
+        settle()
+        compose.onNodeWithText("Field Notes").performTouchInput { longClick() }
+        settle()
+        compose.onNodeWithText("Orbit Lab").performClick()
+        settle()
+        capture(dir, "61_subscriptions_selecting")
+        compose.onNodeWithText(text(R.string.unsubscribe)).performClick()
+        settle()
+        capture(dir, "62_subscriptions_unsubscribe_many")
+    }
+
     @Test fun playerOffline() {
         val world = world()
         play(world)

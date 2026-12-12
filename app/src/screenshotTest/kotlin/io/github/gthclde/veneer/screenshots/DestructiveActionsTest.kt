@@ -1,5 +1,10 @@
 package io.github.gthclde.veneer.screenshots
 
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -78,5 +83,44 @@ class DestructiveActionsTest : ScreenshotBase() {
         compose.onAllNodesWithContentDescription(text(R.string.video_more))[0].performClick()
         settle()
         assertEquals(1, count(text(R.string.unsubscribe)))
+    }
+
+    @Test fun holdingRowsSelectsThemAndUnsubscribesThemTogether() {
+        val world = world()
+        show(world)
+        settle()
+        compose.onNodeWithText(text(R.string.tab_subscriptions)).performClick()
+        settle()
+        val before = runBlocking { world.subscriptions.observeSubscriptions().first() }
+        val (first, second) = before.take(2)
+        compose.onNodeWithText(first.name).performTouchInput { longClick() }
+        settle()
+        compose.onNodeWithText(second.name).performClick()
+        settle()
+        compose.onNodeWithText(compose.activity.resources.getQuantityString(R.plurals.subscriptions_selected, 2, 2)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.unsubscribe)).performClick()
+        settle()
+        compose.onNodeWithText(compose.activity.resources.getQuantityString(R.plurals.unsubscribe_confirm_many, 2, 2)).assertIsDisplayed()
+        compose.onAllNodesWithText(text(R.string.unsubscribe))[1].performClick()
+        settle()
+        val after = runBlocking { world.subscriptions.observeSubscriptions().first() }
+        assertEquals(before.drop(2).map { it.channelId }, after.map { it.channelId })
+    }
+
+    @Test fun backLeavesTheSelection() {
+        val world = world()
+        show(world)
+        settle()
+        compose.onNodeWithText(text(R.string.tab_subscriptions)).performClick()
+        settle()
+        val name = runBlocking { world.subscriptions.observeSubscriptions().first() }.first().name
+        compose.onNodeWithText(name).performTouchInput { longClick() }
+        settle()
+        assertEquals(1, count(compose.activity.resources.getQuantityString(R.plurals.subscriptions_selected, 1, 1)))
+        back()
+        settle()
+        assertEquals(0, count(compose.activity.resources.getQuantityString(R.plurals.subscriptions_selected, 1, 1)))
+        // Still on the Subscriptions tab: Back only left the selection.
+        compose.onNodeWithText(text(R.string.tab_subscriptions)).assertIsSelected()
     }
 }

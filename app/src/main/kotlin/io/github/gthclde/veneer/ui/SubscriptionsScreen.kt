@@ -1,5 +1,17 @@
 package io.github.gthclde.veneer.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,17 +64,38 @@ fun SubscriptionsScreen(
     onOpenSearch: () -> Unit,
     onImport: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Off while the player covers the list: Back then belongs to the player. */
+    backEnabled: Boolean = true,
 ) {
     // null until the database has answered: no "No subscriptions yet" flash.
     val loaded by remember { subscriptions.observeSubscriptions() }.collectAsState(initial = null)
     val channels = loaded.orEmpty()
     var confirm by remember { mutableStateOf<SubscriptionEntity?>(null) }
+    // Holding a row starts selecting; several channels can then be unsubscribed at once.
+    var selected by remember { mutableStateOf(emptySet<String>()) }
+    var confirmSelected by remember { mutableStateOf(false) }
+    // A channel that went away (unsubscribed elsewhere) leaves the selection.
+    val present = channels.map { it.channelId }.toSet()
+    val selection = selected intersect present
+    val selecting = selection.isNotEmpty()
+    BackHandler(enabled = backEnabled && selecting) { selected = emptySet() }
+    fun toggle(id: String) {
+        selected = if (id in selection) selection - id else selection + id
+    }
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
 
     val listState = rememberLazyListState()
     LazyColumn(modifier.fillMaxSize().fadingTop(listState), state = listState) {
-        if (loaded != null) item {
+        if (selecting) stickyHeader(key = "selection") {
+            SelectionBar(
+                count = selection.size,
+                allSelected = selection.size == channels.size,
+                onClear = { selected = emptySet() },
+                onSelectAll = { selected = present },
+                onUnsubscribe = { confirmSelected = true },
+            )
+        } else if (loaded != null) item(key = "count") {
             if (channels.isEmpty()) {
                 EmptyState(
                     R.drawable.ic_search,
@@ -80,24 +113,43 @@ fun SubscriptionsScreen(
             }
         }
         items(channels, key = { it.channelId }) { channel ->
-            // Ending the subscription is in the row's menu (⋮ or holding the row), not a button
-            // on every row: it was the most prominent thing on the page (issue #59).
+            // Ending one subscription is in the row's menu (⋮), not a button on every row: it
+            // was the most prominent thing on the page. Holding a row selects it (issue #59).
             var menu by remember { mutableStateOf(false) }
             val unsubscribe = stringResource(R.string.unsubscribe)
+            val selectLabel = stringResource(R.string.select)
+            val isSelected = channel.channelId in selection
             Row(
                 Modifier.fillMaxWidth()
-                    .semantics { customActions = listOf(CustomAccessibilityAction(unsubscribe) { confirm = channel; true }) }
+                    .background(if (isSelected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                    .semantics {
+                        if (selecting) this.selected = isSelected
+                        customActions = buildList {
+                            if (!selecting) add(CustomAccessibilityAction(selectLabel) { toggle(channel.channelId); true })
+                            add(CustomAccessibilityAction(unsubscribe) { confirm = channel; true })
+                        }
+                    }
                     .combinedClickable(
                         onLongClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            menu = true
+                            toggle(channel.channelId)
                         },
-                        onClick = { onOpenChannel(channel.channelId, channel.name) },
+                        onClick = { if (selecting) toggle(channel.channelId) else onOpenChannel(channel.channelId, channel.name) },
                     )
                     .padding(start = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Avatar(channel.avatarUrl, size = 40)
+                Box(contentAlignment = Alignment.Center) {
+                    Avatar(channel.avatarUrl, size = 40)
+                    if (isSelected) {
+                        Box(
+                            Modifier.size(40.dp).clip(CircleShape).background(Neon),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = Color.Black)
+                        }
+                    }
+                }
                 Column(Modifier.weight(1f).padding(start = 12.dp, top = 10.dp, bottom = 10.dp)) {
                     Text(channel.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (channel.refreshFailures > 0) {
@@ -108,7 +160,8 @@ fun SubscriptionsScreen(
                         )
                     }
                 }
-                Box {
+                // While selecting, the menu makes way; its place stays, so names do not move.
+                if (selecting) Spacer(Modifier.size(48.dp)) else Box {
                     IconButton(onClick = { menu = true }) {
                         Icon(
                             painterResource(R.drawable.ic_more_vert),
@@ -125,11 +178,57 @@ fun SubscriptionsScreen(
         }
     }
 
+    if (confirmSelected) {
+        val chosen = channels.filter { it.channelId in selection }
+        val close = { confirmSelected = false }
+        val end = {
+            scope.launch { for (channel in chosen) subscriptions.unsubscribe(channel.channelId) }
+            selected = emptySet()
+        }
+        if (chosen.size == 1) {
+            UnsubscribeDialog(chosen.single().name, onConfirm = { end() }, onDismiss = close)
+        } else if (chosen.isNotEmpty()) {
+            AlertDialog(
+                onDismissRequest = close,
+                text = { Text(pluralStringResource(R.plurals.unsubscribe_confirm_many, chosen.size, chosen.size)) },
+                confirmButton = { TextButton(onClick = { end(); close() }) { Text(stringResource(R.string.unsubscribe)) } },
+                dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.cancel)) } },
+            )
+        }
+    }
+
     confirm?.let { channel ->
         UnsubscribeDialog(
             channel.name,
             onConfirm = { scope.launch { subscriptions.unsubscribe(channel.channelId) } },
             onDismiss = { confirm = null },
         )
+    }
+}
+
+/** Over the list while channels are selected: how many, all of them, and unsubscribe. */
+@Composable
+private fun SelectionBar(
+    count: Int,
+    allSelected: Boolean,
+    onClear: () -> Unit,
+    onSelectAll: () -> Unit,
+    onUnsubscribe: () -> Unit,
+) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onClear) {
+                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.selection_clear), tint = MaterialTheme.colorScheme.onSurface)
+            }
+            Text(
+                pluralStringResource(R.plurals.subscriptions_selected, count, count),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (!allSelected) TextButton(onClick = onSelectAll) { Text(stringResource(R.string.select_all), maxLines = 1) }
+            TextButton(onClick = onUnsubscribe) { Text(stringResource(R.string.unsubscribe), maxLines = 1) }
+        }
     }
 }

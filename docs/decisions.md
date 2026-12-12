@@ -1258,8 +1258,10 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   over a question because closing the player is usually meant; the offer ends when something
   else is played. Ending a subscription asks first everywhere: the "Subscribed" button in the
   player and on a channel's page now shows the same question as the Subscriptions list. In
-  that list "Unsubscribe" moved from a button on every row into the row's menu (⋮ or holding
-  the row).
+  that list "Unsubscribe" moved from a button on every row into the row's ⋮ menu. Holding a
+  row there starts selecting (owner: a menu on long-press "is a little bit weird"): taps add
+  or remove channels, a bar at the top counts them and offers "Select all" and "Unsubscribe",
+  which asks once for all of them. Back or ✕ ends the selection.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

@@ -99,6 +99,9 @@
     <string name="unsubscribe">Abo beenden</string>
     <string name="unsubscribe_confirm">Abo von %1$s beenden?</string>
     <string name="unsubscribe_confirm_unnamed">Abo dieses Kanals beenden?</string>
+    <string name="selection_clear">Auswahl aufheben</string>
+    <string name="select">Auswählen</string>
+    <string name="select_all">Alle auswählen</string>
     <string name="done">Fertig</string>
     <string name="cancel">Abbrechen</string>
 
@@ -163,6 +166,14 @@
     <plurals name="subscriptions_count">
         <item quantity="one">%1$d Kanal</item>
         <item quantity="other">%1$d Kanäle</item>
+    </plurals>
+    <plurals name="subscriptions_selected">
+        <item quantity="one">%1$d ausgewählt</item>
+        <item quantity="other">%1$d ausgewählt</item>
+    </plurals>
+    <plurals name="unsubscribe_confirm_many">
+        <item quantity="one">Abo von %1$d Kanal beenden?</item>
+        <item quantity="other">Abos von %1$d Kanälen beenden?</item>
     </plurals>
     <plurals name="subscriptions_failing">
         <item quantity="one">Feed nicht erreichbar (%1$d Versuch)</item>

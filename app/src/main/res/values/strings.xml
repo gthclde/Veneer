@@ -105,6 +105,9 @@
     <string name="unsubscribe">Unsubscribe</string>
     <string name="unsubscribe_confirm">Unsubscribe from %1$s?</string>
     <string name="unsubscribe_confirm_unnamed">Unsubscribe from this channel?</string>
+    <string name="selection_clear">Cancel selection</string>
+    <string name="select">Select</string>
+    <string name="select_all">Select all</string>
     <string name="done">Done</string>
     <string name="cancel">Cancel</string>
 
@@ -170,6 +173,14 @@
     <plurals name="subscriptions_count">
         <item quantity="one">%1$d channel</item>
         <item quantity="other">%1$d channels</item>
+    </plurals>
+    <plurals name="subscriptions_selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <plurals name="unsubscribe_confirm_many">
+        <item quantity="one">Unsubscribe from %1$d channel?</item>
+        <item quantity="other">Unsubscribe from %1$d channels?</item>
     </plurals>
     <plurals name="subscriptions_failing">
         <item quantity="one">Feed not reachable (%1$d attempt)</item>
