@@ -95,6 +95,12 @@ data class PlayerState(
      * adding to the queue or moving through it does not.
      */
     val playRequests: Int = 0,
+    /**
+     * The queue that "Clear queue" or the mini bar's close button just emptied, its current
+     * video set to continue where it was: what Undo brings back (issue #59). Null once it is
+     * restored, forgotten, or something else is played.
+     */
+    val clearedQueue: PlayQueue? = null,
 ) {
     val isPlaying get() = phase == Phase.Playing
 }
@@ -211,7 +217,9 @@ class PlayerController(
     fun playNow(items: List<QueueItem>, startIndex: Int = 0, shuffle: Boolean = false) {
         if (items.isEmpty()) return
         val marked = items.mapIndexed { i, item -> if (i == startIndex) item.copy(resume = true) else item }
-        _state.update { it.copy(queue = it.queue.replaced(marked, startIndex, shuffle), playRequests = it.playRequests + 1) }
+        _state.update {
+            it.copy(queue = it.queue.replaced(marked, startIndex, shuffle), playRequests = it.playRequests + 1, clearedQueue = null)
+        }
         loadCurrent()
     }
 
@@ -234,13 +242,13 @@ class PlayerController(
 
     fun playNext(items: List<QueueItem>) {
         val wasEmpty = _state.value.queue.isEmpty
-        _state.update { it.copy(queue = it.queue.withNext(items)) }
+        _state.update { it.copy(queue = it.queue.withNext(items), clearedQueue = null) }
         if (wasEmpty) loadCurrent() else publish()
     }
 
     fun enqueue(items: List<QueueItem>) {
         val wasEmpty = _state.value.queue.isEmpty
-        _state.update { it.copy(queue = it.queue.withAppended(items)) }
+        _state.update { it.copy(queue = it.queue.withAppended(items), clearedQueue = null) }
         if (wasEmpty) loadCurrent() else publish()
     }
 
@@ -275,11 +283,28 @@ class PlayerController(
         loadCurrent()
     }
 
-    /** Stops playback and empties the queue; the player disappears. */
+    /**
+     * Stops playback and empties the queue; the player disappears. The queue is kept aside for
+     * [restoreQueue] until [forgetClearedQueue] or the next video.
+     */
     fun clearQueue() {
-        _state.update { it.copy(queue = PlayQueue(), title = null, channelName = null) }
+        _state.update {
+            val kept = it.queue.takeUnless(PlayQueue::isEmpty)
+                ?.resumingAt(it.positionSec.toLong().takeIf { at -> at > 0 && !it.isLive })
+            it.copy(queue = PlayQueue(), title = null, channelName = null, clearedQueue = kept)
+        }
         stop()
     }
+
+    /** Undo of [clearQueue]: the queue is back and its current video continues where it was. */
+    fun restoreQueue() {
+        val queue = _state.value.clearedQueue ?: return
+        _state.update { it.copy(queue = queue, clearedQueue = null) }
+        loadCurrent()
+    }
+
+    /** The offer to undo [clearQueue] has passed. */
+    fun forgetClearedQueue() = _state.update { it.copy(clearedQueue = null) }
 
     /** Stops playback and closes the session; the queue stays. */
     fun stop() {
