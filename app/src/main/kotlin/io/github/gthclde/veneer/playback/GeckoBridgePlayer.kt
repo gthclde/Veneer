@@ -57,6 +57,9 @@ class GeckoBridgePlayer(looper: Looper, private val commands: PlayerCommands) : 
     /** Asked for every play (true) or pause from the system's side; false: do not follow it. */
     var followOutside: ((play: Boolean) -> Boolean)? = null
 
+    /** Who sent the command being handled (the controller's package), for the log. */
+    var sender: (() -> String)? = null
+
     fun update(newSnapshot: PlayerSnapshot) {
         if (newSnapshot == snapshot) return
         snapshot = newSnapshot
@@ -134,12 +137,14 @@ class GeckoBridgePlayer(looper: Looper, private val commands: PlayerCommands) : 
     }
 
     override fun handleSetShuffleModeEnabled(shuffleModeEnabled: Boolean): ListenableFuture<*> {
+        DebugLog.add("system controls: shuffle ${if (shuffleModeEnabled) "on" else "off"} from ${sender?.invoke() ?: "unknown"}")
         commands.setShuffleMode(shuffleModeEnabled)
         snapshot = snapshot.copy(shuffle = shuffleModeEnabled)
         return Futures.immediateVoidFuture()
     }
 
     override fun handleSetRepeatMode(repeatMode: Int): ListenableFuture<*> {
+        DebugLog.add("system controls: repeat mode $repeatMode from ${sender?.invoke() ?: "unknown"}")
         commands.setRepeatMode(repeatMode)
         snapshot = snapshot.copy(repeat = repeatMode)
         return Futures.immediateVoidFuture()
