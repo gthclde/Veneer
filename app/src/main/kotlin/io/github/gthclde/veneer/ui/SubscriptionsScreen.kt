@@ -1,6 +1,7 @@
 package io.github.gthclde.veneer.ui
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,11 +10,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -23,8 +26,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.gthclde.veneer.R
@@ -48,6 +57,7 @@ fun SubscriptionsScreen(
     val loaded by remember { subscriptions.observeSubscriptions() }.collectAsState(initial = null)
     val channels = loaded.orEmpty()
     var confirm by remember { mutableStateOf<SubscriptionEntity?>(null) }
+    val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
 
     val listState = rememberLazyListState()
@@ -70,8 +80,21 @@ fun SubscriptionsScreen(
             }
         }
         items(channels, key = { it.channelId }) { channel ->
+            // Ending the subscription is in the row's menu (⋮ or holding the row), not a button
+            // on every row: it was the most prominent thing on the page (issue #59).
+            var menu by remember { mutableStateOf(false) }
+            val unsubscribe = stringResource(R.string.unsubscribe)
             Row(
-                Modifier.fillMaxWidth().clickable { onOpenChannel(channel.channelId, channel.name) }.padding(start = 16.dp, end = 8.dp),
+                Modifier.fillMaxWidth()
+                    .semantics { customActions = listOf(CustomAccessibilityAction(unsubscribe) { confirm = channel; true }) }
+                    .combinedClickable(
+                        onLongClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            menu = true
+                        },
+                        onClick = { onOpenChannel(channel.channelId, channel.name) },
+                    )
+                    .padding(start = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Avatar(channel.avatarUrl, size = 40)
@@ -85,23 +108,28 @@ fun SubscriptionsScreen(
                         )
                     }
                 }
-                TextButton(onClick = { confirm = channel }) { Text(stringResource(R.string.unsubscribe)) }
+                Box {
+                    IconButton(onClick = { menu = true }) {
+                        Icon(
+                            painterResource(R.drawable.ic_more_vert),
+                            contentDescription = stringResource(R.string.video_more),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text(unsubscribe) }, onClick = { menu = false; confirm = channel })
+                    }
+                }
             }
             HorizontalDivider()
         }
     }
 
     confirm?.let { channel ->
-        AlertDialog(
-            onDismissRequest = { confirm = null },
-            text = { Text(stringResource(R.string.unsubscribe_confirm, channel.name)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    scope.launch { subscriptions.unsubscribe(channel.channelId) }
-                    confirm = null
-                }) { Text(stringResource(R.string.unsubscribe)) }
-            },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.cancel)) } },
+        UnsubscribeDialog(
+            channel.name,
+            onConfirm = { scope.launch { subscriptions.unsubscribe(channel.channelId) } },
+            onDismiss = { confirm = null },
         )
     }
 }

@@ -79,6 +79,8 @@
     <string name="player_expand">Player öffnen</string>
     <string name="player_close">Player schließen</string>
     <string name="queue_clear">Warteschlange leeren</string>
+    <string name="queue_cleared">Warteschlange geleert</string>
+    <string name="undo">Rückgängig</string>
 
     <!-- Tabs, Feed und Abos -->
     <string name="tab_subscriptions">Abos</string>
@@ -96,6 +98,7 @@
     <string name="subscriptions_empty">Noch keine Abos. Suche einen Kanal und tippe auf seiner Seite auf Abonnieren, oder übernimm deine Abos aus einer anderen App.</string>
     <string name="unsubscribe">Abo beenden</string>
     <string name="unsubscribe_confirm">Abo von %1$s beenden?</string>
+    <string name="unsubscribe_confirm_unnamed">Abo dieses Kanals beenden?</string>
     <string name="done">Fertig</string>
     <string name="cancel">Abbrechen</string>
 

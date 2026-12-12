@@ -81,6 +81,8 @@
     <string name="player_expand">Open player</string>
     <string name="player_close">Close player</string>
     <string name="queue_clear">Clear queue</string>
+    <string name="queue_cleared">Queue cleared</string>
+    <string name="undo">Undo</string>
 
     <!-- Tabs, feed and subscriptions -->
     <string name="tab_feed" translatable="false">Feed</string>
@@ -102,6 +104,7 @@
     <string name="subscriptions_empty">No subscriptions yet. Search for a channel and tap Subscribe on its page, or bring your subscriptions from another app.</string>
     <string name="unsubscribe">Unsubscribe</string>
     <string name="unsubscribe_confirm">Unsubscribe from %1$s?</string>
+    <string name="unsubscribe_confirm_unnamed">Unsubscribe from this channel?</string>
     <string name="done">Done</string>
     <string name="cancel">Cancel</string>
 

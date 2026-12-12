@@ -493,6 +493,33 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         capture(dir, "37_player_queue_menu")
     }
 
+    /** Issue #59: what took one tap can be undone or asks first. */
+    @Test fun destructiveActions() {
+        val world = world()
+        play(world)
+        show(world)
+        settle()
+        compose.onNodeWithText(text(R.string.subscribed)).performClick()
+        settle()
+        capture(dir, "57_player_unsubscribe_confirm")
+        compose.onNodeWithText(text(R.string.cancel)).performClick()
+        settle()
+        compose.onNodeWithContentDescription(text(R.string.queue_more)).performClick()
+        settle()
+        compose.onNodeWithText(text(R.string.queue_clear)).performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        capture(dir, "58_queue_cleared_undo")
+    }
+
+    @Test fun subscriptionsMenu() {
+        home()
+        compose.onNodeWithText(text(R.string.tab_subscriptions)).performClick()
+        settle()
+        compose.onAllNodesWithContentDescription(text(R.string.video_more))[0].performClick()
+        settle()
+        capture(dir, "59_subscriptions_menu")
+    }
+
     @Test fun playerOffline() {
         val world = world()
         play(world)
