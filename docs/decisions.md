@@ -1252,6 +1252,17 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   - *Sizes:* choice dialog rows are at least 48 dp. The player's controls follow the font
     size up to 1.3 times: their one row has no room for more. The mini bar drops the channel
     line above that size.
+- **2026-12-12 — One-tap destructive actions (issue #59).** Emptying the queue ("Clear queue"
+  and the mini bar's close button) stays one tap, but for about ten seconds a bar at the bottom
+  offers **Undo**: the queue comes back and its video continues where it was. Undo was chosen
+  over a question because closing the player is usually meant; the offer ends when something
+  else is played. Ending a subscription asks first everywhere: the "Subscribed" button in the
+  player and on a channel's page now shows the same question as the Subscriptions list. In
+  that list "Unsubscribe" moved from a button on every row into the row's ⋮ menu. Holding a
+  row there starts selecting (owner: a menu on long-press "is a little bit weird"): taps add
+  or remove channels, a column of checkboxes slides in before the pictures (owner's choice
+  over a tick on the picture), a bar at the top counts them and offers "Select all" and "Unsubscribe",
+  which asks once for all of them. Back or ✕ ends the selection.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

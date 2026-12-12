@@ -110,6 +110,15 @@ data class PlayQueue(
     }
 
     /** Replaces one entry (for example once the page has told its title and duration). */
+    /**
+     * The current video set to start at [seconds], or, without a position, where the watch
+     * history left it: for a queue that is put back after it was cleared.
+     */
+    fun resumingAt(seconds: Long?): PlayQueue {
+        val uid = current?.uid ?: return this
+        return updated(uid) { it.copy(startSeconds = seconds, resume = seconds == null) }
+    }
+
     fun updated(uid: Long, transform: (QueueItem) -> QueueItem): PlayQueue {
         val change = { item: QueueItem -> if (item.uid == uid) transform(item).copy(uid = uid) else item }
         return copy(items = items.map(change), unshuffled = unshuffled?.map(change))

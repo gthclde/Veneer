@@ -52,6 +52,7 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -64,6 +65,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
@@ -270,6 +276,26 @@ fun AppScreen(
                 .windowInsetsPadding(keyboard)
                 .padding(bottom = if (playerVisible) MINI_HEIGHT else 0.dp),
         )
+        // Emptying the queue takes one tap and closes the player; for a while it can be undone
+        // (issue #59). The offer ends by itself, or when something else is played.
+        val cleared = state.clearedQueue
+        val undoHost = remember { SnackbarHostState() }
+        val clearedText = stringResource(R.string.queue_cleared)
+        val undoText = stringResource(R.string.undo)
+        LaunchedEffect(cleared) {
+            if (cleared == null) return@LaunchedEffect
+            val result = undoHost.showSnackbar(clearedText, actionLabel = undoText, duration = SnackbarDuration.Long)
+            if (result == SnackbarResult.ActionPerformed) player.restoreQueue() else player.forgetClearedQueue()
+        }
+        SnackbarHost(undoHost, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(keyboard)) { data ->
+            // In the app's own colours: Material's default action colour is a purple.
+            Snackbar(
+                data,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                actionColor = NeonText,
+            )
+        }
         if (!playerVisible) return@BoxWithConstraints
 
         val density = LocalDensity.current
@@ -980,8 +1006,13 @@ fun SubscribeButton(
             }
         }
     }
+    // Ending a subscription asks first, here as in the Subscriptions list (issue #59).
+    var confirm by remember { mutableStateOf(false) }
+    if (confirm) {
+        UnsubscribeDialog(channelName, onConfirm = { scope.launch { subscriptions.unsubscribe(channelId) } }, onDismiss = { confirm = false })
+    }
     if (subscribed) {
-        OutlinedButton(onClick = { scope.launch { subscriptions.unsubscribe(channelId) } }) { label(R.string.subscribed) }
+        OutlinedButton(onClick = { confirm = true }) { label(R.string.subscribed) }
     } else {
         Button(onClick = {
             scope.launch {
@@ -990,6 +1021,22 @@ fun SubscribeButton(
             }
         }) { label(R.string.subscribe) }
     }
+}
+
+/** Asks before a subscription ends; [channelName] is null where only the id is known. */
+@Composable
+fun UnsubscribeDialog(channelName: String?, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        text = {
+            Text(
+                if (channelName != null) stringResource(R.string.unsubscribe_confirm, channelName)
+                else stringResource(R.string.unsubscribe_confirm_unnamed),
+            )
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(); onDismiss() }) { Text(stringResource(R.string.unsubscribe)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 /** The pages under the player: home (feed, subscriptions), search and channels. */
@@ -1180,7 +1227,7 @@ private fun HomeTabs(
         }
         when (tab) {
             HomeTab.Feed -> FeedScreen(player, subscriptions, refresher, settings, watchHistory, onOpenChannel, onOpenSubscriptions = { tab = HomeTab.Subscriptions }, onOpenSearch = onOpenSearch, onImport = onImport, modifier = Modifier.weight(1f))
-            HomeTab.Subscriptions -> SubscriptionsScreen(subscriptions, onOpenChannel, onOpenSearch, onImport, Modifier.weight(1f))
+            HomeTab.Subscriptions -> SubscriptionsScreen(subscriptions, onOpenChannel, onOpenSearch, onImport, Modifier.weight(1f), backEnabled = backToStartTab)
             HomeTab.History -> HistoryScreen(watchHistory, player, settings, onOpenChannel, Modifier.weight(1f))
             HomeTab.Playlists -> PlaylistsScreen(playlists, onOpenPlaylist, onOpenRemotePlaylist, Modifier.weight(1f))
         }
