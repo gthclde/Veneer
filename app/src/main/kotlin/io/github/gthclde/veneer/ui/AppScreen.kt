@@ -605,7 +605,7 @@ private fun ExpandedPage(
                         watched = watched,
                         actions = listOf(watchedAction(watchHistory, entity, watched), addToPlaylistAction(entity)),
                         metaLine = video.metaLine(),
-                        onPlay = { player.playNow(listOf(player.queueItem(entity))) },
+                        onPlay = { player.playRelated(player.queueItem(entity)) },
                         onPlayNext = { player.playNext(listOf(player.queueItem(entity))) },
                         onEnqueue = { player.enqueue(listOf(player.queueItem(entity))) },
                         onOpenChannel = video.channelId?.let { id -> { onOpenChannel(id, video.channelName) } },
