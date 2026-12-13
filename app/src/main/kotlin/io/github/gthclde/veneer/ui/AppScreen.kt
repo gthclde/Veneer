@@ -228,6 +228,10 @@ fun AppScreen(
         if (expanded) {
             focusManager.clearFocus()
             keyboardController?.hide()
+            // Opened from the mini player, the video was found shifted down, the top of the
+            // player black (owner's screenshot, 2026-12-13), as once after the background and
+            // picture-in-picture: put the page back at its top left and log where it was.
+            player.resetViewport("player expanded")
         }
         onPlayerExpandedChange(expanded)
     }
