@@ -352,7 +352,11 @@ object PageParsers {
         val stats = if (avatarPart != null) {
             rows.first { avatarPart in it }.filter { it != avatarPart }.ifEmpty { rows.last().filter { it != avatarPart } }
         } else {
-            rows.lastOrNull().orEmpty()
+            // A video made with other channels starts the channel page's row with their names
+            // ("NASA", "and NASA Johnson", views, age); only views and age carry a spoken label.
+            rows.lastOrNull().orEmpty().let { row ->
+                if (row.size > 2) row.dropWhile { it["accessibilityLabel"] == null }.ifEmpty { row } else row
+            }
         }
         fun part(i: Int) = stats.getOrNull(i)?.let { it["accessibilityLabel"].string ?: it["text"].text }
         return RemoteVideo(
