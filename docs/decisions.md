@@ -1273,6 +1273,16 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   or remove channels, a column of checkboxes slides in before the pictures (owner's choice
   over a tick on the picture), a bar at the top counts them and offers "Select all" and "Unsubscribe",
   which asks once for all of them. Back or ✕ ends the selection.
+- **2026-12-13 — The page under the player as one state machine (issue #109).** Comments,
+  description, chapters and "show whole queue" each kept their own flag, and full screen,
+  turning the phone or the mini bar took the page away for a while: a flag survived or not
+  depending on where it happened to live (the comments stayed open, the description and the
+  chapters closed, the page scrolled back to the top). Now `ui/PlayerPageMachine.kt` holds
+  them in one state, kept outside the page, with one transition function and a test per
+  event. Owner's decisions: full screen, turning the phone and the mini bar change nothing on
+  the page (what was open is open again, scrolled where it was, in the comments too); another
+  video closes the comments, the description and the chapters and starts at the top, while
+  "show whole queue" stays; Back closes the comments first.
 - **2026-12-13 — A related video goes into the queue (issue #112).** Tapping a video in
   Related used to replace the whole queue, so a tap by accident lost the video that was
   playing and the rest of the queue. Now the related video is inserted right after the
