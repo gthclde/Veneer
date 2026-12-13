@@ -1,5 +1,7 @@
 package io.github.gthclde.veneer.screenshots
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.State
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
@@ -61,6 +63,8 @@ abstract class ScreenshotBase {
         navigator: Navigator = Navigator(),
         landscape: Boolean = false,
         onPlayerExpandedChange: (Boolean) -> Unit = {},
+        /** Full screen the test can switch while the app is shown; by default, as [landscape]. */
+        fullscreen: State<Boolean> = mutableStateOf(landscape),
     ) {
         compose.setContent {
             Sample(dark, picker) {
@@ -77,7 +81,7 @@ abstract class ScreenshotBase {
                     navigator = navigator,
                     pictureInPicture = false,
                     landscape = landscape,
-                    fullscreen = landscape,
+                    fullscreen = fullscreen.value,
                     onToggleFullscreen = {},
                     onPlayerExpandedChange = onPlayerExpandedChange,
                     onReorderingChange = {},

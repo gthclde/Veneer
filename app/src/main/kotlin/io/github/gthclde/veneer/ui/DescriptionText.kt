@@ -42,8 +42,13 @@ fun ExpandableText(
     modifier: Modifier = Modifier,
     linkVideoId: String? = null,
     onLink: ((CommentLink.Target) -> Unit)? = null,
+    /** Kept by the caller (the player page, issue #109); null keeps it here, per text. */
+    expandedState: Boolean? = null,
+    onExpandedChange: ((Boolean) -> Unit)? = null,
 ) {
-    var expanded by remember(text) { mutableStateOf(false) }
+    var ownExpanded by remember(text) { mutableStateOf(false) }
+    val expanded = expandedState ?: ownExpanded
+    val setExpanded: (Boolean) -> Unit = { value -> if (onExpandedChange != null) onExpandedChange(value) else ownExpanded = value }
     var overflows by remember(text) { mutableStateOf(false) }
     // Where the cut text ends: links past it are left out, or Compose still places a tappable
     // spot for them (a long press on the description once opened a hidden channel link).
@@ -79,7 +84,7 @@ fun ExpandableText(
                     }
                 },
                 // No ripple: it would stay on the whole text while a long press selects in it.
-                modifier = if (!expanded && overflows) Modifier.clickable(interactionSource = null, indication = null) { expanded = true } else Modifier,
+                modifier = if (!expanded && overflows) Modifier.clickable(interactionSource = null, indication = null) { setExpanded(true) } else Modifier,
             )
         }
         if (overflows || expanded) {
@@ -87,7 +92,7 @@ fun ExpandableText(
                 stringResource(if (expanded) R.string.details_show_less else R.string.details_show_more),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clickable { expanded = !expanded }.padding(vertical = 4.dp),
+                modifier = Modifier.clickable { setExpanded(!expanded) }.padding(vertical = 4.dp),
             )
         }
     }
