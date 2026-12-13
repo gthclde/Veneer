@@ -460,7 +460,11 @@ private fun ExpandedPage(
         onDispose { if (reordering) onReorderingChange(false) }
     }
     val showWholeQueue = page.wholeQueue
-    val canShowAll = state.queue.items.size > QUEUE_PEEK + 1
+    // Not showing all: the video before the playing one (so a related video tapped by accident
+    // shows where Previous goes back to, issue #112), the playing one and the next few.
+    val peekFirst = (state.queue.currentIndex - 1).coerceAtLeast(0)
+    val peekLast = minOf(state.queue.items.lastIndex, state.queue.currentIndex.coerceAtLeast(0) + QUEUE_PEEK)
+    val canShowAll = peekFirst > 0 || peekLast < state.queue.items.lastIndex
     val scope = rememberCoroutineScope()
     // "Show less" from deep in a long queue: back to the queue, not somewhere in Related.
     fun toggleWholeQueue() {
@@ -567,12 +571,12 @@ private fun ExpandedPage(
             }
             if (showWholeQueue) stickyHeader(key = "queue-header", contentType = "queue-header") { queueHeader() }
             else item(key = "queue-header", contentType = "queue-header") { queueHeader() }
-            // The playing video and the next few; "Show all" lists the whole queue (owner's
-            // choice, issue #56: after "Play all" on a big playlist, Related was hundreds of
-            // rows down).
+            // The one before, the playing video and the next few; "Show all" lists the whole
+            // queue (owner's choice, issue #56: after "Play all" on a big playlist, Related was
+            // hundreds of rows down).
             val queueItems = state.queue.items
-            val first = if (showWholeQueue) 0 else state.queue.currentIndex.coerceAtLeast(0)
-            val last = if (showWholeQueue) queueItems.lastIndex else minOf(queueItems.lastIndex, first + QUEUE_PEEK)
+            val first = if (showWholeQueue) 0 else peekFirst
+            val last = if (showWholeQueue) queueItems.lastIndex else peekLast
             val visible = if (queueItems.isEmpty()) emptyList() else queueItems.subList(first, last + 1)
             val byUid = visible.associateBy { it.uid }
             val shown = if (reorder.dragging != null) reorder.order.mapNotNull(byUid::get) else visible
@@ -630,7 +634,7 @@ private fun ExpandedPage(
                         watched = watched,
                         actions = listOf(watchedAction(watchHistory, entity, watched), addToPlaylistAction(entity)),
                         metaLine = video.metaLine(),
-                        onPlay = { player.playNow(listOf(player.queueItem(entity))) },
+                        onPlay = { player.playRelated(player.queueItem(entity)) },
                         onPlayNext = { player.playNext(listOf(player.queueItem(entity))) },
                         onEnqueue = { player.enqueue(listOf(player.queueItem(entity))) },
                         onOpenChannel = video.channelId?.let { id -> { onOpenChannel(id, video.channelName) } },
