@@ -1297,6 +1297,7 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   The queue on the player page shows the video before the playing one too (owner's test:
   with only the playing video and the next ones shown, nothing showed where the old video
   went).
+- **2026-12-13 — The player takes the size of the visible area (owner's log).** The half-hidden video came back after picture-in-picture. The log showed the page at its top left (no scroll), but Gecko had kept the page's window at 980x1385 while only 980x551 was visible. The player filled the window (100vw/100vh) and centred the video in it, so only the top of the video showed; turning the phone fixed it because that resized the window. The adapter now sizes the player to the visual viewport, updated on every visual-viewport or window resize and on the app's checks. The log entry `viewport` gets `misfit: true` when the player and the visible area differed.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
