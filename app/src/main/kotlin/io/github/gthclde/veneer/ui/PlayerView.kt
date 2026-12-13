@@ -44,6 +44,7 @@ import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.animation.core.animateDpAsState
+import io.github.gthclde.veneer.diagnostics.DebugLog
 import io.github.gthclde.veneer.player.Storyboard
 import io.github.gthclde.veneer.player.CaptionTrack
 import coil3.toBitmap
@@ -172,8 +173,13 @@ fun PlayerView(
     // screen on in the background too (owner's report, 2026-12-05).
     val hostView = LocalView.current
     DisposableEffect(hostView, state.isPlaying) {
+        // Logged (owner's report, 2026-12-13: the screen stayed on with nothing playing).
+        DebugLog.add("screen kept on: ${state.isPlaying} (${state.phase}, ${if (compact) "mini" else "full"} player)")
         hostView.keepScreenOn = state.isPlaying
-        onDispose { hostView.keepScreenOn = false }
+        onDispose {
+            if (hostView.keepScreenOn) DebugLog.add("screen kept on: cleared")
+            hostView.keepScreenOn = false
+        }
     }
     Box(modifier.background(Color.Black).clipToBounds()) {
         if (LocalInspectionMode.current) {

@@ -524,6 +524,11 @@ class PlayerController(
         }
     }
 
+    /** Puts the page back at its top left and logs where it was ([reason] goes into the log). */
+    fun resetViewport(reason: String) {
+        session?.resetViewport(reason)
+    }
+
     private var pipExitJob: Job? = null
 
     /**
