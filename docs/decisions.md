@@ -1273,6 +1273,30 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   or remove channels, a column of checkboxes slides in before the pictures (owner's choice
   over a tick on the picture), a bar at the top counts them and offers "Select all" and "Unsubscribe",
   which asks once for all of them. Back or ✕ ends the selection.
+- **2026-12-13 — The page under the player as one state machine (issue #109).** Comments,
+  description, chapters and "show whole queue" each kept their own flag, and full screen,
+  turning the phone or the mini bar took the page away for a while: a flag survived or not
+  depending on where it happened to live (the comments stayed open, the description and the
+  chapters closed, the page scrolled back to the top). Now `ui/PlayerPageMachine.kt` holds
+  them in one state, kept outside the page, with one transition function and a test per
+  event. Owner's decisions: full screen, turning the phone and the mini bar change nothing on
+  the page (what was open is open again, scrolled where it was, in the comments too); another
+  video closes the comments, the description and the chapters and starts at the top, while
+  "show whole queue" stays; Back closes the comments first.
+- **2026-12-13 — A related video goes into the queue (issue #112).** Tapping a video in
+  Related used to replace the whole queue, so a tap by accident lost the video that was
+  playing and the rest of the queue. Now the related video is inserted right after the
+  playing one and plays; the video that was playing keeps the position it was left at, so
+  **Previous** goes back to it and it continues there, and the old queue follows after the
+  related video. The owner chose this over an undo bar (only helps right after the tap), a
+  "recently played" list (one more section) and the Back gesture (Back keeps one meaning:
+  collapse, leave full screen, go back through pages). Only Related works this way: "Play"
+  from a list (feed, search, channel, history, playlist) still replaces the queue, because
+  there the user starts something new on purpose. The queue grows with every related video
+  watched; there is no limit for now, it is visible and can be cleared (with undo, #59).
+  The queue on the player page shows the video before the playing one too (owner's test:
+  with only the playing video and the next ones shown, nothing showed where the old video
+  went).
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

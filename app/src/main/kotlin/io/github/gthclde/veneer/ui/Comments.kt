@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -95,6 +96,13 @@ class CommentsModel(
     /** Replies by comment ID, for the threads that are open. */
     val replies = mutableStateMapOf<String, Load<CommentsPage>>()
     val moreReplies = mutableStateMapOf<String, Load<Unit>>()
+
+    /**
+     * Where the list is scrolled and which long comments are shown in full: kept here, with
+     * the video's comments, so full screen or the mini bar in between loses neither (#109).
+     */
+    val listState = LazyListState()
+    val fullTexts = mutableStateMapOf<String, Boolean>()
     private var job: Job? = null
 
     val canSort: Boolean get() = entry.newest != null
@@ -114,6 +122,8 @@ class CommentsModel(
         job?.cancel()
         replies.clear()
         moreReplies.clear()
+        fullTexts.clear()
+        listState.requestScrollToItem(0)
         page = Load.Loading
         more = Load.Idle
         job = scope.launch {
@@ -281,10 +291,10 @@ fun CommentsPanel(
                             Text(stringResource(R.string.comments_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
-                        LazyColumn(Modifier.fillMaxSize()) {
+                        LazyColumn(Modifier.fillMaxSize(), state = model.listState) {
                             for (comment in page.value.comments) {
                                 item(key = comment.id) {
-                                    CommentItem(comment, onLink, repliesOpen = model.replies[comment.id] != null, onToggleReplies = { model.toggleReplies(comment) })
+                                    CommentItem(comment, onLink, model, repliesOpen = model.replies[comment.id] != null, onToggleReplies = { model.toggleReplies(comment) })
                                 }
                                 replies(model, comment, onLink)
                             }
@@ -313,7 +323,7 @@ private fun LazyListScope.replies(model: CommentsModel, comment: Comment, onLink
         }
         is Load.Done -> {
             items(replies.value.comments, key = { comment.id + "/" + it.id }) { reply ->
-                CommentItem(reply, onLink, repliesOpen = false, onToggleReplies = {}, indent = 44.dp)
+                CommentItem(reply, onLink, model, repliesOpen = false, onToggleReplies = {}, indent = 44.dp)
             }
             if (replies.value.continuation != null) {
                 item(key = comment.id + "/more") {
@@ -336,6 +346,7 @@ private fun LazyListScope.replies(model: CommentsModel, comment: Comment, onLink
 private fun CommentItem(
     comment: Comment,
     onLink: (CommentLink.Target) -> Unit,
+    model: CommentsModel,
     repliesOpen: Boolean,
     onToggleReplies: () -> Unit,
     indent: Dp = 0.dp,
@@ -375,7 +386,7 @@ private fun CommentItem(
                     Text(" · $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
             }
-            LinkedText(comment, onLink)
+            LinkedText(comment, onLink, full = model.fullTexts[comment.id] == true, onFullChange = { model.fullTexts[comment.id] = it })
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val likes = stringResource(R.string.comments_likes_count, comment.likesText ?: "0")
                 Icon(
@@ -419,12 +430,12 @@ private fun CommentItem(
 
 /** A comment's text with its links; long comments open in full on a tap. */
 @Composable
-private fun LinkedText(comment: Comment, onLink: (CommentLink.Target) -> Unit) {
-    var expanded by remember(comment.id) { mutableStateOf(false) }
+private fun LinkedText(comment: Comment, onLink: (CommentLink.Target) -> Unit, full: Boolean, onFullChange: (Boolean) -> Unit) {
+    val expanded = full
     var overflows by remember(comment.id) { mutableStateOf(false) }
     val linkColor = MaterialTheme.colorScheme.primary
     val text = remember(comment, linkColor) { annotated(comment, linkColor, onLink) }
-    Column(Modifier.fillMaxWidth().animateContentSize().clickable { expanded = !expanded }) {
+    Column(Modifier.fillMaxWidth().animateContentSize().clickable { onFullChange(!expanded) }) {
         Text(
             text,
             style = MaterialTheme.typography.bodyMedium,

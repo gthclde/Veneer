@@ -231,6 +231,23 @@ class PlayerController(
         loadCurrent()
     }
 
+    /**
+     * A tapped related video (issue #112): goes into the queue right after the playing one and
+     * plays, instead of replacing the queue. Previous goes back to the video that was playing,
+     * where it was left, and the rest of the queue still follows.
+     */
+    fun playRelated(item: QueueItem) {
+        val state = _state.value
+        if (state.queue.isEmpty) return playNow(listOf(item))
+        val left = state.positionSec.toLong().takeIf { it > 0 && !state.isLive }
+        DebugLog.add("related video into the queue after position ${state.queue.currentIndex}")
+        _state.update {
+            val queue = it.queue.resumingAt(left).withNext(listOf(item.copy(resume = true))).next()
+            it.copy(queue = queue, playRequests = it.playRequests + 1, clearedQueue = null)
+        }
+        loadCurrent()
+    }
+
     /** A playlist's "Shuffle": starts with a random video, shuffle on. */
     fun playShuffled(items: List<QueueItem>) {
         if (items.isNotEmpty()) playNow(items, startIndex = items.indices.random(), shuffle = true)

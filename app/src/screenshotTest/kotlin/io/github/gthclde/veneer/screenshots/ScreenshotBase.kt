@@ -1,5 +1,7 @@
 package io.github.gthclde.veneer.screenshots
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.State
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
@@ -61,6 +63,8 @@ abstract class ScreenshotBase {
         navigator: Navigator = Navigator(),
         landscape: Boolean = false,
         onPlayerExpandedChange: (Boolean) -> Unit = {},
+        /** Full screen the test can switch while the app is shown; by default, as [landscape]. */
+        fullscreen: State<Boolean> = mutableStateOf(landscape),
     ) {
         compose.setContent {
             Sample(dark, picker) {
@@ -77,7 +81,7 @@ abstract class ScreenshotBase {
                     navigator = navigator,
                     pictureInPicture = false,
                     landscape = landscape,
-                    fullscreen = landscape,
+                    fullscreen = fullscreen.value,
                     onToggleFullscreen = {},
                     onPlayerExpandedChange = onPlayerExpandedChange,
                     onReorderingChange = {},
@@ -163,13 +167,14 @@ abstract class ScreenshotBase {
     /** Puts the first sample video in the player, with details, a queue and related videos. */
     protected fun play(world: SampleWorld, withComments: Boolean = false, description: String = SAMPLE_DESCRIPTION) {
         val video = world.playing
-        val item = QueueItem(uid = 1, videoId = video.id, title = video.title, channelName = video.channelName, durationSeconds = video.durationSeconds)
+        // Uids far above the ones the player hands out, so videos added in a test never clash.
+        val item = QueueItem(uid = 1_001, videoId = video.id, title = video.title, channelName = video.channelName, durationSeconds = video.durationSeconds)
         val related = world.feed.drop(1).take(6).map {
             RemoteVideo(it.id, it.title, it.channelId, it.channelName, it.durationSeconds, isLive = false, isShort = false, viewsText = null, publishedText = null)
         }
         world.player.showForScreenshot(
             PlayerState(
-                queue = PlayQueue().replaced(listOf(item) + world.feed.drop(2).take(3).mapIndexed { i, v -> QueueItem(uid = 2L + i, videoId = v.id, title = v.title, channelName = v.channelName, durationSeconds = v.durationSeconds) }),
+                queue = PlayQueue().replaced(listOf(item) + world.feed.drop(2).take(3).mapIndexed { i, v -> QueueItem(uid = 1_002L + i, videoId = v.id, title = v.title, channelName = v.channelName, durationSeconds = v.durationSeconds) }),
                 phase = Phase.Playing,
                 title = video.title,
                 channelName = video.channelName,

@@ -22,6 +22,7 @@ import io.github.gthclde.veneer.ui.toEntity
 import kotlinx.coroutines.runBlocking
 import io.github.gthclde.veneer.adapter.AdapterUpdates
 import io.github.gthclde.veneer.player.Phase
+import io.github.gthclde.veneer.player.PlayQueue
 import io.github.gthclde.veneer.player.QueueItem
 import io.github.gthclde.veneer.player.RepeatMode
 import androidx.compose.ui.test.assertIsDisplayed
@@ -504,6 +505,28 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         compose.onNodeWithContentDescription(text(R.string.queue_more)).performClick()
         settle()
         capture(dir, "37_player_queue_menu")
+    }
+
+    /**
+     * Issue #112: one video playing, a related video tapped. The queue shows the video it came
+     * from above the playing one, where Previous goes back to.
+     */
+    @Test fun playerRelatedIntoQueue() {
+        val world = world()
+        play(world)
+        val state = world.player.state.value
+        world.player.showForScreenshot(state.copy(queue = PlayQueue().replaced(listOf(state.queue.items.first()))))
+        world.online.value = false
+        show(world)
+        settle()
+        val related = state.details!!.related.first()
+        val page = compose.onAllNodes(hasScrollToNodeAction()).onLast()
+        page.performScrollToNode(hasText(related.title))
+        compose.onNodeWithText(related.title).performClick()
+        settle()
+        page.performScrollToNode(hasText(text(R.string.queue_title)))
+        settle()
+        capture(dir, "63_player_related_in_queue")
     }
 
     /** Issue #59: what took one tap can be undone or asks first. */

@@ -43,8 +43,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.InlineTextContent
@@ -329,7 +329,13 @@ fun AppScreen(
         val comments = remember(commentsEntry, commentsClient, language) {
             if (commentsEntry != null && commentsClient != null) CommentsModel(http, scope, commentsEntry, commentsClient, language) else null
         }
-        var commentsOpen by remember(comments) { mutableStateOf(false) }
+        // What is open on the page, kept here while full screen or the mini bar hides the page
+        // (issue #109, PlayerPageMachine). A new state per video for where it is scrolled.
+        var page by remember { mutableStateOf(PlayerPage()) }
+        val playingUid = state.queue.current?.uid
+        LaunchedEffect(playingUid) { page = page.on(PlayerPage.Event.VideoChanged(playingUid)) }
+        val onPage: (PlayerPage.Event) -> Unit = { page = page.on(it) }
+        val pageList = remember(page.videoUid) { LazyListState() }
 
         // Expanded page behind the video: title and queue, or the comments in its place.
         if (f < 1f && !landscape && !fullscreen) {
@@ -341,7 +347,7 @@ fun AppScreen(
                 Unit
             }
             val openChannel = { id: String, name: String? -> openRoute(Route.Channel(id, name)) }
-            if (comments != null && commentsOpen) {
+            if (comments != null && page.commentsOpen) {
                 CommentsPanel(
                     model = comments,
                     playingVideoId = state.queue.current?.videoId,
@@ -349,7 +355,7 @@ fun AppScreen(
                     onSeek = { player.seekTo(it * 1000) },
                     onPlayVideo = { id, start -> player.playNow(listOf(player.newItem(id, startSeconds = start))) },
                     onOpenChannel = { openChannel(it, null) },
-                    onClose = { commentsOpen = false },
+                    onClose = { onPage(PlayerPage.Event.CloseComments) },
                     modifier = pageModifier,
                 )
             } else {
@@ -361,7 +367,9 @@ fun AppScreen(
                     refresher = refresher,
                     topSpace = expandedVideoHeight,
                     canOpenComments = comments != null,
-                    onOpenComments = { commentsOpen = true },
+                    page = page,
+                    onPage = onPage,
+                    listState = pageList,
                     onOpenChannel = openChannel,
                     onOpenRoute = openRoute,
                     onReorderingChange = onReorderingChange,
@@ -435,7 +443,9 @@ private fun ExpandedPage(
     refresher: FeedRefresher,
     topSpace: Dp,
     canOpenComments: Boolean,
-    onOpenComments: () -> Unit,
+    page: PlayerPage,
+    onPage: (PlayerPage.Event) -> Unit,
+    listState: LazyListState,
     onOpenChannel: (channelId: String, name: String?) -> Unit,
     onOpenRoute: (Route) -> Unit,
     onReorderingChange: (Boolean) -> Unit,
@@ -445,7 +455,6 @@ private fun ExpandedPage(
     val playingVideoId = state.queue.current?.videoId
     val openLink = rememberLinkOpener(player, playingVideoId, onOpenRoute)
     val relatedProgress = rememberProgress(watchHistory, remember(details) { details?.related.orEmpty().map { it.id } })
-    val listState = rememberLazyListState()
     val pxDensity = LocalDensity.current
     val reorder = remember(listState) { ListReorder<Long>(listState, edgePx = with(pxDensity) { 64.dp.toPx() }) }
     LaunchedEffect(reorder.dragging) { reorder.autoScroll() }
@@ -454,13 +463,17 @@ private fun ExpandedPage(
         onReorderingChange(reordering)
         onDispose { if (reordering) onReorderingChange(false) }
     }
-    var showWholeQueue by rememberSaveable { mutableStateOf(false) }
-    val canShowAll = state.queue.items.size > QUEUE_PEEK + 1
+    val showWholeQueue = page.wholeQueue
+    // Not showing all: the video before the playing one (so a related video tapped by accident
+    // shows where Previous goes back to, issue #112), the playing one and the next few.
+    val peekFirst = (state.queue.currentIndex - 1).coerceAtLeast(0)
+    val peekLast = minOf(state.queue.items.lastIndex, state.queue.currentIndex.coerceAtLeast(0) + QUEUE_PEEK)
+    val canShowAll = peekFirst > 0 || peekLast < state.queue.items.lastIndex
     val scope = rememberCoroutineScope()
     // "Show less" from deep in a long queue: back to the queue, not somewhere in Related.
     fun toggleWholeQueue() {
         val wasShowingAll = showWholeQueue
-        showWholeQueue = !showWholeQueue
+        onPage(PlayerPage.Event.ToggleWholeQueue)
         if (wasShowingAll) scope.launch {
             withFrameNanos { }
             val header = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "queue-header" }
@@ -521,17 +534,33 @@ private fun ExpandedPage(
                         }
                     }
                     if (details != null && details.description.isNotBlank()) {
-                        ExpandableText(details.description, collapsedLines = 3, modifier = Modifier.padding(top = 4.dp), linkVideoId = playingVideoId, onLink = openLink)
+                        ExpandableText(
+                            details.description,
+                            collapsedLines = 3,
+                            modifier = Modifier.padding(top = 4.dp),
+                            linkVideoId = playingVideoId,
+                            onLink = openLink,
+                            expandedState = page.descriptionExpanded,
+                            onExpandedChange = { onPage(if (it) PlayerPage.Event.ExpandDescription else PlayerPage.Event.CollapseDescription) },
+                        )
                     }
                 }
             }
             if (details != null && details.chapters.isNotEmpty()) {
-                item { Chapters(details.chapters, state.positionSec, onSeek = { player.seekTo(it * 1000) }) }
+                item {
+                    Chapters(
+                        details.chapters,
+                        state.positionSec,
+                        open = page.chaptersOpen,
+                        onToggle = { onPage(PlayerPage.Event.ToggleChapters) },
+                        onSeek = { player.seekTo(it * 1000) },
+                    )
+                }
             }
             // The comments row: opens them, or says why there are none ("turned off").
             val commentsEntry = details?.comments
             if (commentsEntry != null && (canOpenComments || !commentsEntry.canLoad)) {
-                item { CommentsRow(commentsEntry, onOpen = onOpenComments) }
+                item { CommentsRow(commentsEntry, onOpen = { onPage(PlayerPage.Event.OpenComments) }) }
             }
             // Showing the whole queue, its header stays at the top while the list scrolls under
             // it, with "Show less" in reach however long the queue is (owner: 1,000 videos).
@@ -546,12 +575,12 @@ private fun ExpandedPage(
             }
             if (showWholeQueue) stickyHeader(key = "queue-header", contentType = "queue-header") { queueHeader() }
             else item(key = "queue-header", contentType = "queue-header") { queueHeader() }
-            // The playing video and the next few; "Show all" lists the whole queue (owner's
-            // choice, issue #56: after "Play all" on a big playlist, Related was hundreds of
-            // rows down).
+            // The one before, the playing video and the next few; "Show all" lists the whole
+            // queue (owner's choice, issue #56: after "Play all" on a big playlist, Related was
+            // hundreds of rows down).
             val queueItems = state.queue.items
-            val first = if (showWholeQueue) 0 else state.queue.currentIndex.coerceAtLeast(0)
-            val last = if (showWholeQueue) queueItems.lastIndex else minOf(queueItems.lastIndex, first + QUEUE_PEEK)
+            val first = if (showWholeQueue) 0 else peekFirst
+            val last = if (showWholeQueue) queueItems.lastIndex else peekLast
             val visible = if (queueItems.isEmpty()) emptyList() else queueItems.subList(first, last + 1)
             val byUid = visible.associateBy { it.uid }
             val shown = if (reorder.dragging != null) reorder.order.mapNotNull(byUid::get) else visible
@@ -609,7 +638,7 @@ private fun ExpandedPage(
                         watched = watched,
                         actions = listOf(watchedAction(watchHistory, entity, watched), addToPlaylistAction(entity)),
                         metaLine = video.metaLine(),
-                        onPlay = { player.playNow(listOf(player.queueItem(entity))) },
+                        onPlay = { player.playRelated(player.queueItem(entity)) },
                         onPlayNext = { player.playNext(listOf(player.queueItem(entity))) },
                         onEnqueue = { player.enqueue(listOf(player.queueItem(entity))) },
                         onOpenChannel = video.channelId?.let { id -> { onOpenChannel(id, video.channelName) } },
@@ -701,12 +730,11 @@ private const val FACT_LIKES = "likes"
 
 /** The video's chapters; the current one is shown, a tap lists all, a chapter tap seeks there. */
 @Composable
-private fun Chapters(chapters: List<Chapter>, positionSec: Double, onSeek: (Long) -> Unit) {
-    var open by remember(chapters) { mutableStateOf(false) }
+private fun Chapters(chapters: List<Chapter>, positionSec: Double, open: Boolean, onToggle: () -> Unit, onSeek: (Long) -> Unit) {
     val current = chapters.lastOrNull { it.startSeconds <= positionSec } ?: chapters.first()
     Column(Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(stringResource(R.string.details_chapters), style = MaterialTheme.typography.titleSmall)

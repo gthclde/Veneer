@@ -118,6 +118,24 @@ class PageParsersTest {
     }
 
     @Test
+    fun `a channel video made with other channels keeps its views and age`() {
+        // As the NASA channel's Videos tab sent it on 2026-12-13 (menu and images stripped).
+        val lockup = YtJson.parser.parseToJsonElement(
+            """{"contentId":"abcdefghijk","contentType":"LOCKUP_CONTENT_TYPE_VIDEO",
+              "metadata":{"lockupMetadataViewModel":{"title":{"content":"Thanksgiving Message"},
+                "metadata":{"contentMetadataViewModel":{"metadataRows":[{"metadataParts":[
+                  {"text":{"content":"NASA"}},{"text":{"content":"and NASA Johnson"}},
+                  {"text":{"content":"91K"},"accessibilityLabel":"91 thousand views"},
+                  {"text":{"content":"2w ago"},"accessibilityLabel":"2 weeks ago"}]}],"delimiter":" "}}}}}""",
+        )
+        val channel = RemoteChannel("UCLA_DiR1FfKNvjuUpBHmylQ", "NASA", null, null, null)
+        val video = PageParsers.lockup(lockup, channel)!!
+        assertEquals("91 thousand views", video.viewsText)
+        assertEquals("2 weeks ago", video.publishedText)
+        assertEquals("NASA", video.channelName)
+    }
+
+    @Test
     fun `initial data is found in the page and strings with braces do not confuse it`() {
         val html = """<script>var ytInitialData = {"a":"}{\"x","b":{"c":[1,2]}};</script><script>var other = {};</script>"""
         val data = PageParsers.initialData(html)!!
