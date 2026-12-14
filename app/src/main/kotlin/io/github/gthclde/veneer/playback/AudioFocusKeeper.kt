@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioAttributes
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.SystemClock
@@ -72,7 +74,16 @@ class AudioFocusKeeper(context: Context, private val player: PlayerController) {
         }
     }
 
+    // Bluetooth audio going away (a car or headphones disconnected): needs no permission,
+    // unlike Bluetooth's own connection broadcasts.
+    private val devices = object : AudioDeviceCallback() {
+        override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) {
+            if (removed.any { it.isSink && it.type in BLUETOOTH_OUTPUTS }) player.onBluetoothAudioGone()
+        }
+    }
+
     init {
+        audio.registerAudioDeviceCallback(devices, null)
         ContextCompat.registerReceiver(
             appContext,
             noisy,
@@ -143,5 +154,12 @@ class AudioFocusKeeper(context: Context, private val player: PlayerController) {
 
     private companion object {
         const val RETRY_MS = 3_000L
+        val BLUETOOTH_OUTPUTS = setOf(
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+            AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+            AudioDeviceInfo.TYPE_BLE_HEADSET,
+            AudioDeviceInfo.TYPE_BLE_SPEAKER,
+            AudioDeviceInfo.TYPE_BLE_BROADCAST,
+        )
     }
 }

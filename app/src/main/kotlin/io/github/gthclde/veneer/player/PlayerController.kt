@@ -260,7 +260,25 @@ class PlayerController(
         publish()
     }
 
+    private val carRepeat = CarRepeat()
+
+    /** Repeat chosen in the app. */
     fun setRepeat(mode: RepeatMode) {
+        carRepeat.setInApp()
+        applyRepeat(mode)
+    }
+
+    /**
+     * The Bluetooth audio went away (a car or headphones disconnected): repeat that the car
+     * set by itself goes back to what it was ([CarRepeat]).
+     */
+    fun onBluetoothAudioGone() {
+        val back = carRepeat.bluetoothGone() ?: return
+        DebugLog.add("Bluetooth audio gone: repeat back to $back, as before the car set it")
+        applyRepeat(back)
+    }
+
+    private fun applyRepeat(mode: RepeatMode) {
         DebugLog.add("repeat: $mode (was ${_state.value.repeat})")
         settings.repeatMode = mode
         _state.update { it.copy(repeat = mode) }
@@ -1028,13 +1046,15 @@ class PlayerController(
 
     override fun setShuffleMode(on: Boolean) = setShuffle(on)
 
-    override fun setRepeatMode(mode: Int) = setRepeat(
-        when (mode) {
+    override fun setRepeatMode(mode: Int) {
+        val target = when (mode) {
             Player.REPEAT_MODE_ALL -> RepeatMode.All
             Player.REPEAT_MODE_ONE -> RepeatMode.One
             else -> RepeatMode.Off
-        },
-    )
+        }
+        carRepeat.setBySystem(commandSender?.invoke() ?: "unknown", _state.value.repeat, target)
+        applyRepeat(target)
+    }
 
     companion object {
         private const val CPU_LOG_INTERVAL_MS = 60_000L
