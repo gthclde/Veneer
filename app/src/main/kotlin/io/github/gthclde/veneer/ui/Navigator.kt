@@ -22,6 +22,8 @@ class Navigator {
 
     val current: Route get() = stack.last()
     val canGoBack: Boolean get() = stack.size > 1
+    /** How many pages lie on each other, the home tabs included. */
+    val depth: Int get() = stack.size
 
     fun open(route: Route) {
         if (stack.last() == route) return

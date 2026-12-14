@@ -30,3 +30,36 @@ class BackMachineTest {
         assertNull(BackSituation(pictureInPicture = true).action)
     }
 }
+
+/** Back from a page opened out of the player brings the player back up. */
+class PlayerReturnTest {
+    private val opened = PlayerReturn().on(PlayerReturn.Event.OpenedFromPlayer(2)).first
+
+    @Test fun closingThePageBringsThePlayerBackUpOnce() {
+        val (after, up) = opened.on(PlayerReturn.Event.PagesChanged(1))
+        assertEquals(true, up)
+        assertEquals(PlayerReturn(), after)
+        assertEquals(false, after.on(PlayerReturn.Event.PagesChanged(0)).second)
+    }
+
+    @Test fun pagesOnTopOfItCloseWithoutThePlayer() {
+        val (deeper, up) = opened.on(PlayerReturn.Event.PagesChanged(3))
+        assertEquals(false, up)
+        val (back, upAgain) = deeper.on(PlayerReturn.Event.PagesChanged(2))
+        assertEquals(false, upAgain)
+        assertEquals(true, back.on(PlayerReturn.Event.PagesChanged(1)).second)
+    }
+
+    @Test fun openingThePlayerInBetweenForgetsThePage() {
+        val (forgot, _) = opened.on(PlayerReturn.Event.PlayerOpened)
+        assertEquals(false, forgot.on(PlayerReturn.Event.PagesChanged(1)).second)
+    }
+
+    @Test fun withoutAPlayerNothingComesUp() {
+        val (gone, _) = opened.on(PlayerReturn.Event.PlayerGone)
+        assertEquals(false, gone.on(PlayerReturn.Event.PagesChanged(1)).second)
+    }
+
+    @Test fun pagesNotOpenedFromThePlayerJustClose() =
+        assertEquals(false, PlayerReturn().on(PlayerReturn.Event.PagesChanged(1)).second)
+}
