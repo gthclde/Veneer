@@ -91,7 +91,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -268,22 +267,28 @@ private fun Shield(onTap: () -> Unit) {
 
 @Composable
 private fun Controls(player: PlayerController, state: PlayerState, fullscreen: Boolean, onToggleFullscreen: () -> Unit, onCollapse: () -> Unit) {
-    var visible by remember { mutableStateOf(true) }
-    var lastTouch by remember { mutableLongStateOf(0L) }
-    var menuOpen by remember { mutableStateOf(false) }
-    var captionsMenuOpen by remember { mutableStateOf(false) }
-    var qualityMenuOpen by remember { mutableStateOf(false) }
+    // What shows and what is open: one state machine (PlayerControlsMachine.kt). It lives here,
+    // so it starts afresh each time the full player appears (back from the mini player).
     // With a screen reader the controls stay: once hidden they were out of its reach, and
     // three seconds are not enough to find a button by touch (issue #62).
     val exploring = touchExplorationOn()
-    LaunchedEffect(exploring) { if (exploring) visible = true }
-    // Hide after a while of no touch, but never while a menu is open.
-    LaunchedEffect(visible, state.isPlaying, lastTouch, menuOpen, qualityMenuOpen, captionsMenuOpen, exploring) {
-        if (visible && state.isPlaying && !menuOpen && !qualityMenuOpen && !captionsMenuOpen && !exploring) {
+    val playingUid = state.queue.current?.uid
+    var controls by remember {
+        mutableStateOf(PlayerControls(playing = state.isPlaying, screenReader = exploring, videoUid = playingUid, fullscreen = fullscreen))
+    }
+    fun on(event: PlayerControls.Event) { controls = controls.on(event) }
+    LaunchedEffect(exploring) { on(PlayerControls.Event.ScreenReader(exploring)) }
+    LaunchedEffect(state.isPlaying) { on(PlayerControls.Event.Playing(state.isPlaying)) }
+    LaunchedEffect(playingUid) { on(PlayerControls.Event.VideoChanged(playingUid)) }
+    LaunchedEffect(fullscreen) { on(PlayerControls.Event.Fullscreen(fullscreen)) }
+    // Hide after a while of no touch, when the machine says so.
+    LaunchedEffect(controls.hidesSoon, controls.touches) {
+        if (controls.hidesSoon) {
             delay(CONTROLS_HIDE_MS)
-            visible = false
+            on(PlayerControls.Event.Idle)
         }
     }
+    val visible = controls.shown
     // Double tap seeks; further quick taps add steps, skipped together once the taps stop.
     val scope = rememberCoroutineScope()
     val doubleTapMs = LocalViewConfiguration.current.doubleTapTimeoutMillis
@@ -307,13 +312,13 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
             .fillMaxSize()
             .semantics {
                 contentDescription = videoLabel
-                onClick(toggleLabel) { visible = !visible; true }
+                onClick(toggleLabel) { on(PlayerControls.Event.TapVideo); true }
                 customActions = seekActions
             }
             .pointerInput(taps) {
                 detectTapGestures(
                     onTap = { offset ->
-                        lastTouch = System.nanoTime()
+                        on(PlayerControls.Event.Touched)
                         tapJob[0]?.cancel()
                         val forward = offset.x >= size.width / 2
                         if (taps.tap(forward = forward, nowMs = SystemClock.uptimeMillis())) {
@@ -331,7 +336,7 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
                             // An ordinary tap shows or hides the controls, unless a second tap follows.
                             tapJob[0] = scope.launch {
                                 delay(doubleTapMs)
-                                visible = !visible
+                                on(PlayerControls.Event.TapVideo)
                             }
                         }
                     },
@@ -415,7 +420,7 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
                         else -> R.string.player_play
                     },
                     size = 64,
-                ) { player.togglePlay(); lastTouch = System.nanoTime() }
+                ) { player.togglePlay(); on(PlayerControls.Event.Touched) }
             }
             RoundButton(R.drawable.ic_skip_next, R.string.player_next, size = 44, enabled = state.queue.hasNext) { player.next() }
         }
@@ -427,11 +432,18 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
             // The bar first, the time and the buttons under it (owner's wish: the buttons
             // above the bar felt upside down). A stream on air has no length to seek along;
             // double-tap still skips back and forth.
-            if (!state.isLive) SeekBar(player, state) { lastTouch = System.nanoTime() }
+            if (!state.isLive) {
+                SeekBar(
+                    player,
+                    state,
+                    onFinger = { down -> on(if (down) PlayerControls.Event.SeekBarDown else PlayerControls.Event.SeekBarUp) },
+                    onTouch = { on(PlayerControls.Event.Touched) },
+                )
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (state.isLive) {
                     Box(Modifier.weight(1f)) {
-                        LiveBadge(atLiveHead = state.atLiveHead) { player.goLive(); lastTouch = System.nanoTime() }
+                        LiveBadge(atLiveHead = state.atLiveHead) { player.goLive(); on(PlayerControls.Event.Touched) }
                     }
                 } else {
                     Row(Modifier.weight(1f).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -463,8 +475,8 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
                         player = player,
                         tracks = tracks,
                         current = state.captions,
-                        open = captionsMenuOpen,
-                        onOpenChange = { captionsMenuOpen = it; lastTouch = System.nanoTime() },
+                        open = controls.menu == ControlsMenu.Captions,
+                        onOpenChange = { on(if (it) PlayerControls.Event.OpenMenu(ControlsMenu.Captions) else PlayerControls.Event.CloseMenu(ControlsMenu.Captions)) },
                     )
                 }
                 QualityButton(
@@ -475,14 +487,14 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
                     level = state.playingLevel,
                     available = state.availableQualities,
                     onMobile = state.qualityOnMobile,
-                    open = qualityMenuOpen,
-                    onOpenChange = { qualityMenuOpen = it; lastTouch = System.nanoTime() },
+                    open = controls.menu == ControlsMenu.Quality,
+                    onOpenChange = { on(if (it) PlayerControls.Event.OpenMenu(ControlsMenu.Quality) else PlayerControls.Event.CloseMenu(ControlsMenu.Quality)) },
                 )
                 SpeedButton(
                     player = player,
                     rate = state.rate,
-                    open = menuOpen,
-                    onOpenChange = { menuOpen = it; lastTouch = System.nanoTime() },
+                    open = controls.menu == ControlsMenu.Speed,
+                    onOpenChange = { on(if (it) PlayerControls.Event.OpenMenu(ControlsMenu.Speed) else PlayerControls.Event.CloseMenu(ControlsMenu.Speed)) },
                 )
                 ControlButton(
                     if (fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
@@ -502,7 +514,7 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
  * report: grabbing it at the very start went "back" instead), and it is set in from the edges.
  */
 @Composable
-private fun SeekBar(player: PlayerController, state: PlayerState, onTouch: () -> Unit) {
+private fun SeekBar(player: PlayerController, state: PlayerState, onFinger: (down: Boolean) -> Unit, onTouch: () -> Unit) {
     val duration = state.durationSec.toFloat()
     if (duration <= 0f) return
     var dragFraction by remember { mutableStateOf<Float?>(null) }
@@ -534,14 +546,18 @@ private fun SeekBar(player: PlayerController, state: PlayerState, onTouch: () ->
                     val down = awaitFirstDown()
                     down.consume()
                     dragFraction = (down.position.x / size.width).coerceIn(0f, 1f)
-                    onTouch()
-                    horizontalDrag(down.id) { change ->
-                        change.consume()
-                        dragFraction = (change.position.x / size.width).coerceIn(0f, 1f)
-                        onTouch()
+                    // The controls stay while the finger is on the bar, even held still.
+                    onFinger(true)
+                    try {
+                        horizontalDrag(down.id) { change ->
+                            change.consume()
+                            dragFraction = (change.position.x / size.width).coerceIn(0f, 1f)
+                        }
+                        dragFraction?.let { player.seekTo((it * duration * 1000).toLong()) }
+                    } finally {
+                        dragFraction = null
+                        onFinger(false)
                     }
-                    dragFraction?.let { player.seekTo((it * duration * 1000).toLong()) }
-                    dragFraction = null
                 }
             },
     ) {
