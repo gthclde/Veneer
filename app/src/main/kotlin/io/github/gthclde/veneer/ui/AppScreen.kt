@@ -235,13 +235,32 @@ fun AppScreen(
         }
         onPlayerExpandedChange(expanded)
     }
-    // Back goes through the pages first, then (declared later, so they win) the player.
-    BackHandler(enabled = navigator.canGoBack && !pictureInPicture, onBack = navigator::back)
-    BackHandler(enabled = playerVisible && sheet.targetValue == Sheet.Expanded && !pictureInPicture) {
-        scope.launch { sheet.animateTo(Sheet.Collapsed) }
+    // What is open on the page under the player, kept here while full screen or the mini bar
+    // hides the page (issue #109, PlayerPageMachine).
+    var page by remember { mutableStateOf(PlayerPage()) }
+    val playingUid = state.queue.current?.uid
+    LaunchedEffect(playingUid) { page = page.on(PlayerPage.Event.VideoChanged(playingUid)) }
+    val onPage: (PlayerPage.Event) -> Unit = { page = page.on(it) }
+    val commentsLoadable = state.details?.comments?.canLoad == true && state.details?.client != null
+
+    // What Back does is decided in one place (BackMachine.kt); the home tabs get their turn
+    // only when nothing above them takes it.
+    val back = BackSituation(
+        pictureInPicture = pictureInPicture,
+        fullscreen = fullscreen,
+        playerOpen = playerVisible && sheet.targetValue == Sheet.Expanded,
+        commentsShown = page.commentsOpen && commentsLoadable && !landscape,
+        pageOpen = navigator.canGoBack,
+    ).action
+    BackHandler(enabled = back != null && back != BackAction.Home) {
+        when (back) {
+            BackAction.LeaveFullscreen -> onToggleFullscreen()
+            BackAction.CloseComments -> onPage(PlayerPage.Event.CloseComments)
+            BackAction.CollapsePlayer -> scope.launch { sheet.animateTo(Sheet.Collapsed) }
+            BackAction.ClosePage -> navigator.back()
+            BackAction.Home, null -> Unit
+        }
     }
-    // Declared later, so it wins: Back in full screen leaves full screen first.
-    BackHandler(enabled = fullscreen && !pictureInPicture, onBack = onToggleFullscreen)
 
     if (pictureInPicture) {
         PlayerView(player, state, compact = true, modifier = Modifier.fillMaxSize())
@@ -271,8 +290,7 @@ fun AppScreen(
             adapterUpdates = adapterUpdates,
             http = http,
             navigator = navigator,
-            // The home tabs' own Back is declared after the player's and would win over it.
-            homeBack = !(playerVisible && sheet.targetValue == Sheet.Expanded) && !fullscreen,
+            homeBack = back == BackAction.Home,
             onOpenDiagnostics = onOpenDiagnostics,
             onImport = onImport,
             // Covered by the open player: not there for a screen reader either (issue #62).
@@ -329,12 +347,7 @@ fun AppScreen(
         val comments = remember(commentsEntry, commentsClient, language) {
             if (commentsEntry != null && commentsClient != null) CommentsModel(http, scope, commentsEntry, commentsClient, language) else null
         }
-        // What is open on the page, kept here while full screen or the mini bar hides the page
-        // (issue #109, PlayerPageMachine). A new state per video for where it is scrolled.
-        var page by remember { mutableStateOf(PlayerPage()) }
-        val playingUid = state.queue.current?.uid
-        LaunchedEffect(playingUid) { page = page.on(PlayerPage.Event.VideoChanged(playingUid)) }
-        val onPage: (PlayerPage.Event) -> Unit = { page = page.on(it) }
+        // A new state per video for where the page is scrolled.
         val pageList = remember(page.videoUid) { LazyListState() }
 
         // Expanded page behind the video: title and queue, or the comments in its place.
