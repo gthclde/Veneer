@@ -31,6 +31,8 @@ class FullscreenController(private val activity: Activity) {
 
     private val listener = object : OrientationEventListener(activity) {
         override fun onOrientationChanged(degrees: Int) {
+            // Lying flat gives no reading (-1); anything else says the phone is in someone's hand.
+            if (degrees >= 0) dispatch(ScreenMode.Event.PhoneFelt)
             val hold = Hold.fromDegrees(degrees) ?: return
             val now = SystemClock.elapsedRealtime()
             if (hold != candidate) {
