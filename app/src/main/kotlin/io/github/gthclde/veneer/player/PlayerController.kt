@@ -433,6 +433,22 @@ class PlayerController(
 
     override fun seekTo(positionMs: Long) {
         interruption.clear()
+        val s = _state.value
+        val item = s.queue.current
+        // At the end of the queue the page is closed (see onEnded), so there is nothing to seek
+        // in: the bar jumped back to the end (owner's report, 2026-12-14). The video is loaded
+        // again at that point instead, as Replay loads it from the beginning.
+        if (session == null && s.phase == Phase.Ended && item != null) {
+            val seconds = positionMs / 1000
+            // At the very end it would only end again.
+            if (s.durationSec > 0 && seconds >= s.durationSec - 1) return
+            DebugLog.add("seek after the end: loading ${item.videoId} again at ${seconds}s")
+            _state.update { it.copy(queue = it.queue.updated(item.uid) { q -> q.copy(startSeconds = seconds, resume = false) }) }
+            loadCurrent()
+            // The bar stays where it was let go, not at 0, until the page tells the position.
+            _state.update { it.copy(positionSec = seconds.toDouble()) }
+            return
+        }
         session?.seekTo(positionMs / 1000.0)
     }
 
@@ -444,6 +460,12 @@ class PlayerController(
 
     fun seekBy(seconds: Double) {
         interruption.clear()
+        val s = _state.value
+        // Double tap back after the end of the queue: from the end, as with the seek bar.
+        if (session == null && s.phase == Phase.Ended) {
+            seekTo(((s.positionSec + seconds).coerceIn(0.0, s.durationSec) * 1000).toLong())
+            return
+        }
         session?.seekBy(seconds)
     }
 
