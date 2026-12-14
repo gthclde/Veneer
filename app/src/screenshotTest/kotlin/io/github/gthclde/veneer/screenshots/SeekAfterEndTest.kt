@@ -40,9 +40,23 @@ class SeekAfterEndTest : ScreenshotBase() {
         assertEquals((duration - 10).toLong(), s.queue.current?.startSeconds)
     }
 
-    @Test fun forwardAtTheEndDoesNothing() {
+    @Test fun forwardAtTheEndStaysEnded() {
         val world = ended()
         world.player.seekBy(10.0)
         assertEquals(Phase.Ended, world.player.state.value.phase)
+    }
+
+    @Test fun toTheEndStaysEndedAndSeekingStillWorksAfterwards() {
+        val world = ended()
+        val duration = world.player.state.value.durationSec
+        world.player.showForScreenshot(world.player.state.value.copy(positionSec = duration - 0.4))
+        world.player.seekTo((duration * 1000).toLong())
+        var s = world.player.state.value
+        assertEquals(Phase.Ended, s.phase)
+        assertEquals("the bar stays at the end", duration, s.positionSec, 0.0)
+        world.player.seekTo(60_000)
+        s = world.player.state.value
+        assertEquals(Phase.Loading, s.phase)
+        assertEquals(60L, s.queue.current?.startSeconds)
     }
 }

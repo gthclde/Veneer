@@ -440,8 +440,11 @@ class PlayerController(
         // again at that point instead, as Replay loads it from the beginning.
         if (session == null && s.phase == Phase.Ended && item != null) {
             val seconds = positionMs / 1000
-            // At the very end it would only end again.
-            if (s.durationSec > 0 && seconds >= s.durationSec - 1) return
+            // To the very end: it stays ended, and the bar stays at the end.
+            if (s.durationSec > 0 && seconds >= s.durationSec - 1) {
+                _state.update { it.copy(positionSec = it.durationSec) }
+                return
+            }
             DebugLog.add("seek after the end: loading ${item.videoId} again at ${seconds}s")
             _state.update { it.copy(queue = it.queue.updated(item.uid) { q -> q.copy(startSeconds = seconds, resume = false) }) }
             loadCurrent()
@@ -449,7 +452,18 @@ class PlayerController(
             _state.update { it.copy(positionSec = seconds.toDouble()) }
             return
         }
-        session?.seekTo(positionMs / 1000.0)
+        val current = session ?: return
+        // To the very end: the video ends as if it had played there (owner's wish, 2026-12-14),
+        // whether or not YouTube's page reports an end after a seek. With repeat on a single
+        // video, the page starts it again by itself.
+        val replays = s.repeat == RepeatMode.One || (s.repeat == RepeatMode.All && s.queue.items.size <= 1)
+        val atEnd = !s.isLive && s.durationSec > 0 && positionMs / 1000.0 >= s.durationSec - 1
+        current.seekTo(positionMs / 1000.0)
+        if (atEnd && !replays && (s.phase == Phase.Playing || s.phase == Phase.Paused)) {
+            DebugLog.add("seek to the end: the video ends")
+            _state.update { it.copy(positionSec = it.durationSec) }
+            onEnded(current)
+        }
     }
 
     /** Live streams: back to the live edge. */
@@ -464,6 +478,11 @@ class PlayerController(
         // Double tap back after the end of the queue: from the end, as with the seek bar.
         if (session == null && s.phase == Phase.Ended) {
             seekTo(((s.positionSec + seconds).coerceIn(0.0, s.durationSec) * 1000).toLong())
+            return
+        }
+        // Forward over the end: as a seek to the end.
+        if (!s.isLive && s.durationSec > 0 && s.positionSec + seconds >= s.durationSec - 1) {
+            seekTo((s.durationSec * 1000).toLong())
             return
         }
         session?.seekBy(seconds)
