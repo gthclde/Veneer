@@ -1,6 +1,5 @@
 package io.github.gthclde.veneer.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -253,7 +252,6 @@ fun CommentsPanel(
     onClose: () -> Unit,
     modifier: Modifier,
 ) {
-    BackHandler(onBack = onClose)
     LaunchedEffect(model) { model.start() }
     val uri = LocalUriHandler.current
     val onLink: (CommentLink.Target) -> Unit = { target ->
