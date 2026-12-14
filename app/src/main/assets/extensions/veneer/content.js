@@ -196,15 +196,21 @@ tp-yt-iron-overlay-backdrop, ytd-consent-bump-v2-lightbox, #guide, ytd-mini-guid
 }`;
 
 let styleEl = null;
+let sizeEl = null;
 function setIsolation(on) {
   if (on && !styleEl) {
     styleEl = document.createElement("style");
     styleEl.id = "veneer-isolation";
     styleEl.textContent = ISOLATION_CSS;
-    (document.head || document.documentElement).appendChild(styleEl);
+    sizeEl = document.createElement("style");
+    sizeEl.id = "veneer-size";
+    (document.head || document.documentElement).append(styleEl, sizeEl);
+    fitToView();
   } else if (!on && styleEl) {
     styleEl.remove();
+    sizeEl.remove();
     styleEl = null;
+    sizeEl = null;
   }
   send("isolation", { on: !!styleEl });
 }
@@ -224,6 +230,16 @@ function viewportReport() {
     player: r ? [round(r.left), round(r.top), round(r.width), round(r.height)] : null,
   };
 }
+// The player takes the size of the visible area (the visual viewport), not of the page's window.
+// Back from picture-in-picture, Gecko once kept the window at a taller size (980x1385) while only
+// 980x551 was visible; the player filled the window and centred the video in it, so only the top
+// of the video showed (owner's log, 2026-12-13; turning the phone fixed it).
+function fitToView() {
+  const vv = window.visualViewport;
+  if (!sizeEl || !vv) return;
+  const css = `#movie_player { width: ${vv.width}px !important; height: ${vv.height}px !important; }`;
+  if (sizeEl.textContent !== css) sizeEl.textContent = css;
+}
 let viewportSentAt = 0;
 function keepInPlace(reason, always = false) {
   if (!styleEl) return;
@@ -231,18 +247,22 @@ function keepInPlace(reason, always = false) {
   const shifted = before.scroll[0] !== 0 || before.scroll[1] !== 0
     || (before.visual && (before.visual[0] !== 0 || before.visual[1] !== 0))
     || (before.player && (Math.abs(before.player[0]) > 1 || Math.abs(before.player[1]) > 1));
+  const misfit = !!(before.player && before.visual
+    && (Math.abs(before.player[2] - before.visual[2]) > 1 || Math.abs(before.player[3] - before.visual[3]) > 1));
+  fitToView();
   if (shifted) {
     window.scrollTo(0, 0);
     if (document.scrollingElement) { document.scrollingElement.scrollTop = 0; document.scrollingElement.scrollLeft = 0; }
   }
-  if (always || (shifted && Date.now() - viewportSentAt > 1000)) {
+  if (always || ((shifted || misfit) && Date.now() - viewportSentAt > 1000)) {
     viewportSentAt = Date.now();
-    send("viewport", { reason, shifted, before, after: shifted ? viewportReport() : undefined });
+    send("viewport", { reason, shifted, misfit, before, after: shifted || misfit ? viewportReport() : undefined });
   }
 }
 window.addEventListener("scroll", () => keepInPlace("scroll"), { passive: true });
 window.visualViewport?.addEventListener("scroll", () => keepInPlace("visual viewport scroll"));
 window.visualViewport?.addEventListener("resize", () => keepInPlace("visual viewport resize"));
+window.addEventListener("resize", () => keepInPlace("window resize"));
 
 const video = () => document.querySelector("video.html5-main-video") || document.querySelector("video");
 const player = () => {
