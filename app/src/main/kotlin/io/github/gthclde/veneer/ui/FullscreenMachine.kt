@@ -43,6 +43,11 @@ enum class ScreenOrientation { FollowSystem, Portrait, Landscape }
  * - While a queue row is being dragged, turning the phone does not go full screen (owner's
  *   report: an accidental turn ended the drag). How it is held is noted, and when the finger
  *   lifts, the phone's position counts as if it had just been turned.
+ * - Collapsing the player hands the orientation back to Android, but not while the phone lies
+ *   flat: the screen was upright and stays upright until the phone is felt in a definite
+ *   position again (owner's report, 2026-12-14: paused and minimised with the phone flat on
+ *   the table, the feed turned sideways. Android had last measured "sideways" before the
+ *   phone was put down, and a flat phone gives no new reading).
  */
 data class ScreenMode(
     val playerExpanded: Boolean = false,
@@ -55,9 +60,13 @@ data class ScreenMode(
     val verticalVideo: Boolean = false,
     /** A row of the player page's queue is being dragged. */
     val reordering: Boolean = false,
+    /** Collapsed with the screen upright: it stays so until the sensor gives a reading. */
+    val keepUpright: Boolean = false,
 ) {
     sealed interface Event {
         data class PhoneHeld(val hold: Hold) : Event
+        /** The sensor gave a definite reading (the phone is not lying flat), whatever it is. */
+        data object PhoneFelt : Event
         data object ButtonPressed : Event
         data class PlayerExpanded(val expanded: Boolean) : Event
         data class AutoRotateChanged(val enabled: Boolean) : Event
@@ -68,7 +77,7 @@ data class ScreenMode(
 
     val orientation: ScreenOrientation
         get() = when {
-            !playerExpanded -> ScreenOrientation.FollowSystem
+            !playerExpanded -> if (keepUpright) ScreenOrientation.Portrait else ScreenOrientation.FollowSystem
             fullscreen && !verticalVideo -> ScreenOrientation.Landscape
             else -> ScreenOrientation.Portrait
         }
@@ -77,7 +86,8 @@ data class ScreenMode(
 
     fun reduce(event: Event): ScreenMode = when (event) {
         is Event.PhoneHeld -> {
-            val held = copy(hold = event.hold)
+            // A hold is a definite reading too.
+            val held = copy(hold = event.hold, keepUpright = false)
             when {
                 reordering -> held
                 !playerExpanded || !autoRotate || verticalVideo -> held
@@ -94,10 +104,13 @@ data class ScreenMode(
             copy(fullscreen = full, buttonOverride = !matchesHold(full))
         }
         is Event.PlayerExpanded -> if (event.expanded) {
-            if (playerExpanded) this else copy(playerExpanded = true, fullscreen = !verticalVideo && autoRotate && hold == Hold.Landscape, buttonOverride = false)
+            if (playerExpanded) this else copy(playerExpanded = true, fullscreen = !verticalVideo && autoRotate && hold == Hold.Landscape, buttonOverride = false, keepUpright = false)
+        } else if (!playerExpanded) {
+            this
         } else {
-            copy(playerExpanded = false, fullscreen = false, buttonOverride = false)
+            copy(playerExpanded = false, fullscreen = false, buttonOverride = false, keepUpright = !fullscreen || verticalVideo)
         }
+        Event.PhoneFelt -> if (keepUpright) copy(keepUpright = false) else this
         is Event.AutoRotateChanged -> copy(autoRotate = event.enabled)
         is Event.Reordering -> when {
             event.active == reordering -> this

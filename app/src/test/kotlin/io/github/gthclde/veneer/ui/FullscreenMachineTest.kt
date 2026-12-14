@@ -60,6 +60,33 @@ class FullscreenMachineTest {
     }
 
     @Test
+    fun collapsedUprightWithThePhoneLyingFlatStaysUprightUntilItIsFelt() {
+        // Watched sideways, put down flat (no more readings), left full screen with the button.
+        val flat = expanded.then(sideways, Event.ButtonPressed)
+        assertEquals(ScreenOrientation.Portrait, flat.orientation)
+        val collapsed = flat.then(Event.PlayerExpanded(false))
+        assertEquals("not handed to Android, which last measured sideways", ScreenOrientation.Portrait, collapsed.orientation)
+        assertEquals("collapsing again changes nothing", collapsed, collapsed.then(Event.PlayerExpanded(false)))
+        assertEquals("picked up: Android decides again", ScreenOrientation.FollowSystem, collapsed.then(Event.PhoneFelt).orientation)
+        assertEquals("a hold counts as a reading", ScreenOrientation.FollowSystem, collapsed.then(sideways).orientation)
+    }
+
+    @Test
+    fun collapsedFromSidewaysFullScreenFollowsTheSystemAtOnce() {
+        val collapsed = expanded.then(sideways, Event.PlayerExpanded(false))
+        assertFalse(collapsed.keepUpright)
+        assertEquals(ScreenOrientation.FollowSystem, collapsed.orientation)
+    }
+
+    @Test
+    fun expandingAgainEndsKeepingUpright() {
+        val again = expanded.then(Event.PlayerExpanded(false), Event.PlayerExpanded(true), Event.PlayerExpanded(false), Event.PhoneFelt)
+        assertFalse(again.keepUpright)
+        assertFalse(expanded.then(Event.PlayerExpanded(false), Event.PlayerExpanded(true)).keepUpright)
+        assertEquals("never expanded: nothing to keep", ScreenMode(), ScreenMode().then(Event.PhoneFelt, Event.PlayerExpanded(false)))
+    }
+
+    @Test
     fun buttonDoesNothingWhileCollapsed() {
         assertFalse(ScreenMode().then(Event.ButtonPressed).fullscreen)
     }
