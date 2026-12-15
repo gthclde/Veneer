@@ -171,7 +171,17 @@ private const val SNAP_THRESHOLD = 0.3f
 /** Queue rows after the playing one before "Show all" (owner's choice, issue #56). */
 private const val QUEUE_PEEK = 3
 
-private enum class Sheet { Expanded, Collapsed }
+internal enum class Sheet { Expanded, Collapsed }
+
+/**
+ * Sets how far the sheet travels (the screen was turned, the keyboard came or went) and keeps
+ * it at the end it was at. Left to itself the sheet picks the end nearest to its old position:
+ * sideways the way down is short, so back upright the mini bar was nearer to the top and the
+ * player opened by itself (owner, 2026-12-15).
+ */
+internal fun AnchoredDraggableState<Sheet>.setTravel(travelPx: Float) {
+    updateAnchors(DraggableAnchors { Sheet.Expanded at 0f; Sheet.Collapsed at travelPx }, targetValue)
+}
 
 /**
  * The app's frame: home content underneath, and the player on top as a sheet that moves
@@ -328,7 +338,7 @@ fun AppScreen(
         val keyboardTargetPx = WindowInsets.imeAnimationTarget.exclude(WindowInsets.systemBars).getBottom(density).toFloat()
         val travelPx = (with(density) { collapsedTop.toPx() } - keyboardTargetPx).coerceAtLeast(1f)
         LaunchedEffect(travelPx) {
-            sheet.updateAnchors(DraggableAnchors { Sheet.Expanded at 0f; Sheet.Collapsed at travelPx })
+            sheet.setTravel(travelPx)
         }
         val offsetPx = sheet.offset.takeUnless { it.isNaN() } ?: 0f
         val f = (offsetPx / travelPx).coerceIn(0f, 1f)
