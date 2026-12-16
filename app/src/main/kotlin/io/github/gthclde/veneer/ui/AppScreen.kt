@@ -245,6 +245,20 @@ fun AppScreen(
         }
         onPlayerExpandedChange(expanded)
     }
+    // A page opened out of the player: when it closes, the player comes back up (PlayerReturn).
+    var playerReturn by remember { mutableStateOf(PlayerReturn()) }
+    fun onReturn(event: PlayerReturn.Event): Boolean {
+        val (next, up) = playerReturn.on(event)
+        playerReturn = next
+        return up
+    }
+    LaunchedEffect(expanded, playerVisible) {
+        if (!playerVisible) onReturn(PlayerReturn.Event.PlayerGone) else if (expanded) onReturn(PlayerReturn.Event.PlayerOpened)
+    }
+    val pageDepth = navigator.depth
+    LaunchedEffect(pageDepth) {
+        if (onReturn(PlayerReturn.Event.PagesChanged(pageDepth))) sheet.animateTo(Sheet.Expanded)
+    }
     // What is open on the page under the player, kept here while full screen or the mini bar
     // hides the page (issue #109, PlayerPageMachine).
     var page by remember { mutableStateOf(PlayerPage()) }
@@ -366,6 +380,7 @@ fun AppScreen(
             // A page opened from the player: the player collapses to the mini bar above it.
             val openRoute = { route: Route ->
                 navigator.open(route)
+                onReturn(PlayerReturn.Event.OpenedFromPlayer(navigator.depth))
                 scope.launch { sheet.animateTo(Sheet.Collapsed) }
                 Unit
             }

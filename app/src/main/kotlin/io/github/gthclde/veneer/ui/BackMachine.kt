@@ -46,3 +46,35 @@ data class BackSituation(
             else -> BackAction.Home
         }
 }
+
+/**
+ * A page opened out of the player (a channel from the video's page) lowers the player to the
+ * mini bar. When that page closes again, by Back or by its own arrow, the player comes back up
+ * (owner's decision, 2026-12-15): Back leads to where one came from.
+ *
+ * The page is remembered by its depth in the stack of pages. Pages opened on top of it close
+ * first, without the player. Forgotten when the player is opened in between (by a tap on the
+ * mini bar or by playing something: one is back at the player already) or when it is gone.
+ */
+data class PlayerReturn(
+    /** Depth of the page that was opened out of the player; null when there is none. */
+    val pageDepth: Int? = null,
+) {
+    sealed interface Event {
+        /** A page was opened out of the player and now lies at [depth]. */
+        data class OpenedFromPlayer(val depth: Int) : Event
+        /** The stack of pages is now [depth] deep. */
+        data class PagesChanged(val depth: Int) : Event
+        /** The player is open again without that page having closed. */
+        data object PlayerOpened : Event
+        /** The queue is empty: there is no player. */
+        data object PlayerGone : Event
+    }
+
+    /** The state after [event], and whether the player comes back up now. */
+    fun on(event: Event): Pair<PlayerReturn, Boolean> = when (event) {
+        is Event.OpenedFromPlayer -> copy(pageDepth = event.depth) to false
+        is Event.PagesChanged -> if (pageDepth != null && event.depth < pageDepth) PlayerReturn() to true else this to false
+        Event.PlayerOpened, Event.PlayerGone -> PlayerReturn() to false
+    }
+}
