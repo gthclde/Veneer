@@ -180,14 +180,14 @@ fun PlaylistScreen(
     val loaded by remember(playlistId) { playlists.observeEntries(playlistId) }.collectAsState(initial = null)
     val entries = loaded.orEmpty()
     val scope = rememberCoroutineScope()
-    var renaming by remember { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf(false) }
-    var menu by remember { mutableStateOf(false) }
-    var seen by remember { mutableStateOf(false) }
-    // Deleted (here or elsewhere): nothing left to show.
-    LaunchedEffect(playlist) {
-        if (playlist != null) seen = true else if (seen) onBack()
+    // Menu, dialogs and whether the playlist still exists (PlaylistPageMachine).
+    var page by remember(playlistId) { mutableStateOf(PlaylistPage()) }
+    fun on(event: PlaylistPage.Event) {
+        page = page.on(event)
     }
+    // Deleted (here or elsewhere): nothing left to show.
+    LaunchedEffect(playlist) { on(PlaylistPage.Event.Loaded(present = playlist != null)) }
+    LaunchedEffect(page.gone) { if (page.gone) onBack() }
 
     Column(modifier) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -196,12 +196,12 @@ fun PlaylistScreen(
             }
             Text(playlist?.name.orEmpty(), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Box {
-                IconButton(onClick = { menu = true }) {
+                IconButton(onClick = { on(PlaylistPage.Event.MenuTapped) }) {
                     Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.video_more), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.playlist_rename)) }, onClick = { menu = false; renaming = true })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.playlist_delete)) }, onClick = { menu = false; confirmDelete = true })
+                DropdownMenu(expanded = page.overlay == PlaylistOverlay.Menu, onDismissRequest = { on(PlaylistPage.Event.Dismissed) }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.playlist_rename)) }, onClick = { on(PlaylistPage.Event.RenameChosen) })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.playlist_delete)) }, onClick = { on(PlaylistPage.Event.DeleteChosen) })
                 }
             }
         }
@@ -348,29 +348,29 @@ fun PlaylistScreen(
         }
     }
 
-    if (renaming) {
+    if (page.overlay == PlaylistOverlay.Rename) {
         NameDialog(
             title = stringResource(R.string.playlist_rename),
             initial = playlist?.name.orEmpty(),
             confirm = stringResource(R.string.playlist_rename_do),
-            onDismiss = { renaming = false },
+            onDismiss = { on(PlaylistPage.Event.Dismissed) },
             onConfirm = { name ->
-                renaming = false
+                on(PlaylistPage.Event.Confirmed)
                 scope.launch { playlists.rename(playlistId, name) }
             },
         )
     }
-    if (confirmDelete) {
+    if (page.overlay == PlaylistOverlay.ConfirmDelete) {
         AlertDialog(
-            onDismissRequest = { confirmDelete = false },
+            onDismissRequest = { on(PlaylistPage.Event.Dismissed) },
             text = { Text(stringResource(R.string.playlist_delete_confirm, playlist?.name.orEmpty())) },
             confirmButton = {
                 TextButton(onClick = {
-                    confirmDelete = false
+                    on(PlaylistPage.Event.Confirmed)
                     scope.launch { playlists.delete(playlistId) }
                 }) { Text(stringResource(R.string.playlist_delete)) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { on(PlaylistPage.Event.Dismissed) }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
