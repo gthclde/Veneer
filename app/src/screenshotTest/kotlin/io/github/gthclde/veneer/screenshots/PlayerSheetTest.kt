@@ -1,5 +1,9 @@
 package io.github.gthclde.veneer.screenshots
 
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performTouchInput
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,5 +47,42 @@ class PlayerSheetTest : ScreenshotBase() {
         world.player.showForScreenshot(state.copy(queue = state.queue.withAppended(listOf(state.queue.items.last().copy(uid = 99)))))
         settle()
         assertFalse(expanded)
+    }
+
+    /** Opens the playing video's channel from the page under the player. */
+    private fun channelFromPlayer(): SampleWorld {
+        val world = world()
+        play(world)
+        show(world, onPlayerExpandedChange = { expanded = it })
+        settle()
+        // On the name at the row's start: its middle belongs to the buttons beside the name.
+        compose.onAllNodesWithText(world.playing.channelName!!).onFirst().performTouchInput { click(percentOffset(0.1f, 0.5f)) }
+        settle()
+        assertFalse("a page opened out of the player lowers it to the mini bar", expanded)
+        return world
+    }
+
+    @Test fun backFromAPageOpenedOutOfThePlayerBringsThePlayerBackUp() {
+        channelFromPlayer()
+        back()
+        settle()
+        assertTrue("the player is back up", expanded)
+        back()
+        settle()
+        assertFalse("and Back lowers it as usual", expanded)
+    }
+
+    @Test fun openedByHandInBetweenThePageJustCloses() {
+        val world = channelFromPlayer()
+        val state = world.player.state.value
+        world.player.showForScreenshot(state.copy(playRequests = state.playRequests + 1))
+        settle()
+        assertTrue("playing something opens the player", expanded)
+        back()
+        settle()
+        assertFalse("Back lowers the player", expanded)
+        back()
+        settle()
+        assertFalse("the page closes; the player stays a mini bar", expanded)
     }
 }
