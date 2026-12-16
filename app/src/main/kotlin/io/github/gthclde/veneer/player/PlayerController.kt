@@ -23,28 +23,6 @@ import androidx.annotation.VisibleForTesting
 import io.github.gthclde.veneer.diagnostics.ProcessCpu
 import kotlinx.coroutines.withContext
 
-enum class Phase {
-    /** Nothing loaded. */
-    Idle,
-
-    /** Waiting for the page to start playing. */
-    Loading,
-    Playing,
-    Paused,
-
-    /** The last item finished and the queue has no next item. */
-    Ended,
-
-    /** YouTube will not play this video for us; [PlayerState.blockedBy] says why. */
-    Blocked,
-
-    /** The adapter did not recognise the page, so it is shown as it is (fallback). */
-    ShowingPage,
-
-    /** No network (airplane mode, no signal): the video loads when it comes back (issue #81). */
-    Offline,
-}
-
 /** Repeat (issue #77): nothing, the whole queue, or the playing video. */
 enum class RepeatMode {
     Off, All, One;
@@ -356,7 +334,7 @@ class PlayerController(
         loadJob?.cancel()
         fallbackJob?.cancel()
         scope.launch { closeSession() }
-        _state.update { it.copy(phase = Phase.Idle, positionSec = 0.0, adShowing = false, blockedBy = null) }
+        _state.update { it.copy(phase = it.phase.on(Phase.Event.Stop), positionSec = 0.0, adShowing = false, blockedBy = null) }
         publish()
     }
 
@@ -379,7 +357,7 @@ class PlayerController(
             0.0
         }
         when {
-            current == null && (phase == Phase.Idle || phase == Phase.Ended || phase == Phase.Offline) -> loadCurrent()
+            current == null && phase.playLoads -> loadCurrent()
             // Already on its way and will play by itself. Loading it once more from here lost
             // the place: the position is 0 until the page plays, so a second "play" from the
             // car 2.5 s after the first started the video from the beginning (owner's log,
@@ -729,7 +707,7 @@ class PlayerController(
         val item = _state.value.queue.current
         _state.update {
             it.copy(
-                phase = if (item == null) Phase.Idle else Phase.Loading,
+                phase = it.phase.on(Phase.Event.Load(hasItem = item != null)),
                 title = item?.title?.ifEmpty { null },
                 channelName = item?.channelName,
                 channelId = null,
@@ -805,14 +783,14 @@ class PlayerController(
         fallbackJob?.cancel()
         playWatchdog?.cancel()
         scope.launch { closeSession() }
-        _state.update { it.copy(phase = Phase.Offline, adShowing = false) }
+        _state.update { it.copy(phase = it.phase.on(Phase.Event.WentOffline), adShowing = false) }
         publish()
     }
 
     private fun showPage(why: String) {
         DebugLog.add("showing the page: $why")
         session?.setIsolated(false)
-        _state.update { it.copy(phase = Phase.ShowingPage) }
+        _state.update { it.copy(phase = it.phase.on(Phase.Event.PageShown)) }
         publish()
     }
 
@@ -842,7 +820,7 @@ class PlayerController(
             }
             is PageEvent.CaptionsShowing -> onCaptionsShowing(event)
             is PageEvent.VideoSize -> _state.update { it.copy(verticalVideo = event.height > event.width) }
-            is PageEvent.Died -> if (_state.value.phase == Phase.Playing || _state.value.phase == Phase.Loading) revive(event.reason)
+            is PageEvent.Died -> if (_state.value.phase.revivesWhenPageDies) revive(event.reason)
         }
     }
 
@@ -913,7 +891,7 @@ class PlayerController(
         DebugLog.add("blocked: $playability")
         fallbackJob?.cancel()
         scope.launch { closeSession() }
-        _state.update { it.copy(phase = Phase.Blocked, blockedBy = playability) }
+        _state.update { it.copy(phase = it.phase.on(Phase.Event.Blocked), blockedBy = playability) }
         publish()
     }
 
@@ -927,7 +905,7 @@ class PlayerController(
             DebugLog.add("playing: showing the player alone again")
             source.setIsolated(true)
         }
-        _state.update { it.copy(phase = Phase.Playing) }
+        _state.update { it.copy(phase = it.phase.on(Phase.Event.Started)) }
         publish()
         if (historyRecorded) return
         historyRecorded = true
@@ -951,13 +929,7 @@ class PlayerController(
 
     private fun onProgress(source: PlaySession, progress: PageEvent.Progress) {
         _state.update {
-            val phase = when {
-                it.phase == Phase.Loading && progress.paused -> Phase.Loading
-                // Ended stays until playback starts again (YouTube keeps sending time updates).
-                it.phase == Phase.ShowingPage || it.phase == Phase.Blocked || it.phase == Phase.Ended -> it.phase
-                progress.paused -> Phase.Paused
-                else -> Phase.Playing
-            }
+            val phase = it.phase.on(Phase.Event.Progress(paused = progress.paused))
             if (phase == Phase.Playing) {
                 playWatchdog?.cancel()
                 revivals = 0
@@ -977,29 +949,24 @@ class PlayerController(
     private fun onEnded(source: PlaySession) {
         val s = _state.value
         // Reported once per end by the adapter; this also covers a late or repeated report.
-        if (s.phase == Phase.Ended || s.phase == Phase.Loading) return
+        if (!s.phase.takesEnd) return
         // Watched to the end: next time this video starts from the beginning.
         scope.launch { history.onPlaybackFinished(source.videoId) }
-        when {
-            s.repeat == RepeatMode.One && source === session -> {
+        when (AfterEnd.of(s.repeat, hasNext = s.queue.hasNext, queueSize = s.queue.items.size)) {
+            AfterEnd.Again -> {
                 // The adapter's play() starts an ended video from the beginning, on the same page.
-                DebugLog.add("repeat one: again")
+                DebugLog.add("repeat ${s.repeat}: again")
                 source.play()
                 watchPlay(source)
             }
-            s.queue.hasNext -> next()
-            s.repeat == RepeatMode.All && s.queue.items.size > 1 -> moveTo(s.queue.restarted())
-            s.repeat == RepeatMode.All -> {
-                DebugLog.add("repeat all, one video: again")
-                source.play()
-                watchPlay(source)
-            }
-            else -> endOfQueue()
+            AfterEnd.Next -> next()
+            AfterEnd.FromTheTop -> moveTo(s.queue.restarted())
+            AfterEnd.Stop -> endOfQueue()
         }
     }
 
     private fun endOfQueue() {
-        _state.update { it.copy(phase = Phase.Ended) }
+        _state.update { it.copy(phase = it.phase.on(Phase.Event.QueueEnded)) }
         publish()
         // End of the queue: close the page. An open page keeps Gecko's hold on the screen
         // (owner's report: the screen did not turn off after the last video), and it costs
@@ -1028,7 +995,7 @@ class PlayerController(
                 title = s.title,
                 artist = s.channelName,
                 playing = s.isPlaying,
-                active = s.phase == Phase.Playing || s.phase == Phase.Paused || s.phase == Phase.Loading,
+                active = s.phase.mediaActive,
                 positionMs = (s.positionSec * 1000).toLong(),
                 durationMs = (s.durationSec * 1000).toLong().takeIf { it > 0 && !s.isLive },
                 rate = s.rate,
