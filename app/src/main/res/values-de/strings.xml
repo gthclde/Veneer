@@ -126,6 +126,7 @@
     <string name="comments_title">Kommentare</string>
     <string name="comments_sort_top">Top</string>
     <string name="comments_sort_newest">Neueste</string>
+    <string name="comments_copy">Kommentar kopieren</string>
     <string name="comments_pinned">Angepinnt</string>
     <string name="comments_hearted">Mit Herz vom Kanal</string>
     <string name="comments_hide_replies">Antworten ausblenden</string>

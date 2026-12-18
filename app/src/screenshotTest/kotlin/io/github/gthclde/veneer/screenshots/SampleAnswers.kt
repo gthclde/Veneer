@@ -19,6 +19,11 @@ object SampleAnswers {
      */
     @Volatile var iconCounts = false
 
+    /** Replaces the first comment's text, for a comment long enough to be shown shortened. */
+    @Volatile var longComment: String? = null
+
+    private const val FIRST_COMMENT = """"content":{"content":"We're so honored that the first ever YouTube video was filmed here!""""
+
     private const val WORD_COUNTS =
         """{"text":{"content":"25.8M subscribers"},"accessibilityLabel":"25.8 million subscribers"},""" +
             """{"text":{"content":"402 videos","styleRuns":[{"startIndex":0,"length":10}]}}"""
@@ -36,7 +41,9 @@ object SampleAnswers {
             path.startsWith("/channel/") && path.endsWith("/shorts") -> page("channel-shorts")
             path.startsWith("/channel/") -> page("channel").let { if (iconCounts) it.replace(WORD_COUNTS, ICON_COUNTS) else it }
             path == "/playlist" -> page("playlist")
-            path == "/youtubei/v1/next" -> saved("comments-pinned")
+            path == "/youtubei/v1/next" -> saved("comments-pinned").let { page ->
+                longComment?.let { page.replace(FIRST_COMMENT, "\"content\":{\"content\":\"" + it.replace("\n", "\\n") + "\"") } ?: page
+            }
             else -> throw IOException("no sample answer for $path")
         }
         return Response.Builder()
