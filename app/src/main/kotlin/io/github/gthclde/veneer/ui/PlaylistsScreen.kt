@@ -52,12 +52,9 @@ import io.github.gthclde.veneer.data.repo.PlaylistRepository
 import io.github.gthclde.veneer.player.PlayerController
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -180,14 +177,14 @@ fun PlaylistScreen(
     val loaded by remember(playlistId) { playlists.observeEntries(playlistId) }.collectAsState(initial = null)
     val entries = loaded.orEmpty()
     val scope = rememberCoroutineScope()
-    var renaming by remember { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf(false) }
-    var menu by remember { mutableStateOf(false) }
-    var seen by remember { mutableStateOf(false) }
-    // Deleted (here or elsewhere): nothing left to show.
-    LaunchedEffect(playlist) {
-        if (playlist != null) seen = true else if (seen) onBack()
+    // Menu, dialogs and whether the playlist still exists (PlaylistPageMachine).
+    var page by remember(playlistId) { mutableStateOf(PlaylistPage()) }
+    fun on(event: PlaylistPage.Event) {
+        page = page.on(event)
     }
+    // Deleted (here or elsewhere): nothing left to show.
+    LaunchedEffect(playlist) { on(PlaylistPage.Event.Loaded(present = playlist != null)) }
+    LaunchedEffect(page.gone) { if (page.gone) onBack() }
 
     Column(modifier) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -196,12 +193,12 @@ fun PlaylistScreen(
             }
             Text(playlist?.name.orEmpty(), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Box {
-                IconButton(onClick = { menu = true }) {
+                IconButton(onClick = { on(PlaylistPage.Event.MenuTapped) }) {
                     Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.video_more), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.playlist_rename)) }, onClick = { menu = false; renaming = true })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.playlist_delete)) }, onClick = { menu = false; confirmDelete = true })
+                DropdownMenu(expanded = page.overlay == PlaylistOverlay.Menu, onDismissRequest = { on(PlaylistPage.Event.Dismissed) }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.playlist_rename)) }, onClick = { on(PlaylistPage.Event.RenameChosen) })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.playlist_delete)) }, onClick = { on(PlaylistPage.Event.DeleteChosen) })
                 }
             }
         }
@@ -224,72 +221,43 @@ fun PlaylistScreen(
             EmptyState(R.drawable.ic_playlist_add, stringResource(R.string.playlist_empty))
         }
         // Drag to reorder: hold an entry's handle and move it; the new place is saved when it is
-        // let go. While dragging (and until the saved order comes back from the database) the
-        // list shows the dragged order.
+        // let go. The same drag as the player's queue (ListReorder): the entry stays inside the
+        // list at its edges, and the list scrolls faster the longer it is held there. While
+        // dragging, and until the saved order comes back from the database, the list shows the
+        // dragged order.
         val currentEntries by rememberUpdatedState(entries)
-        var order by remember { mutableStateOf(emptyList<Long>()) }
-        var dragging by remember { mutableStateOf<Long?>(null) }
-        var settling by remember { mutableStateOf(false) }
-        var dragOffset by remember { mutableFloatStateOf(0f) }
-        val heights = remember { mutableMapOf<Long, Int>() }
         val listState = rememberLazyListState()
         val haptics = LocalHapticFeedback.current
         val edge = with(LocalDensity.current) { 64.dp.toPx() }
+        val reorder = remember(listState) { ListReorder<Long>(listState, edgePx = edge) }
+        LaunchedEffect(reorder.dragging) { reorder.autoScroll() }
+        var settling by remember { mutableStateOf(false) }
         LaunchedEffect(entries) {
             val ids = entries.map { it.itemId }
-            if (settling && (ids == order || ids.toSet() != order.toSet())) settling = false
-        }
-        fun dragBy(id: Long, by: Float) {
-            val moved = DragOrder(order, dragOffset).moved(id, by) { heights[it]?.toFloat() ?: 0f }
-            order = moved.order
-            dragOffset = moved.offset
-        }
-        // Near the top or bottom edge the list scrolls by itself, and the entry stays under the finger.
-        LaunchedEffect(dragging) {
-            val id = dragging ?: return@LaunchedEffect
-            while (dragging == id) {
-                val info = listState.layoutInfo
-                val item = info.visibleItemsInfo.firstOrNull { it.key == id }
-                if (item != null) {
-                    val top = item.offset + dragOffset
-                    val delta = when {
-                        top < info.viewportStartOffset + edge && listState.canScrollBackward -> -AUTO_SCROLL_PX
-                        top + item.size > info.viewportEndOffset - edge && listState.canScrollForward -> AUTO_SCROLL_PX
-                        else -> 0f
-                    }
-                    if (delta != 0f) {
-                        val used = listState.scrollBy(delta)
-                        if (used != 0f) dragBy(id, used)
-                    }
-                }
-                withFrameNanos { }
-            }
+            if (settling && (ids == reorder.order || ids.toSet() != reorder.order.toSet())) settling = false
         }
         fun endDrag() {
-            val id = dragging ?: return
+            val (id, to) = reorder.end() ?: return
             val from = currentEntries.indexOfFirst { it.itemId == id }
-            val to = order.indexOf(id)
-            dragging = null
-            dragOffset = 0f
-            if (from >= 0 && to >= 0 && from != to) {
+            if (from >= 0 && from != to) {
                 settling = true
                 scope.launch { playlists.move(playlistId, from, to) }
             }
         }
         val byId = entries.associateBy { it.itemId }
-        val shown = if (dragging != null || settling) order.mapNotNull(byId::get) else entries
+        val shown = if (reorder.dragging != null || settling) reorder.order.mapNotNull(byId::get) else entries
         LazyColumn(Modifier.weight(1f), state = listState) {
             items(shown, key = { it.itemId }, contentType = { "video" }) { entry ->
                 val video = entry.video
                 val watched = entry.finishedAt != null
                 val last = entries.lastIndex
-                val isDragged = dragging == entry.itemId
+                val isDragged = reorder.dragging == entry.itemId
                 Row(
                     Modifier.fillMaxWidth()
-                        .onSizeChanged { heights[entry.itemId] = it.height }
+                        .onSizeChanged { reorder.heights[entry.itemId] = it.height }
                         .zIndex(if (isDragged) 1f else 0f)
                         .graphicsLayer {
-                            translationY = if (isDragged) dragOffset else 0f
+                            translationY = if (isDragged) reorder.offset else 0f
                             shadowElevation = if (isDragged) 8.dp.toPx() else 0f
                         }
                         // The dragged entry follows the finger; the others slide out of its way.
@@ -302,14 +270,12 @@ fun PlaylistScreen(
                             .pointerInput(entry.itemId) {
                                 detectDragGestures(
                                     onDragStart = {
-                                        order = currentEntries.map { it.itemId }
-                                        dragging = entry.itemId
-                                        dragOffset = 0f
+                                        reorder.start(currentEntries.map { it.itemId }, entry.itemId)
                                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                     },
                                     onDrag = { change, amount ->
                                         change.consume()
-                                        dragBy(entry.itemId, amount.y)
+                                        reorder.dragBy(amount.y)
                                     },
                                     onDragEnd = ::endDrag,
                                     onDragCancel = ::endDrag,
@@ -348,29 +314,29 @@ fun PlaylistScreen(
         }
     }
 
-    if (renaming) {
+    if (page.overlay == PlaylistOverlay.Rename) {
         NameDialog(
             title = stringResource(R.string.playlist_rename),
             initial = playlist?.name.orEmpty(),
             confirm = stringResource(R.string.playlist_rename_do),
-            onDismiss = { renaming = false },
+            onDismiss = { on(PlaylistPage.Event.Dismissed) },
             onConfirm = { name ->
-                renaming = false
+                on(PlaylistPage.Event.Confirmed)
                 scope.launch { playlists.rename(playlistId, name) }
             },
         )
     }
-    if (confirmDelete) {
+    if (page.overlay == PlaylistOverlay.ConfirmDelete) {
         AlertDialog(
-            onDismissRequest = { confirmDelete = false },
+            onDismissRequest = { on(PlaylistPage.Event.Dismissed) },
             text = { Text(stringResource(R.string.playlist_delete_confirm, playlist?.name.orEmpty())) },
             confirmButton = {
                 TextButton(onClick = {
-                    confirmDelete = false
+                    on(PlaylistPage.Event.Confirmed)
                     scope.launch { playlists.delete(playlistId) }
                 }) { Text(stringResource(R.string.playlist_delete)) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { on(PlaylistPage.Event.Dismissed) }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -396,6 +362,3 @@ private fun NameDialog(title: String, initial: String, confirm: String, onDismis
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
-
-/** How far a playlist scrolls per frame while an entry is dragged at its top or bottom edge. */
-private const val AUTO_SCROLL_PX = 14f
