@@ -1,8 +1,12 @@
 package io.github.gthclde.veneer.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,8 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -40,6 +44,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -426,14 +433,30 @@ private fun CommentItem(
     }
 }
 
-/** A comment's text with its links; long comments open in full on a tap. */
+/**
+ * A comment's text with its links; long comments open in full on a tap. A long press copies the
+ * whole text, also while the comment is shown shortened (owner's request, 2026-12-18): never
+ * only the part on screen. Android shows its own note that something was copied.
+ */
 @Composable
 private fun LinkedText(comment: Comment, onLink: (CommentLink.Target) -> Unit, full: Boolean, onFullChange: (Boolean) -> Unit) {
     val expanded = full
     var overflows by remember(comment.id) { mutableStateOf(false) }
     val linkColor = MaterialTheme.colorScheme.primary
     val text = remember(comment, linkColor) { annotated(comment, linkColor, onLink) }
-    Column(Modifier.fillMaxWidth().animateContentSize().clickable { onFullChange(!expanded) }) {
+    val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    Column(
+        Modifier.fillMaxWidth().animateContentSize().combinedClickable(
+            onClickLabel = stringResource(if (expanded) R.string.details_show_less else R.string.details_show_more),
+            onLongClickLabel = stringResource(R.string.comments_copy),
+            onLongClick = {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                copyComment(context, comment)
+            },
+            onClick = { onFullChange(!expanded) },
+        ),
+    ) {
         Text(
             text,
             style = MaterialTheme.typography.bodyMedium,
@@ -451,6 +474,11 @@ private fun LinkedText(comment: Comment, onLink: (CommentLink.Target) -> Unit, f
             )
         }
     }
+}
+
+private fun copyComment(context: Context, comment: Comment) {
+    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
+    clipboard.setPrimaryClip(ClipData.newPlainText(comment.author, comment.text))
 }
 
 private fun annotated(comment: Comment, linkColor: Color, onLink: (CommentLink.Target) -> Unit): AnnotatedString =
