@@ -1,12 +1,5 @@
 package io.github.gthclde.veneer.ui
 
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
-import kotlin.math.abs
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -19,14 +12,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -50,16 +46,29 @@ fun SwipeableRow(
     modifier: Modifier,
     content: @Composable () -> Unit,
 ) {
-    var width by remember { mutableIntStateOf(0) }
-    var drag by remember { mutableFloatStateOf(0f) }
-    val draggable = rememberDraggableState { delta -> drag += delta }
-    // Past a third of the width, letting go carries the swipe out: a tick and a stronger
-    // colour say so (issue #66: nothing showed where that point is).
-    val past by remember { derivedStateOf { width > 0 && abs(drag) > width / 3f } }
+    // Where the row is and what letting go would do (RowSwipeMachine).
+    var swipe by remember { mutableStateOf(RowSwipe()) }
     val haptics = LocalHapticFeedback.current
-    var held by remember { mutableStateOf(false) }
-    LaunchedEffect(past) { if (past && held) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) }
-    Box(modifier.onSizeChanged { width = it.width }.clipToBounds()) {
+    val onWatched by rememberUpdatedState(onSwipeWatched)
+    val onHide by rememberUpdatedState(onSwipeHide)
+    fun on(event: RowSwipe.Event) {
+        val (next, effect) = swipe.on(event)
+        swipe = next
+        when (effect) {
+            // Past a third of the width, letting go carries the swipe out: a tick and a
+            // stronger colour say so (issue #66: nothing showed where that point is).
+            RowSwipe.Effect.Tick -> haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+            is RowSwipe.Effect.Run -> when (effect.action) {
+                SwipeAction.Watched -> onWatched()
+                SwipeAction.Hide -> onHide()
+            }
+            null -> Unit
+        }
+    }
+    val draggable = rememberDraggableState { delta -> on(RowSwipe.Event.Moved(delta)) }
+    val drag = swipe.offset
+    val past = swipe.armed != null
+    Box(modifier.onSizeChanged { on(RowSwipe.Event.Resized(it.width)) }.clipToBounds()) {
         if (drag != 0f) {
             val toEnd = drag > 0
             val label = if (toEnd) {
@@ -98,15 +107,10 @@ fun SwipeableRow(
                 .draggable(
                     state = draggable,
                     orientation = Orientation.Horizontal,
-                    onDragStarted = { held = true },
+                    onDragStarted = { on(RowSwipe.Event.FingerDown) },
                     onDragStopped = {
-                        held = false
-                        val threshold = width / 3f
-                        when {
-                            drag > threshold -> onSwipeWatched()
-                            drag < -threshold -> onSwipeHide()
-                        }
-                        animate(drag, 0f) { value, _ -> drag = value }
+                        on(RowSwipe.Event.FingerUp)
+                        animate(swipe.offset, 0f) { value, _ -> on(RowSwipe.Event.SlidBack(value)) }
                     },
                 ),
         ) { content() }
