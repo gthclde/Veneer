@@ -133,6 +133,7 @@
     <string name="comments_title">Comments</string>
     <string name="comments_sort_top">Top</string>
     <string name="comments_sort_newest">Newest</string>
+    <string name="comments_copy">Copy comment</string>
     <string name="comments_pinned">Pinned</string>
     <string name="comments_hearted">Hearted by the creator</string>
     <string name="comments_hide_replies">Hide replies</string>
