@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -80,16 +81,46 @@ fun FeedScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    var showShorts by remember { mutableStateOf(settings.showShorts) }
-    var hideWatched by remember { mutableStateOf(settings.hideWatched) }
-    var showHidden by rememberSaveable { mutableStateOf(false) }
-    var showStreams by remember { mutableStateOf(settings.showStreams) }
+    // Tab and menu switches (FeedViewMachine). The settings come from the settings each time;
+    // the tab and "show hidden" are kept across a rotation or a trip to another screen.
+    val viewSaver = remember(settings) {
+        listSaver<FeedView, Any>(
+            save = { listOf(it.tab.name, it.showHidden) },
+            restore = { saved ->
+                FeedView(
+                    tab = FeedTab.valueOf(saved[0] as String),
+                    showShorts = settings.showShorts,
+                    showStreams = settings.showStreams,
+                    hideWatched = settings.hideWatched,
+                    showHidden = saved[1] as Boolean,
+                ).offered()
+            },
+        )
+    }
+    var view by rememberSaveable(stateSaver = viewSaver) {
+        mutableStateOf(FeedView(showShorts = settings.showShorts, showStreams = settings.showStreams, hideWatched = settings.hideWatched))
+    }
+    fun on(event: FeedView.Event) {
+        val (next, effect) = view.on(event)
+        view = next
+        if (next.showShorts != settings.showShorts) settings.showShorts = next.showShorts
+        if (next.showStreams != settings.showStreams) settings.showStreams = next.showStreams
+        if (next.hideWatched != settings.hideWatched) settings.hideWatched = next.hideWatched
+        when (effect) {
+            FeedView.Effect.RefreshAll -> refresher.start()
+            null -> Unit
+        }
+    }
+    val showShorts = view.showShorts
+    val showStreams = view.showStreams
+    val hideWatched = view.hideWatched
+    val showHidden = view.showHidden
+    val tab = view.tab
     var liveOrder by remember { mutableStateOf(settings.liveOrder) }
     val liveLoaded by remember(hideWatched, showHidden) { subscriptions.observeLiveNow(hideWatched, showHidden) }.collectAsState(initial = null)
     val upcomingLoaded by remember(hideWatched, showHidden) { subscriptions.observeUpcoming(hideWatched, showHidden) }.collectAsState(initial = null)
     val live = liveLoaded.orEmpty()
     val upcoming = upcomingLoaded.orEmpty()
-    var tab by rememberSaveable { mutableStateOf(FeedTab.Videos) }
     val shortsFeed = tab == FeedTab.Shorts
     val feed by remember(shortsFeed, hideWatched, showHidden) {
         subscriptions.observeFeed(shorts = shortsFeed, hideWatched = hideWatched, showHidden = showHidden)
@@ -103,11 +134,11 @@ fun FeedScreen(
 
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(selected = tab == FeedTab.Videos, onClick = { tab = FeedTab.Videos }, label = { Text(stringResource(R.string.feed_videos)) })
+            FilterChip(selected = tab == FeedTab.Videos, onClick = { on(FeedView.Event.Select(FeedTab.Videos)) }, label = { Text(stringResource(R.string.feed_videos)) })
             if (showShorts) {
                 FilterChip(
                     selected = tab == FeedTab.Shorts,
-                    onClick = { tab = FeedTab.Shorts },
+                    onClick = { on(FeedView.Event.Select(FeedTab.Shorts)) },
                     label = { Text(stringResource(R.string.feed_shorts)) },
                     modifier = Modifier.padding(start = 8.dp),
                 )
@@ -118,7 +149,7 @@ fun FeedScreen(
                 val count = live.size + upcoming.size
                 FilterChip(
                     selected = tab == FeedTab.Streams,
-                    onClick = { tab = FeedTab.Streams },
+                    onClick = { on(FeedView.Event.Select(FeedTab.Streams)) },
                     label = {
                         Text(
                             if (count == 0) stringResource(R.string.feed_streams_tab)
@@ -134,26 +165,10 @@ fun FeedScreen(
             Spacer(Modifier.weight(1f))
             FeedMenu(
                 switches = listOf(
-                    MenuSwitch(stringResource(R.string.feed_show_shorts), showShorts) { on ->
-                        showShorts = on
-                        settings.showShorts = on
-                        if (on) {
-                            // Fetch the channels' Shorts lists now rather than at the next refresh.
-                            refresher.start()
-                        } else {
-                            if (tab == FeedTab.Shorts) tab = FeedTab.Videos
-                        }
-                    },
-                    MenuSwitch(stringResource(R.string.feed_hide_watched), hideWatched) { on ->
-                        hideWatched = on
-                        settings.hideWatched = on
-                    },
-                    MenuSwitch(stringResource(R.string.feed_show_hidden), showHidden) { showHidden = it },
-                    MenuSwitch(stringResource(R.string.feed_show_streams), showStreams) { on ->
-                        showStreams = on
-                        settings.showStreams = on
-                        if (!on && tab == FeedTab.Streams) tab = FeedTab.Videos
-                    },
+                    MenuSwitch(stringResource(R.string.feed_show_shorts), showShorts) { on(FeedView.Event.ShortsSwitched(it)) },
+                    MenuSwitch(stringResource(R.string.feed_hide_watched), hideWatched) { on(FeedView.Event.HideWatchedSwitched(it)) },
+                    MenuSwitch(stringResource(R.string.feed_show_hidden), showHidden) { on(FeedView.Event.ShowHiddenSwitched(it)) },
+                    MenuSwitch(stringResource(R.string.feed_show_streams), showStreams) { on(FeedView.Event.StreamsSwitched(it)) },
                 ),
             )
         }
@@ -324,8 +339,6 @@ fun PlayerController.queueItem(video: VideoEntity): QueueItem =
     newItem(video.id, title = video.title, channelName = video.channelName, durationSeconds = video.durationSeconds)
 
 /** The tabs above the feed. */
-private enum class FeedTab { Videos, Shorts, Streams }
-
 @Composable
 private fun SectionHeader(title: String) {
     Text(title, style = MaterialTheme.typography.titleSmall, color = NeonText, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() })
