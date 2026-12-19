@@ -58,10 +58,14 @@ class FeedRefresher(
 
     /**
      * Refreshes every channel whose feed is older than [maxAgeMs] (0 = all) and returns how many
-     * that were. Runs once at a time; a second call while one is running returns -1 at once.
+     * that were. Runs once at a time: a second call waits for the running one, then refreshes
+     * what is still due after it (issue #42). Before, it was dropped, so a pull to refresh
+     * during the 4-hourly run left out the channels refreshed in the last hour, and switching
+     * Shorts on could miss channels' Shorts lists.
      */
     suspend fun refresh(maxAgeMs: Long = 0): Int {
-        if (!running.tryLock()) return -1
+        if (running.isLocked) DebugLog.add("feed refresh: waiting for the one running")
+        running.lock()
         try {
             val due = subscriptions.dueForRefresh(maxAgeMs)
             _progress.value = RefreshProgress(running = true, total = due.size)
