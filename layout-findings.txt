@@ -1,0 +1,9 @@
+en/50_home_tabs_large_font | text cut at the side | Playlists
+en/41_player_description_links | clickable without a label | at 135,246 dp
+en/41_player_description_links | clickable without a label | at 16,278 dp
+en/42_player_description_selected | clickable without a label | at 16,396 dp
+en/54_feed_font_200 | text hidden at the side | Playlists
+de/41_player_description_links | clickable without a label | at 135,246 dp
+de/41_player_description_links | clickable without a label | at 16,278 dp
+de/42_player_description_selected | clickable without a label | at 16,396 dp
+de/54_feed_font_200 | text cut at the side | Playlists
