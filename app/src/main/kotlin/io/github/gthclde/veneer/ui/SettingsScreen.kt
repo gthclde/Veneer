@@ -109,13 +109,35 @@ fun SettingsScreen(
     var remoteSuggestions by remember { mutableStateOf(settings.remoteSuggestions) }
     val context = LocalContext.current
     val adapterStatus by adapterUpdates.status.collectAsState()
-    var adapterUpdatesOn by remember { mutableStateOf(settings.remoteAdapterUpdates) }
-    var confirmAdapterUpdates by remember { mutableStateOf(false) }
-    var checkingAdapter by remember { mutableStateOf(false) }
+    // Dialogs and the adapter update switch with its check (SettingsMachine).
+    var page by remember { mutableStateOf(SettingsPage(adapterUpdatesOn = settings.remoteAdapterUpdates)) }
     // The app's current language, observed so the page follows a language change.
     val locale = LocalConfiguration.current.locales[0]
-    var confirm by remember { mutableStateOf<ClearAction?>(null) }
     val scope = rememberCoroutineScope()
+    fun on(event: SettingsPage.Event) {
+        val (next, effect) = page.on(event)
+        page = next
+        fun check() = scope.launch {
+            adapterUpdates.check()
+            on(SettingsPage.Event.CheckDone)
+        }
+        when (effect) {
+            is SettingsPage.Effect.SetAdapterUpdates -> {
+                adapterUpdates.setEnabled(effect.on)
+                if (effect.checkNow) check()
+            }
+            SettingsPage.Effect.Check -> check()
+            is SettingsPage.Effect.Delete -> scope.launch {
+                when (effect.action) {
+                    ClearAction.WatchHistory -> watchHistory.clearWatchHistory()
+                    ClearAction.Positions -> watchHistory.clearPlaybackPositions()
+                    ClearAction.Searches -> searchHistory.clear()
+                }
+            }
+            null -> Unit
+        }
+    }
+    val adapterUpdatesOn = page.adapterUpdatesOn
     Column(modifier) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
@@ -249,7 +271,7 @@ fun SettingsScreen(
             ClearAction.entries.forEach { action ->
                 Text(
                     stringResource(action.label),
-                    modifier = Modifier.fillMaxWidth().clickable { confirm = action }.padding(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier.fillMaxWidth().clickable { on(SettingsPage.Event.ClearTapped(action)) }.padding(horizontal = 16.dp, vertical = 12.dp),
                 )
             }
 
@@ -266,13 +288,8 @@ fun SettingsScreen(
             }
 
             SectionTitle(R.string.settings_updates)
-            SwitchRow(stringResource(R.string.settings_adapter_updates), adapterUpdatesOn, stringResource(R.string.settings_adapter_updates_hint)) { on ->
-                if (on) {
-                    confirmAdapterUpdates = true
-                } else {
-                    adapterUpdatesOn = false
-                    adapterUpdates.setEnabled(false)
-                }
+            SwitchRow(stringResource(R.string.settings_adapter_updates), adapterUpdatesOn, stringResource(R.string.settings_adapter_updates_hint)) {
+                on(SettingsPage.Event.AdapterSwitch(it))
             }
             val inUse = adapterStatus.inUse
             Text(
@@ -296,14 +313,8 @@ fun SettingsScreen(
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
                 TextButton(
-                    onClick = {
-                        checkingAdapter = true
-                        scope.launch {
-                            adapterUpdates.check()
-                            checkingAdapter = false
-                        }
-                    },
-                    enabled = !checkingAdapter,
+                    onClick = { on(SettingsPage.Event.CheckNow) },
+                    enabled = !page.checking,
                     modifier = Modifier.padding(horizontal = 8.dp),
                 ) { Text(stringResource(R.string.settings_adapter_check_now)) }
             }
@@ -315,45 +326,27 @@ fun SettingsScreen(
             )
         }
     }
-    if (confirmAdapterUpdates) {
+    if (page.dialog == SettingsDialog.AdapterConsent) {
         // Explicit consent (F-Droid policy): what is downloaded, from where, and that it is not
         // checked by F-Droid or an app store. Declining is as easy as accepting.
         AlertDialog(
-            onDismissRequest = { confirmAdapterUpdates = false },
+            onDismissRequest = { on(SettingsPage.Event.Dismissed) },
             title = { Text(stringResource(R.string.settings_adapter_confirm_title)) },
             text = { Text(stringResource(R.string.settings_adapter_confirm_text)) },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmAdapterUpdates = false
-                    adapterUpdatesOn = true
-                    adapterUpdates.setEnabled(true)
-                    checkingAdapter = true
-                    scope.launch {
-                        adapterUpdates.check()
-                        checkingAdapter = false
-                    }
-                }) { Text(stringResource(R.string.settings_adapter_confirm_on)) }
+                TextButton(onClick = { on(SettingsPage.Event.Agreed) }) { Text(stringResource(R.string.settings_adapter_confirm_on)) }
             },
-            dismissButton = { TextButton(onClick = { confirmAdapterUpdates = false }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { on(SettingsPage.Event.Dismissed) }) { Text(stringResource(R.string.cancel)) } },
         )
     }
-    confirm?.let { action ->
+    (page.dialog as? SettingsDialog.Clear)?.let { clear ->
         AlertDialog(
-            onDismissRequest = { confirm = null },
-            text = { Text(stringResource(action.question)) },
+            onDismissRequest = { on(SettingsPage.Event.Dismissed) },
+            text = { Text(stringResource(clear.action.question)) },
             confirmButton = {
-                TextButton(onClick = {
-                    confirm = null
-                    scope.launch {
-                        when (action) {
-                            ClearAction.WatchHistory -> watchHistory.clearWatchHistory()
-                            ClearAction.Positions -> watchHistory.clearPlaybackPositions()
-                            ClearAction.Searches -> searchHistory.clear()
-                        }
-                    }
-                }) { Text(stringResource(R.string.history_clear_do)) }
+                TextButton(onClick = { on(SettingsPage.Event.Agreed) }) { Text(stringResource(R.string.history_clear_do)) }
             },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { on(SettingsPage.Event.Dismissed) }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -367,12 +360,6 @@ private val AdapterUpdates.CheckResult.label: Int
         is AdapterUpdates.CheckResult.Rejected -> R.string.settings_adapter_result_rejected
         is AdapterUpdates.CheckResult.Failed -> R.string.settings_adapter_result_failed
     }
-
-private enum class ClearAction(val label: Int, val question: Int) {
-    WatchHistory(R.string.history_clear, R.string.history_clear_confirm),
-    Positions(R.string.settings_clear_positions, R.string.settings_clear_positions_confirm),
-    Searches(R.string.settings_clear_searches, R.string.settings_clear_searches_confirm),
-}
 
 private val ThemeMode.label: Int
     get() = when (this) {
