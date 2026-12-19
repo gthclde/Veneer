@@ -45,8 +45,9 @@ class FeedRefreshWorker(context: Context, params: WorkerParameters) : CoroutineW
          * A refresh of the channels older than [maxAgeMs], now: an expedited job, which needs no
          * notification on Android 12 and later (when the app has used up its share of those,
          * a normal job). It runs after one already waiting or running (that one may have had
-         * another age, such as "all channels" after switching Shorts on); refreshes run one at
-         * a time anyway, and channels refreshed just before are skipped.
+         * another age, such as "all channels" after switching Shorts on). It also waits for the
+         * 4-hourly job if that one is running (FeedRefresher.refresh, issue #42); channels
+         * refreshed just before are then skipped.
          */
         fun runNow(context: Context, maxAgeMs: Long) {
             val request = OneTimeWorkRequestBuilder<FeedRefreshWorker>()
