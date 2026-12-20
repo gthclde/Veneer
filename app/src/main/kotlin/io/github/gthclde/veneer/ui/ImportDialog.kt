@@ -106,6 +106,7 @@ fun ImportDialog(controller: ImportController) {
                         when (state.reason) {
                             ImportState.Reason.Unreadable -> R.string.import_unreadable
                             ImportState.Reason.NothingFound -> R.string.import_nothing
+                            ImportState.Reason.WriteFailed -> R.string.import_write_failed
                         },
                     ),
                 )
