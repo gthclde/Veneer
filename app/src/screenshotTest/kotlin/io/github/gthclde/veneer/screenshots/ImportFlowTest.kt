@@ -25,7 +25,8 @@ import java.io.File
 
 /**
  * The import through its machine (ImportState): a Takeout file is read, shows what was found,
- * Import writes it and shows the report; a file of another kind says nothing was found.
+ * Import writes it and shows the report; a file of another kind says nothing was found; a
+ * failed write says so.
  * Runs with the screenshots.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -76,5 +77,18 @@ class ImportFlowTest : ScreenshotBase() {
         until { importer.state !is ImportState.Reading }
         assertTrue(shown(R.string.import_nothing))
         assertEquals(0, runBlocking { world.subscriptions.observeSubscriptions().first() }.size)
+    }
+
+    @Test fun aFailedWriteSaysNothingWasChanged() {
+        val world = world(fill = false)
+        val importer = ImportController(context, ImportWriter(world.database, WallClock { 1L }), world.refresher).also { importer = it }
+        compose.setContent { ImportDialog(importer) }
+        importer.read(file("subscriptions.csv", "Channel Id,Channel Url,Channel Title\nUCimportOne0000000000000,http://www.youtube.com/channel/UCimportOne0000000000000,Import One\n"))
+        until { importer.state !is ImportState.Reading }
+        world.database.close()
+        compose.onNodeWithText(text(R.string.import_do)).performClick()
+        until { importer.state !is ImportState.Writing }
+        assertEquals(ImportState.Failed(ImportState.Reason.WriteFailed), importer.state)
+        assertTrue(shown(R.string.import_write_failed))
     }
 }

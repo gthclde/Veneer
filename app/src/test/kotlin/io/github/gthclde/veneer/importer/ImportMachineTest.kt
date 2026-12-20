@@ -48,7 +48,7 @@ class ImportMachineTest {
     @Test fun newSubscriptionsRefreshTheFeeds() {
         assertEquals(ImportState.Done(report(2)) to Effect.RefreshFeeds, ImportState.Writing.on(Event.Written(report(2))))
         assertEquals(ImportState.Done(report(0)) to null, ImportState.Writing.on(Event.Written(report(0))))
-        assertEquals(ImportState.Failed(Reason.Unreadable), ImportState.Writing.on(Event.WriteFailed).first)
+        assertEquals(ImportState.Failed(Reason.WriteFailed), ImportState.Writing.on(Event.WriteFailed).first)
     }
 
     @Test fun closingWorksExceptWhileBusyAndCleansUp() {

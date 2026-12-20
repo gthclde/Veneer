@@ -10,7 +10,8 @@ import io.github.gthclde.veneer.data.importer.ImportReport
  *
  * - A picked file is read, unless a file is being read or written (then the pick is ignored).
  * - Reading ends in what was found (to confirm), "nothing found", or "could not be read".
- * - Only what was found can be confirmed; writing ends in the report, or the failure.
+ * - Only what was found can be confirmed; writing ends in the report, or "importing failed"
+ *   (one transaction: nothing was changed).
  * - New subscriptions start a feed refresh.
  * - The dialog can be closed except while reading or writing; closing deletes the work file.
  * - An answer nothing waits for (a read or write result in another state) is ignored.
@@ -24,7 +25,7 @@ sealed interface ImportState {
     data class Failed(val reason: Reason) : ImportState
 
     enum class Source { NewPipeBackup, NewPipeSubscriptions, Takeout }
-    enum class Reason { Unreadable, NothingFound }
+    enum class Reason { Unreadable, NothingFound, WriteFailed }
 
     sealed interface Event {
         data object Picked : Event
@@ -62,7 +63,7 @@ sealed interface ImportState {
             event.report.subscriptionsAdded > 0 -> Done(event.report) to Effect.RefreshFeeds
             else -> Done(event.report) to null
         }
-        Event.WriteFailed -> if (this == Writing) Failed(Reason.Unreadable) to null else this to null
+        Event.WriteFailed -> if (this == Writing) Failed(Reason.WriteFailed) to null else this to null
         Event.Dismissed -> if (busy || this == Idle) this to null else Idle to Effect.CleanUp
     }
 }
