@@ -63,8 +63,6 @@ import io.github.gthclde.veneer.player.PlayerController
 import io.github.gthclde.veneer.web.RemoteChannel
 import io.github.gthclde.veneer.web.SearchItem
 import io.github.gthclde.veneer.web.RemoteVideo
-import io.github.gthclde.veneer.feed.ChannelRef
-import io.github.gthclde.veneer.feed.LinkTarget
 import io.github.gthclde.veneer.feed.LinkTargets
 import io.github.gthclde.veneer.web.SearchPage
 import kotlinx.coroutines.CancellationException
@@ -95,17 +93,17 @@ class SearchModel(
     private val scope: CoroutineScope,
 ) {
     val field = TextFieldState()
-    var query by mutableStateOf<String?>(null)
+    /** What was searched and what shows; changed only through [on] (SearchPageState). */
+    var page by mutableStateOf(SearchPageState())
         private set
-    var results by mutableStateOf<Load<SearchPage>>(Load.Idle)
-        private set
-    /** Suggestions are shown while typing; a submitted search shows its results. */
-    var editing by mutableStateOf(true)
+    val query get() = page.query
+    val results get() = page.results
+    val editing get() = page.editing
+    val more get() = page.more
     var remoteSuggestions by mutableStateOf<List<String>>(emptyList())
         private set
-    var more by mutableStateOf<Load<Unit>>(Load.Idle)
-        private set
     private var job: Job? = null
+    private var open: (Route) -> Unit = {}
 
     /**
      * Searches for [text]. A YouTube address opens what it points at instead: a video shows as
@@ -117,99 +115,84 @@ class SearchModel(
         if (normalized.isEmpty()) return
         field.setTextAndPlaceCursorAtEnd(normalized)
         job?.cancel()
-        more = Load.Idle
-        val link = LinkTargets.parseAddress(normalized)
-        if (link != null) {
-            openLink(normalized, link, open)
-            return
-        }
-        editing = false
-        query = normalized
-        job = scope.launch {
-            history.record(normalized)
-            results = Load.Loading
-            results = try {
-                val page = http.search(normalized)
-                subscriptions.fillDurations(
-                    page.items.filterIsInstance<SearchItem.Video>().mapNotNull { item -> item.video.durationSeconds?.let { item.video.id to it } }.toMap(),
-                )
-                Load.Done(page)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                DebugLog.add("search failed: $e")
-                Load.Failed
-            }
-        }
+        this.open = open
+        on(SearchPageState.Event.Submitted(normalized, LinkTargets.parseAddress(normalized)))
     }
 
-    private fun openLink(text: String, link: LinkTarget, open: (Route) -> Unit) {
-        when (link) {
-            is LinkTarget.Playlist -> open(Route.RemotePlaylist(link.playlistId, null))
-            is LinkTarget.Channel -> when (val ref = link.ref) {
-                is ChannelRef.Id -> open(Route.Channel(ref.channelId, null))
-                is ChannelRef.Path -> {
-                    editing = false
-                    query = text
-                    results = Load.Loading
-                    job = scope.launch {
-                        val id = try {
-                            http.resolveChannelId(ref.path)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            DebugLog.add("search: channel link not resolved: $e")
-                            null
-                        }
-                        if (id == null) {
-                            results = Load.Failed
-                        } else {
-                            results = Load.Idle
-                            editing = true
-                            open(Route.Channel(id, null))
-                        }
-                    }
-                }
-            }
-            is LinkTarget.Video -> {
-                editing = false
-                query = text
-                results = Load.Loading
-                job = scope.launch {
-                    val video = try {
-                        http.videoFromLink(link.link.videoId)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        // Private, removed or not embeddable: still offered, under its address.
-                        DebugLog.add("search: video link details failed: $e")
-                        RemoteVideo(link.link.videoId, text, null, null, null, isLive = false, isShort = false, viewsText = null, publishedText = null)
-                    }
-                    results = Load.Done(SearchPage(listOf(SearchItem.Video(video)), continuation = null))
-                }
-            }
-        }
-    }
+    fun startEditing() = on(SearchPageState.Event.EditStarted)
 
     fun retry(open: (Route) -> Unit) = query?.let { submit(it, open) }
 
     /** Appends the next page of results; called when the end of the list comes into view. */
-    fun loadMore() {
-        val page = (results as? Load.Done)?.value ?: return
-        if (!page.hasMore || more == Load.Loading) return
-        more = Load.Loading
-        job = scope.launch {
-            more = try {
-                val next = http.searchMore(page)
-                results = Load.Done(next)
-                Load.Idle
+    fun loadMore() = on(SearchPageState.Event.MoreWanted)
+
+    private fun on(event: SearchPageState.Event) {
+        val (next, effect) = page.on(event)
+        page = next
+        when (effect) {
+            null -> Unit
+            is SearchPageState.Effect.Open -> open(effect.route)
+            is SearchPageState.Effect.Search -> job = scope.launch { search(effect.query) }
+            is SearchPageState.Effect.FindChannel -> job = scope.launch { findChannel(effect.path) }
+            is SearchPageState.Effect.LoadVideo -> job = scope.launch { loadVideo(effect.videoId, effect.text) }
+            is SearchPageState.Effect.LoadMore -> job = scope.launch { loadMore(effect.page) }
+        }
+    }
+
+    private suspend fun search(query: String) {
+        history.record(query)
+        on(
+            try {
+                val page = http.search(query)
+                subscriptions.fillDurations(
+                    page.items.filterIsInstance<SearchItem.Video>().mapNotNull { item -> item.video.durationSeconds?.let { item.video.id to it } }.toMap(),
+                )
+                SearchPageState.Event.Found(page)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                DebugLog.add("search failed: $e")
+                SearchPageState.Event.Failed
+            },
+        )
+    }
+
+    private suspend fun findChannel(path: String) {
+        val id = try {
+            http.resolveChannelId(path)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            DebugLog.add("search: channel link not resolved: $e")
+            null
+        }
+        on(if (id == null) SearchPageState.Event.Failed else SearchPageState.Event.ChannelFound(id))
+    }
+
+    private suspend fun loadVideo(videoId: String, text: String) {
+        val video = try {
+            http.videoFromLink(videoId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Private, removed or not embeddable: still offered, under its address.
+            DebugLog.add("search: video link details failed: $e")
+            RemoteVideo(videoId, text, null, null, null, isLive = false, isShort = false, viewsText = null, publishedText = null)
+        }
+        on(SearchPageState.Event.Found(SearchPage(listOf(SearchItem.Video(video)), continuation = null)))
+    }
+
+    private suspend fun loadMore(page: SearchPage) {
+        on(
+            try {
+                SearchPageState.Event.MoreFound(http.searchMore(page))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 DebugLog.add("search: loading more failed: $e")
-                Load.Failed
-            }
-        }
+                SearchPageState.Event.MoreFailed
+            },
+        )
     }
 
     suspend fun loadSuggestions(typed: String) {
@@ -274,7 +257,7 @@ fun SearchScreen(
                     if (model.field.text.isNotEmpty()) {
                         IconButton(onClick = {
                             model.field.clearText()
-                            model.editing = true
+                            model.startEditing()
                             focusRequester.requestFocus()
                         }) {
                             Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.search_clear), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -287,7 +270,7 @@ fun SearchScreen(
                 ),
                 modifier = Modifier.weight(1f)
                     .focusRequester(focusRequester)
-                    .onFocusChanged { if (it.isFocused) model.editing = true },
+                    .onFocusChanged { if (it.isFocused) model.startEditing() },
             )
         }
         HorizontalDivider()
