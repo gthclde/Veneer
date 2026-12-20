@@ -32,6 +32,9 @@ object AdapterRelease {
     sealed interface Result {
         data class Accepted(val manifest: AdapterManifest) : Result
         data class Rejected(val reason: String) : Result
+
+        /** Properly signed, but not newer than what the app already has: nothing to do. */
+        data class NotNewer(val manifest: AdapterManifest, val reason: String) : Result
     }
 
     fun verifySignature(manifest: ByteArray, signature: ByteArray, publicKey: String = PUBLIC_KEY): Boolean = runCatching {
@@ -71,8 +74,8 @@ object AdapterRelease {
         if (!verifySignature(manifest, signature, publicKey)) return Result.Rejected("signature invalid")
         val parsed = parse(manifest) ?: return Result.Rejected("manifest not understood")
         if (parsed.protocol != ADAPTER_PROTOCOL) return Result.Rejected("protocol ${parsed.protocol}, app has $ADAPTER_PROTOCOL")
-        if (parsed.version <= bundledVersion) return Result.Rejected("version ${parsed.version} is not newer than the built-in $bundledVersion")
-        if (parsed.version < atLeast) return Result.Rejected("version ${parsed.version} is older than $atLeast")
+        if (parsed.version <= bundledVersion) return Result.NotNewer(parsed, "version ${parsed.version} is not newer than the built-in $bundledVersion")
+        if (parsed.version < atLeast) return Result.NotNewer(parsed, "version ${parsed.version} is older than $atLeast")
         if (content != null && sha256(content) != parsed.contentSha256) return Result.Rejected("page script does not match the manifest")
         return Result.Accepted(parsed)
     }

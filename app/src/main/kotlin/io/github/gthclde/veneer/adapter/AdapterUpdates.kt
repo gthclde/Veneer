@@ -55,7 +55,7 @@ class AdapterUpdates(
             override val log get() = "no $missing in the newest release"
         }
 
-        /** Signature, version or size check failed: the download is not used. */
+        /** Signature, protocol or content check failed: the download is not used. */
         data class Rejected(val reason: String) : CheckResult {
             override val log get() = "not used: $reason"
         }
@@ -95,7 +95,7 @@ class AdapterUpdates(
             when (val result = AdapterRelease.check(manifest, signatureFile.readBytes(), script, bundledVersion)) {
                 is AdapterRelease.Result.Accepted ->
                     if (result.manifest.version == settings.adapterBadVersion) builtIn else AdapterScript(script.decodeToString(), result.manifest.version)
-                is AdapterRelease.Result.Rejected -> builtIn
+                is AdapterRelease.Result.Rejected, is AdapterRelease.Result.NotNewer -> builtIn
             }
         }.getOrDefault(builtIn)
     }
@@ -126,6 +126,8 @@ class AdapterUpdates(
         val signature = fetch(SIGNATURE, MAX_SIGNATURE_BYTES) ?: return@withContext CheckResult.NotPublished("signature")
         when (val first = AdapterRelease.check(manifest, signature, null, bundledVersion, atLeast = stored)) {
             is AdapterRelease.Result.Rejected -> return@withContext CheckResult.Rejected(first.reason)
+            // The release is the one built in (or older than the download in use): up to date.
+            is AdapterRelease.Result.NotNewer -> return@withContext CheckResult.UpToDate(current().version)
             is AdapterRelease.Result.Accepted -> if (first.manifest.version == stored && scriptFile.isFile) {
                 return@withContext CheckResult.UpToDate(first.manifest.version)
             }
@@ -133,6 +135,7 @@ class AdapterUpdates(
         val script = fetch(SCRIPT, MAX_SCRIPT_BYTES) ?: return@withContext CheckResult.NotPublished("page script")
         when (val full = AdapterRelease.check(manifest, signature, script, bundledVersion, atLeast = stored)) {
             is AdapterRelease.Result.Rejected -> CheckResult.Rejected(full.reason)
+            is AdapterRelease.Result.NotNewer -> CheckResult.UpToDate(current().version)
             is AdapterRelease.Result.Accepted -> {
                 store(manifest, signature, script)
                 withContext(Dispatchers.Main) { onChanged() }
