@@ -50,12 +50,12 @@ class AdapterReleaseTest {
         assertTrue(check(manifest(protocol = ADAPTER_PROTOCOL + 1)) is AdapterRelease.Result.Rejected)
     }
 
-    @Test fun notNewerThanTheBuiltInOneIsRejected() {
-        assertTrue(check(manifest(version = 1900), bundled = 1900) is AdapterRelease.Result.Rejected)
+    @Test fun notNewerThanTheBuiltInOneIsNotNewer() {
+        assertTrue(check(manifest(version = 1900), bundled = 1900) is AdapterRelease.Result.NotNewer)
     }
 
-    @Test fun olderThanTheStoredDownloadIsRejected() {
-        assertTrue(check(manifest(version = 1905), atLeast = 1906) is AdapterRelease.Result.Rejected)
+    @Test fun olderThanTheStoredDownloadIsNotNewer() {
+        assertTrue(check(manifest(version = 1905), atLeast = 1906) is AdapterRelease.Result.NotNewer)
         assertTrue(check(manifest(version = 1906), atLeast = 1906) is AdapterRelease.Result.Accepted)
     }
 
