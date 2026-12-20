@@ -307,6 +307,7 @@
     <string name="import_done">Import abgeschlossen</string>
     <string name="import_close">Schließen</string>
     <string name="import_unreadable">Diese Datei konnte nicht gelesen werden. Wähle eine NewPipe-Sicherung (ZIP), einen NewPipe-Abo-Export (JSON) oder Google-Takeout-Abos (CSV oder ZIP).</string>
+    <string name="import_write_failed">Import fehlgeschlagen. Es wurde nichts geändert.</string>
     <string name="import_nothing">In dieser Datei wurde nichts zum Importieren gefunden.</string>
     <plurals name="playlist_add_title">
         <item quantity="one">Zu Playlist hinzufügen</item>

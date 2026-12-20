@@ -6,7 +6,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.gthclde.veneer.data.importer.ImportData
-import io.github.gthclde.veneer.data.importer.ImportReport
 import io.github.gthclde.veneer.data.importer.ImportWriter
 import io.github.gthclde.veneer.data.importer.NewPipeDatabase
 import io.github.gthclde.veneer.data.importer.SubscriptionFiles
@@ -22,19 +21,6 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.util.zip.ZipInputStream
-
-/** Where an import stands; drives the import dialog. */
-sealed interface ImportState {
-    data object Idle : ImportState
-    data object Reading : ImportState
-    data class Found(val source: Source, val data: ImportData) : ImportState
-    data object Writing : ImportState
-    data class Done(val report: ImportReport) : ImportState
-    data class Failed(val reason: Reason) : ImportState
-
-    enum class Source { NewPipeBackup, NewPipeSubscriptions, Takeout }
-    enum class Reason { Unreadable, NothingFound }
-}
 
 /**
  * One-way import from NewPipe (brainstorm Q8): its full backup (a ZIP with `newpipe.db`), its
@@ -52,42 +38,43 @@ class ImportController(
     var state by mutableStateOf<ImportState>(ImportState.Idle)
         private set
 
-    fun read(uri: Uri) {
-        state = ImportState.Reading
-        scope.launch {
-            state = try {
-                val found = withContext(Dispatchers.IO) { readFile(uri) }
-                if (found == null || found.second.isEmpty) ImportState.Failed(ImportState.Reason.NothingFound) else ImportState.Found(found.first, found.second)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                DebugLog.add("import: could not read the file: $e")
-                ImportState.Failed(ImportState.Reason.Unreadable)
-            }
+    fun read(uri: Uri) = on(ImportState.Event.Picked, uri)
+
+    fun confirm() = on(ImportState.Event.Confirmed)
+
+    fun dismiss() = on(ImportState.Event.Dismissed)
+
+    private fun on(event: ImportState.Event, uri: Uri? = null) {
+        val (next, effect) = state.on(event)
+        state = next
+        when (effect) {
+            null -> Unit
+            ImportState.Effect.ReadFile -> scope.launch { on(readEvent(checkNotNull(uri))) }
+            is ImportState.Effect.Write -> scope.launch { on(writeEvent(effect.data)) }
+            ImportState.Effect.RefreshFeeds -> refresher.start()
+            ImportState.Effect.CleanUp -> cleanUp()
         }
     }
 
-    fun confirm() {
-        val found = state as? ImportState.Found ?: return
-        state = ImportState.Writing
-        scope.launch {
-            state = try {
-                val report = writer.write(found.data)
-                DebugLog.add("import: $report")
-                if (report.subscriptionsAdded > 0) refresher.start()
-                ImportState.Done(report)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                DebugLog.add("import: writing failed: $e")
-                ImportState.Failed(ImportState.Reason.Unreadable)
-            }
-        }
+    private suspend fun readEvent(uri: Uri): ImportState.Event = try {
+        val found = withContext(Dispatchers.IO) { readFile(uri) }
+        if (found == null) ImportState.Event.NothingFound else ImportState.Event.Read(found.first, found.second)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        DebugLog.add("import: could not read the file: $e")
+        ImportState.Event.ReadFailed
     }
 
-    fun dismiss() {
-        state = ImportState.Idle
-        cleanUp()
+    private suspend fun writeEvent(data: ImportData): ImportState.Event = try {
+        val report = writer.write(data)
+        DebugLog.add("import: $report")
+        ImportState.Event.Written(report)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        DebugLog.add("import: writing failed: $e")
+        ImportState.Event.WriteFailed
     }
 
     private fun readFile(uri: Uri): Pair<ImportState.Source, ImportData>? {
