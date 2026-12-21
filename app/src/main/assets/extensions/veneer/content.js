@@ -44,17 +44,54 @@ const expectedVideoId = new URLSearchParams(location.search).get("v");
 // The page may assign the player data more than once, the first time without any formats
 // (owner's test of 0.29.1-local.1: nothing was preselected), so assignments without audio
 // tracks are only counted and the first one that has them decides.
-let audioPreselected = null;   // null: no tracks seen yet; "": nothing to choose; else the id written
-let audioAssignments = [];     // per assignment: the number of audio tracks it listed
+// --- machine: audiochoice (begin) -----------------------------------------------------------------
+// Pure: no page access, so app/src/test/js can run it (issue #109).
+// Preselect, per assignment of the player data: the first one that lists audio tracks decides
+// (one track: nothing to choose; several: the wanted one, if any, is written). Up to 10
+// assignments are counted for the log.
+// Switch, per poll once playback has really started: no wanted track → done ("no matching
+// track" / "single track"); the wanted one plays → done; else switch, wait 2 s and check again,
+// at most 3 switches, then "gave up".
+const AudioChoice = {
+  preselectInitial: Object.freeze({ preselected: null, assignments: [] }),
+  // ids: the audio track ids this assignment lists; resolve(): the wanted one among them or null.
+  // write: the id to write into YouTube's memory, or null; log: whether this assignment decided.
+  assigned(s, ids, resolve) {
+    const assignments = s.assignments.length < 10 ? [...s.assignments, ids.length] : s.assignments;
+    if (s.preselected !== null || ids.length === 0) return { state: { ...s, assignments }, write: null, log: false };
+    if (ids.length === 1) return { state: { preselected: "", assignments }, write: null, log: false };
+    const target = resolve() || "";
+    return { state: { preselected: target, assignments }, write: target || null, log: true };
+  },
+
+  initial: Object.freeze({ phase: "idle", attempts: 0, target: null, waitUntil: 0 }),
+  // Whether a check is due at t: not done, and not waiting for a switch to take.
+  due(s, t) {
+    return s.phase !== "done" && !(s.phase === "waiting" && t < s.waitUntil);
+  },
+  // Playback has started and current is a real track; ids: the tracks; resolve(): the wanted
+  // id or null, asked once. result: what to log; switchTo: the id to switch to.
+  check(s, t, current, ids, resolve) {
+    if (!AudioChoice.due(s, t)) return { state: s, result: null, switchTo: null };
+    s = { ...s, phase: "idle" };
+    if (s.target === null) s = { ...s, target: resolve() };
+    if (!s.target) return { state: { ...s, phase: "done" }, result: ids.length > 1 ? "no matching track" : "single track", switchTo: null };
+    if (current === s.target) return { state: { ...s, phase: "done" }, result: "playing wanted track", switchTo: null };
+    if (s.attempts >= 3) return { state: { ...s, phase: "done" }, result: "gave up", switchTo: null };
+    return { state: { ...s, phase: "waiting", attempts: s.attempts + 1, waitUntil: t + 2000 }, result: "switching", switchTo: s.target };
+  },
+};
+// --- machine: audiochoice (end) -------------------------------------------------------------------
+
+let audioPre = AudioChoice.preselectInitial;
 function preselectAudio(pr) {
   if (!launch.audio) return;
   const formats = audioFormatsOf(pr);
   const ids = [...new Set(formats.map((f) => f.audioTrack.id))];
-  if (audioAssignments.length < 10) audioAssignments.push(ids.length);
-  if (audioPreselected !== null || ids.length === 0) return;
-  if (ids.length === 1) { audioPreselected = ""; return; }
-  const target = resolveAudioTarget(ids, formats);
-  audioPreselected = target || "";
+  const r = AudioChoice.assigned(audioPre, ids, () => resolveAudioTarget(ids, formats));
+  audioPre = r.state;
+  if (!r.log) return;
+  const target = r.write;
   const youtubeDefault = formats.find((f) => f.audioTrack.audioIsDefault)?.audioTrack?.id || null;
   let error = null;
   if (target) {
@@ -68,7 +105,7 @@ function preselectAudio(pr) {
       storage.setItem("yt-player-user-settings", JSON.stringify({ data: JSON.stringify(items), expiration: now + 30 * 86400000, creation: now }));
     } catch (e) { error = String(e); }
   }
-  send("audio", { phase: "preselect", wanted: launch.audio, target, youtubeDefault, available: ids, assignments: audioAssignments, error });
+  send("audio", { phase: "preselect", wanted: launch.audio, target, youtubeDefault, available: ids, assignments: audioPre.assignments, error });
 }
 function audioFormatsOf(pr) {
   return (pr?.streamingData?.adaptiveFormats || []).filter((f) => f.audioTrack && f.audioTrack.id);
@@ -809,9 +846,7 @@ function hookVideo(v) {
 // language and may be an automatic dub).
 // YouTube applies its own track choice once playback has started, overriding anything set
 // earlier, so the switch waits for real playback and is checked and retried afterwards.
-let audioState = "idle"; // idle -> waiting -> done
-let audioAttempts = 0;
-let audioTargetId = null;
+let audio = AudioChoice.initial;
 function trackLangId(t) {
   try { return typeof t.getLanguageInfo === "function" ? pageJson(t.getLanguageInfo())?.id ?? null : null; } catch (e) { return null; }
 }
@@ -833,7 +868,7 @@ function resolveAudioTarget(ids, formats = audioFormatsOf(pageJson(page.ytInitia
   return null;
 }
 function applyAudioPreference(v) {
-  if (!launch.audio || audioState === "done" || audioState === "waiting") return;
+  if (!launch.audio || !AudioChoice.due(audio, Date.now())) return;
   const p = player();
   if (!p || typeof p.getAvailableAudioTracks !== "function" || typeof p.setAudioTrack !== "function") return;
   // Wait for real playback: before that the player reports a placeholder track ("und").
@@ -843,31 +878,18 @@ function applyAudioPreference(v) {
   const ids = tracks.map(trackLangId);
   const currentId = trackLangId(p.getAudioTrack());
   if (!currentId || currentId === "und") return;
-  if (audioTargetId === null) audioTargetId = resolveAudioTarget(ids);
-  const base = { wanted: launch.audio, target: audioTargetId, available: ids, current: currentId, attempt: audioAttempts, preselected: audioPreselected, assignments: audioAssignments };
-  if (!audioTargetId) {
-    audioState = "done";
-    send("audio", { ...base, result: tracks.length > 1 ? "no matching track" : "single track" });
-    return;
-  }
-  if (currentId === audioTargetId) {
-    audioState = "done";
-    send("audio", { ...base, result: "playing wanted track" });
-    return;
-  }
-  if (audioAttempts >= 3) {
-    audioState = "done";
-    send("audio", { ...base, result: "gave up" });
-    return;
-  }
-  audioAttempts++;
+  const before = audio;
+  const r = AudioChoice.check(audio, Date.now(), currentId, ids, () => resolveAudioTarget(ids));
+  audio = r.state;
+  if (!r.result) return;
+  const base = { wanted: launch.audio, target: audio.target, available: ids, current: currentId, attempt: before.attempts, preselected: audioPre.preselected, assignments: audioPre.assignments };
   let error = null;
   // The second argument switches at the current position instead of reloading the media
   // (YouTube's own call when it applies a remembered track).
-  try { p.setAudioTrack(tracks[ids.indexOf(audioTargetId)], true); } catch (e) { error = String(e); }
-  send("audio", { ...base, result: "switching", error });
-  audioState = "waiting";
-  setTimeout(() => { audioState = "idle"; }, 2000); // then the next poll verifies
+  if (r.switchTo) {
+    try { p.setAudioTrack(tracks[ids.indexOf(r.switchTo)], true); } catch (e) { error = String(e); }
+  }
+  send("audio", r.switchTo ? { ...base, result: r.result, error } : { ...base, result: r.result });
 }
 
 // Autoplay belongs to the app's queue, so YouTube's own autoplay is switched off. If YouTube
