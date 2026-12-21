@@ -22,11 +22,17 @@ test("a seek fades out, jumps, waits for sound, fades in and ends at the old vol
   assert.deepEqual(r.state, { ...Fade.initial, token: r.state.token });
 });
 
-test("a pause fades out, pauses and puts the volume back", () => {
+test("a pause fades out, pauses and puts the volume back once the last sound is played", () => {
   let r = Fade.pause(Fade.initial, playing);
   assert.deepEqual(names(r), ["fadeOut"]);
   r = Fade.fadedOut(r.state, r.state.token);
-  assert.deepEqual(r.effects, [{ do: "pause" }, { do: "volume", to: 0.8 }]);
+  assert.deepEqual(names(r), ["pause", "awaitQuiet"]);
+  const again = Fade.play(r.state, { ...paused, volume: 0.001 });
+  assert.deepEqual(names(again), ["silence", "awaitSound", "play"], "play before that starts silent");
+  assert.equal(again.state.base, 0.8);
+  assert.deepEqual(Fade.settled(again.state, r.state.token).effects, []);
+  r = Fade.settled(r.state, r.state.token);
+  assert.deepEqual(r.effects, [{ do: "volume", to: 0.8 }]);
   assert.equal(r.state.phase, "idle");
 });
 
@@ -53,13 +59,13 @@ test("a seek and a pause during its fade both count, in either order", () => {
   const seekFirst = Fade.pause(Fade.seek(Fade.initial, 60, playing).state, quiet).state;
   const pauseFirst = Fade.seek(Fade.pause(Fade.initial, playing).state, 60, quiet).state;
   for (const s of [seekFirst, pauseFirst]) {
-    assert.deepEqual(Fade.fadedOut(s, s.token).effects, [{ do: "pause" }, { do: "jump", to: 60 }, { do: "volume", to: 0.8 }]);
+    assert.deepEqual(Fade.fadedOut(s, s.token).effects, [{ do: "pause" }, { do: "jump", to: 60 }, { do: "awaitQuiet" }]);
   }
 });
 
-test("play during the fade cancels the pause, not the seek", () => {
+test("play during the fade cancels the pause (fading in again), not the seek", () => {
   const onlyPause = Fade.play(Fade.pause(Fade.initial, playing).state, quiet).state;
-  assert.deepEqual(Fade.fadedOut(onlyPause, onlyPause.token).effects, [{ do: "volume", to: 0.8 }]);
+  assert.deepEqual(names(Fade.fadedOut(onlyPause, onlyPause.token)), ["fadeIn"]);
   const both = Fade.play(Fade.pause(Fade.seek(Fade.initial, 60, playing).state, quiet).state, quiet).state;
   assert.deepEqual(names(Fade.fadedOut(both, both.token)), ["awaitSound", "jump"]);
 });
@@ -76,12 +82,15 @@ test("quick seeks: the last one counts, relative ones add up, the volume does no
 
 test("a seek that jumps at once replaces one still to come", () => {
   const s = Fade.seek(Fade.seek(Fade.initial, 60, playing).state, 70, paused).state;
-  assert.deepEqual(names(Fade.fadedOut(s, s.token)), ["volume"]);
+  assert.deepEqual(names(Fade.fadedOut(s, s.token)), ["fadeIn"]);
 });
 
-test("silent for 3 s puts the volume back; later sound still fades in", () => {
+test("silent for 3 s: the volume goes back if the video plays, else it waits on", () => {
   const { state } = Fade.play(Fade.initial, paused);
-  const r = Fade.timeout(state, state.token);
+  const loading = Fade.timeout(state, state.token, true);
+  assert.deepEqual(names(loading), ["awaitLonger"]);
+  assert.deepEqual(names(Fade.sound(loading.state, state.token)), ["fadeIn"]);
+  const r = Fade.timeout(state, state.token, false);
   assert.deepEqual(r.effects, [{ do: "volume", to: 0.8 }]);
   assert.deepEqual(names(Fade.sound(r.state, state.token)), ["fadeIn"]);
   const fadingIn = Fade.sound(state, state.token).state;
@@ -91,7 +100,7 @@ test("silent for 3 s puts the volume back; later sound still fades in", () => {
 test("answers of an older fade are ignored", () => {
   const old = Fade.play(Fade.initial, paused).state;
   const now = Fade.pause(old, quiet).state;
-  for (const answer of ["fadedOut", "sound", "fadedIn", "timeout"]) {
+  for (const answer of ["fadedOut", "sound", "fadedIn", "settled", "timeout"]) {
     assert.deepEqual(Fade[answer](now, old.token), { state: now, effects: [] });
   }
 });
