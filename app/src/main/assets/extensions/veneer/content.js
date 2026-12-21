@@ -162,11 +162,60 @@ if (launch.codecs === "noav1" || launch.codecs === "h264") {
 // The app asks for a highest quality (quality) and, with its "Auto" on, a lowest one as well
 // (qualitymin): YouTube then chooses by itself between the two. Without a lowest one the
 // quality is fixed. The memory is only written for a fixed quality.
+// --- machine: qualityrequest (begin) ---------------------------------------------------------
+// Pure: no page access, so app/src/test/js can run it (issue #109).
+// - preset: asked for once, before the first frame. The app's first request that wants the same
+//   is skipped if YouTube plays it (asking again could switch streams for nothing); every
+//   request uses the preset up.
+// - request: asked for, then checked every 2.5 s; not reached: asked again, at most 3 checks.
+// - A newer request replaces the one being checked: token names the request a check is for.
+// - "auto" (apps before 0.36): no limit, reached at once.
+// offered: the names of the steps the video has, [] while not known.
 const QUALITY_HEIGHTS = { hd2160: 2160, hd1440: 1440, hd1080: 1080, hd720: 720, large: 480, medium: 360, small: 240, tiny: 144 };
+const QualityRequest = {
+  initial: Object.freeze({ preset: null, token: 0, lo: null, hi: null, attempt: 0, checking: false }),
+
+  // The app's maximum may be more than the video has, and its minimum less: the nearest step
+  // the video offers at or below the wanted one, or its lowest. Unchanged while not known.
+  nearest(q, offered) {
+    const steps = offered.filter((name) => QUALITY_HEIGHTS[name]).sort((a, b) => QUALITY_HEIGHTS[b] - QUALITY_HEIGHTS[a]);
+    if (steps.length === 0 || steps.includes(q)) return q;
+    return steps.find((name) => QUALITY_HEIGHTS[name] <= QUALITY_HEIGHTS[q]) || steps[steps.length - 1];
+  },
+  within(s, actual) {
+    return s.hi === "auto" || (QUALITY_HEIGHTS[actual] >= QUALITY_HEIGHTS[s.lo] && QUALITY_HEIGHTS[actual] <= QUALITY_HEIGHTS[s.hi]);
+  },
+
+  preset(s, min, max, offered) {
+    const lo = QualityRequest.nearest(min, offered);
+    const hi = QualityRequest.nearest(max, offered);
+    return { state: { ...s, preset: lo + "-" + hi }, lo, hi };
+  },
+  // min: left out or the same as q for a fixed quality; actual: what YouTube plays.
+  // ask: whether to ask YouTube; false: the preset already did.
+  request(s, q, min, offered, actual) {
+    const auto = q === "auto";
+    const hi = auto ? q : QualityRequest.nearest(q, offered);
+    const lo = auto ? q : QualityRequest.nearest(QUALITY_HEIGHTS[min] && QUALITY_HEIGHTS[min] < QUALITY_HEIGHTS[q] ? min : q, offered);
+    const state = { preset: s.preset === null ? null : "", token: s.token + 1, lo, hi, attempt: 1, checking: true };
+    if (!auto && s.preset === lo + "-" + hi && QualityRequest.within(state, actual)) {
+      return { state: { ...state, attempt: 0, checking: false }, ask: false };
+    }
+    return { state, ask: true };
+  },
+  // report: whether this check counts; again: ask once more, a check follows.
+  check(s, token, actual) {
+    if (token !== s.token || !s.checking) return { state: s, report: false, reached: false, again: false };
+    const reached = QualityRequest.within(s, actual);
+    const again = !reached && s.attempt < 3;
+    return { state: again ? { ...s, attempt: s.attempt + 1 } : { ...s, checking: false }, report: true, reached, again };
+  },
+};
+// --- machine: qualityrequest (end) -----------------------------------------------------------
 const launchQuality = QUALITY_HEIGHTS[launch.quality]
   ? { max: launch.quality, min: QUALITY_HEIGHTS[launch.qualitymin] ? launch.qualitymin : launch.quality }
   : null;
-let qualityPresetByApi = null; // asked for through the player API before playback; "" once used
+let quality = QualityRequest.initial;
 if (launchQuality && launchQuality.min === launchQuality.max) {
   let error = null;
   let before = null;
@@ -183,24 +232,14 @@ if (launchQuality && launchQuality.min === launchQuality.max) {
   } catch (e) { error = String(e); }
   send("quality", { phase: "preset-storage", wanted: launch.quality, before, error });
 }
-// The app's maximum may be more than the video has, and its minimum less: the nearest step
-// the video offers at or below the wanted one, or its lowest. Unchanged while the steps are
-// not known yet.
-function offeredQuality(q) {
-  const offered = (pageJson(api("getAvailableQualityLevels")) || []).filter((name) => QUALITY_HEIGHTS[name]);
-  if (offered.length === 0 || offered.includes(q)) return q;
-  const below = offered.filter((name) => QUALITY_HEIGHTS[name] <= QUALITY_HEIGHTS[q]);
-  const byHeight = (a, b) => QUALITY_HEIGHTS[b] - QUALITY_HEIGHTS[a];
-  return below.length > 0 ? below.sort(byHeight)[0] : offered.sort(byHeight)[offered.length - 1];
-}
+const offeredQualities = () => pageJson(api("getAvailableQualityLevels")) || [];
 // From the poll: once, as soon as YouTube's player offers its API (before the first frame).
 function presetQualityByApi() {
-  if (qualityPresetByApi !== null || !launchQuality) return;
+  if (quality.preset !== null || !launchQuality) return;
   const p = player();
   if (!p || typeof p.setPlaybackQualityRange !== "function") return;
-  const min = offeredQuality(launchQuality.min);
-  const max = offeredQuality(launchQuality.max);
-  qualityPresetByApi = min + "-" + max;
+  const { state, lo: min, hi: max } = QualityRequest.preset(quality, launchQuality.min, launchQuality.max, offeredQualities());
+  quality = state;
   const v = video();
   api("setPlaybackQualityRange", min, max);
   send("quality", {
@@ -482,52 +521,46 @@ function qualityReport() {
     h: video()?.videoHeight || 0,
   };
 }
-let qualityToken = 0;
 // q: the highest quality wanted, or "auto" (apps before 0.36: no limit at all). min: the
 // lowest; left out or the same as q for a fixed quality.
 function setQuality(q, min) {
   const p = player();
   if (!p) return send("quality", { ok: false, error: "no player" });
-  const token = ++qualityToken;
-  const auto = q === "auto";
-  const hi = auto ? q : offeredQuality(q);
-  const lo = auto ? q : offeredQuality(QUALITY_HEIGHTS[min] && QUALITY_HEIGHTS[min] < QUALITY_HEIGHTS[q] ? min : q);
-  const fixed = lo === hi;
-  const within = (actual) => QUALITY_HEIGHTS[actual] >= QUALITY_HEIGHTS[lo] && QUALITY_HEIGHTS[actual] <= QUALITY_HEIGHTS[hi];
-  // Preset before playback and YouTube plays it: asking again could switch streams for nothing.
-  // Only the first request after the preset can skip: a later pick goes through as before.
-  const preset = qualityPresetByApi;
-  if (preset) qualityPresetByApi = "";
-  if (!auto && preset === lo + "-" + hi && within(api("getPlaybackQuality"))) {
+  const { state, ask } = QualityRequest.request(quality, q, min, offeredQualities(), api("getPlaybackQuality"));
+  quality = state;
+  const { token, lo, hi } = state;
+  if (!ask) {
     send("quality", { requested: hi, min: lo, ...qualityReport(), attempt: 0, reached: true, preset: true });
     return;
   }
   const request = (both) => {
     try {
       // "auto" hands the choice back to YouTube's own adaptive logic.
-      if (auto) {
+      if (hi === "auto") {
         api("setPlaybackQualityRange", "auto");
         api("setPlaybackQuality", "auto");
       } else {
         api("setPlaybackQualityRange", lo, hi);
-        if (fixed && (both || typeof p.setPlaybackQualityRange !== "function")) api("setPlaybackQuality", hi);
+        if (lo === hi && (both || typeof p.setPlaybackQualityRange !== "function")) api("setPlaybackQuality", hi);
       }
     } catch (e) {
       send("quality", { ok: false, error: String(e) });
     }
   };
-  request(false);
-  const check = (attempt) => setTimeout(() => {
-    if (token !== qualityToken) return;
+  const checkLater = () => setTimeout(() => {
     const report = qualityReport();
-    const reached = auto || within(report.actual);
-    send("quality", { requested: hi, min: lo, ...report, attempt, reached });
-    if (!reached && attempt < 3) {
+    const { attempt } = quality;
+    const r = QualityRequest.check(quality, token, report.actual);
+    quality = r.state;
+    if (!r.report) return;
+    send("quality", { requested: hi, min: lo, ...report, attempt, reached: r.reached });
+    if (r.again) {
       request(true);
-      check(attempt + 1);
+      checkLater();
     }
   }, 2500);
-  check(1);
+  request(false);
+  checkLater();
 }
 
 // YouTube's player API where it exists: after the end of a video it ignores play() on the
