@@ -88,6 +88,10 @@ jobs:
       - name: Unit tests and lint
         run: ./gradlew testDebugUnitTest :data:jvmTest lintDebug --warning-mode=fail --console=plain
 
+      # The adapter's state machines (content.js), with the runner's own Node; no packages.
+      - name: Adapter tests
+        run: node --test app/src/test/js/*.test.mjs
+
       # Tests that need the whole app screen on the JVM (app/src/screenshotTest, classes ending
       # in "Test", e.g. that Play opens the player). They share the screenshot setup
       # (Robolectric), which downloads its Android jar (~240 MB) from Google's Maven mirror;

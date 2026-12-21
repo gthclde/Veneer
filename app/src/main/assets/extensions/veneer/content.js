@@ -642,11 +642,74 @@ port.onMessage.addListener((msg) => {
 //   be set any more, so it is never used;
 // - YouTube turns subtitles on by itself for some videos (audio language differs from the page
 //   language, uploader settings), so the app's choice is applied at every start.
-let captionsWanted;        // undefined: no choice yet; null: off; { lang, kind }
-let captionsTries = 0;     // corrections for the current choice
-let captionsSettled = true;
-let captionsFixes = 0;     // later corrections, when YouTube changed the track by itself
-let captionsLastCheck = 0;
+// --- machine: captions (begin) --------------------------------------------------------------
+// Pure: no page access, so app/src/test/js can run it. One check() per poll returns the next
+// state and the effects to run (issue #109).
+// - A new choice (want) is applied, checked every 0.5 s until it shows ("ok"), or given up after
+//   10 tries, or left when the video has no such language ("no such track").
+// - Once settled it is checked every 2 s. When YouTube changes the track by itself, the choice is
+//   applied again, at most 3 times per choice, then left alone so the two never fight.
+// - "Off": YouTube's own empty track, and from the 3rd try also its subtitles button if still on.
+// - What shows is reported once the choice is settled (the runner sends it only when it changed).
+// - No track list yet: alternately load the captions module and switch subtitles on.
+const Captions = {
+  initial: Object.freeze({ wanted: undefined, tries: 0, settled: true, fixes: 0, lastCheck: 0 }),
+
+  // lang null: off.
+  want(lang, kind) {
+    return { wanted: lang ? { lang, kind: kind || null } : null, tries: 0, settled: false, fixes: 0, lastCheck: 0 };
+  },
+
+  matches(wanted, now) {
+    if (wanted === null) return now === null;
+    return now !== null && now.lang === wanted.lang && (now.kind || null) === (wanted.kind || null);
+  },
+
+  // t: now (ms); now: the track showing or null; on: YouTube says subtitles are on; tracks: a
+  // function returning the track list, called only when needed (it asks the page).
+  check(s, t, now, on, tracks) {
+    if (s.wanted === undefined || t - s.lastCheck < (s.settled ? 2000 : 500)) return { state: s, effects: [] };
+    s = { ...s, lastCheck: t };
+    const base = { wanted: s.wanted, showing: now, on };
+    const names = (list) => list.map((x) => x.languageCode + (x.kind ? "/" + x.kind : ""));
+    if (Captions.matches(s.wanted, now)) {
+      const effects = s.settled ? [] : [{ log: { ...base, ok: true, tries: s.tries } }];
+      return { state: { ...s, settled: true }, effects: [...effects, { report: now }] };
+    }
+    const effects = [];
+    if (s.settled) {
+      if (s.fixes >= 3) return { state: s, effects: [{ report: now }] };
+      s = { ...s, fixes: s.fixes + 1, tries: 0, settled: false };
+      effects.push({ log: { ...base, result: "changed by YouTube", fix: s.fixes } });
+    }
+    if (s.tries >= 10) {
+      return { state: { ...s, settled: true }, effects: [...effects, { log: { ...base, ok: false, result: "gave up", available: names(tracks()) } }, { report: now }] };
+    }
+    s = { ...s, tries: s.tries + 1 };
+    if (s.wanted === null) {
+      effects.push({ api: "off" });
+      // Asked again after "off": the empty track may already have switched them off.
+      if (s.tries >= 3) effects.push({ api: "toggleSubtitlesIfOn" });
+      return { state: s, effects };
+    }
+    const list = tracks();
+    if (!list.length) {
+      effects.push({ api: s.tries % 2 === 1 ? "loadModule" : "toggleSubtitlesOn" });
+      return { state: s, effects };
+    }
+    const w = s.wanted;
+    const track = list.find((x) => x.languageCode === w.lang && (x.kind || null) === w.kind)
+      || list.find((x) => x.languageCode === w.lang);
+    if (!track) {
+      return { state: { ...s, settled: true }, effects: [...effects, { log: { ...base, ok: false, result: "no such track", available: names(list) } }, { report: now }] };
+    }
+    effects.push({ api: "setTrack", track });
+    return { state: s, effects };
+  },
+};
+// --- machine: captions (end) ----------------------------------------------------------------
+
+let captions = Captions.initial;
 let captionsReported = "";
 
 function captionsTracks() {
@@ -656,16 +719,8 @@ function captionsShowing() {
   const t = pageJson(api("getOption", "captions", "track")) || {};
   return t.languageCode ? { lang: t.languageCode, kind: t.kind || null, name: t.displayName || null } : null;
 }
-function captionsMatch(now) {
-  if (captionsWanted === null) return now === null;
-  return now !== null && now.lang === captionsWanted.lang && (now.kind || null) === (captionsWanted.kind || null);
-}
 function wantCaptions(lang, kind) {
-  captionsWanted = lang ? { lang, kind: kind || null } : null;
-  captionsTries = 0;
-  captionsFixes = 0;
-  captionsSettled = false;
-  captionsLastCheck = 0;
+  captions = Captions.want(lang, kind);
   checkCaptions();
 }
 function reportCaptions(now) {
@@ -675,58 +730,20 @@ function reportCaptions(now) {
   send("captionsShowing", { lang: now?.lang || null, kind: now?.kind || null, name: now?.name || null });
 }
 function checkCaptions() {
-  if (captionsWanted === undefined || !player()) return;
-  const t = Date.now();
-  if (t - captionsLastCheck < (captionsSettled ? 2000 : 500)) return;
-  captionsLastCheck = t;
-  const now = captionsShowing();
-  const base = { wanted: captionsWanted, showing: now, on: api("isSubtitlesOn") === true };
-  if (captionsMatch(now)) {
-    if (!captionsSettled) send("captions", { ...base, ok: true, tries: captionsTries });
-    captionsSettled = true;
-    reportCaptions(now);
-    return;
+  if (captions.wanted === undefined || !player()) return;
+  let list = null;
+  const tracks = () => (list ??= captionsTracks());
+  const { state, effects } = Captions.check(captions, Date.now(), captionsShowing(), api("isSubtitlesOn") === true, tracks);
+  captions = state;
+  for (const e of effects) {
+    if (e.log) send("captions", e.log);
+    else if ("report" in e) reportCaptions(e.report);
+    else if (e.api === "off") api("setOption", "captions", "track", cloneInto({}, page));
+    else if (e.api === "setTrack") api("setOption", "captions", "track", cloneInto(e.track, page));
+    else if (e.api === "toggleSubtitlesIfOn") { if (api("isSubtitlesOn") === true) api("toggleSubtitles"); }
+    else if (e.api === "loadModule") api("loadModule", "captions");
+    else api(e.api);
   }
-  if (captionsSettled) {
-    // YouTube changed the track by itself (late module start, a new audio track). Corrected a
-    // few times per choice, then left alone so the two never fight.
-    if (captionsFixes >= 3) { reportCaptions(now); return; }
-    captionsFixes++;
-    captionsTries = 0;
-    captionsSettled = false;
-    send("captions", { ...base, result: "changed by YouTube", fix: captionsFixes });
-  }
-  if (captionsTries >= 10) {
-    captionsSettled = true;
-    send("captions", { ...base, ok: false, result: "gave up", available: captionsTracks().map((x) => x.languageCode + (x.kind ? "/" + x.kind : "")) });
-    reportCaptions(now);
-    return;
-  }
-  captionsTries++;
-  if (captionsWanted === null) {
-    api("setOption", "captions", "track", cloneInto({}, page));
-    // YouTube's own subtitles button, as a second way, if the track is still there.
-    if (captionsTries >= 3 && api("isSubtitlesOn") === true) api("toggleSubtitles");
-    return;
-  }
-  const list = captionsTracks();
-  if (!list.length) {
-    // No track list yet: the module has not loaded its data. Loading it, or YouTube's own
-    // "subtitles on", fetches it.
-    if (captionsTries % 2 === 1) api("loadModule", "captions");
-    else api("toggleSubtitlesOn");
-    return;
-  }
-  const w = captionsWanted;
-  const track = list.find((x) => x.languageCode === w.lang && (x.kind || null) === w.kind)
-    || list.find((x) => x.languageCode === w.lang);
-  if (!track) {
-    captionsSettled = true;
-    send("captions", { ...base, ok: false, result: "no such track", available: list.map((x) => x.languageCode + (x.kind ? "/" + x.kind : "")) });
-    reportCaptions(now);
-    return;
-  }
-  api("setOption", "captions", "track", cloneInto(track, page));
 }
 
 // webauthn: whether the page can reach WebAuthn; the app switches it off (see GeckoHost).
