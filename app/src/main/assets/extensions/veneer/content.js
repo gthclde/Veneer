@@ -554,100 +554,133 @@ function jumpTo(to) {
   if (ended) play();
 }
 
-// Seeks without a tick: cutting the sound off mid-wave clicks (owner's report), so the volume
-// is faded out over a few milliseconds before the jump and faded in once sound comes again.
-// The volume to return to is kept while a fade runs, so quick seeks in a row cannot ratchet it
-// down, and it is put back after 3 s whatever happens.
+// Seek, pause and play without a tick: cutting the sound off mid-wave clicks (owner's reports:
+// on seeks, and a crackle each time a notification paused the video and it went on), so the
+// volume is faded out over a few milliseconds before the jump or pause, and in once sound
+// comes again.
+// --- machine: fade (begin) ------------------------------------------------------------------
+// Pure: no page access, so app/src/test/js can run it (issue #109).
+// Phases: idle; out (fading out, then jump and/or pause); silent (jumped or started, waiting
+// for sound); in (fading in).
+// - Without a playing, audible video there is nothing to fade: seek, pause and play act at once.
+// - base is the volume to return to, kept from the first fade until idle, so quick seeks in a
+//   row cannot ratchet it down.
+// - A newer request takes a running fade over. While fading out: a new seek replaces the old
+//   one, a pause and a seek both count, and play cancels only the pause.
+// - Silent for 3 s: the volume is put back, whatever happens; sound coming later still fades in.
+// token names the running fade: answers (fadedOut, sound, fadedIn, timeout) of an older one are
+// ignored.
+const Fade = {
+  initial: Object.freeze({ phase: "idle", token: 0, base: null, jump: null, pause: false }),
+
+  // video: { paused, ended, muted, volume }, or null without one.
+  canFade(s, video) {
+    return !!video && !video.muted && !(s.base === null && video.volume === 0);
+  },
+  // Where a relative seek starts: the jump still to come, else the current position.
+  position(s, current) {
+    return s.phase === "out" && s.jump !== null ? s.jump : current;
+  },
+
+  seek(s, to, video) {
+    if (!Fade.canFade(s, video) || video.paused || video.ended) return { state: { ...s, jump: null }, effects: [{ do: "jump", to }] };
+    return Fade.out(s, video, to, s.phase === "out" && s.pause);
+  },
+  pause(s, video) {
+    if (!Fade.canFade(s, video) || video.paused) return { state: s, effects: [{ do: "pause" }] };
+    return Fade.out(s, video, s.phase === "out" ? s.jump : null, true);
+  },
+  play(s, video) {
+    if (!Fade.canFade(s, video) || !video.paused) return { state: { ...s, pause: false }, effects: [{ do: "play" }] };
+    const jump = s.phase === "out" && s.jump !== null ? [{ do: "jump", to: s.jump }] : [];
+    const state = { phase: "silent", token: s.token + 1, base: s.base ?? video.volume, jump: null, pause: false };
+    return { state, effects: [...jump, { do: "silence" }, { do: "awaitSound" }, { do: "play" }] };
+  },
+  out(s, video, jump, pause) {
+    return { state: { phase: "out", token: s.token + 1, base: s.base ?? video.volume, jump, pause }, effects: [{ do: "fadeOut" }] };
+  },
+
+  fadedOut(s, token) {
+    if (token !== s.token || s.phase !== "out") return { state: s, effects: [] };
+    const effects = [];
+    if (s.pause) effects.push({ do: "pause" });
+    if (s.jump !== null && !s.pause) effects.push({ do: "awaitSound" });
+    if (s.jump !== null) effects.push({ do: "jump", to: s.jump });
+    if (s.jump !== null && !s.pause) return { state: { ...s, phase: "silent", jump: null }, effects };
+    return Fade.idle(s, effects);
+  },
+  sound(s, token) {
+    if (token !== s.token || s.phase !== "silent") return { state: s, effects: [] };
+    return { state: { ...s, phase: "in" }, effects: [{ do: "fadeIn" }] };
+  },
+  fadedIn(s, token) {
+    if (token !== s.token || s.phase !== "in") return { state: s, effects: [] };
+    return Fade.idle(s, []);
+  },
+  timeout(s, token) {
+    if (token !== s.token || s.phase !== "silent") return { state: s, effects: [] };
+    return { state: s, effects: [{ do: "volume", to: s.base }] };
+  },
+  idle(s, effects) {
+    return { state: { ...Fade.initial, token: s.token }, effects: [...effects, { do: "volume", to: s.base }] };
+  },
+};
+// --- machine: fade (end) --------------------------------------------------------------------
+
 const FADE_OUT_MS = 70;
 const FADE_IN_MS = 100;
 const FADE_STEPS = 7;
-let fadeBase = null;
-let fadeToken = 0;
+let fade = Fade.initial;
 
-function rampVolume(v, from, to, ms, token) {
-  return new Promise((resolve) => {
-    let i = 0;
-    const step = () => {
-      if (token !== fadeToken) return resolve(false);
-      i++;
-      // Never quite 0: YouTube's player may take a 0 for "muted".
-      v.volume = Math.max(0.001, from + (to - from) * (i / FADE_STEPS));
-      if (i >= FADE_STEPS) return resolve(true);
-      setTimeout(step, ms / FADE_STEPS);
-    };
-    step();
-  });
+// Runs the machine's step and then its effects; v: the video they are for.
+function runFade(v, { state, effects }) {
+  fade = state;
+  const { token, base } = state;
+  for (const e of effects) {
+    switch (e.do) {
+      case "jump": jumpTo(e.to); break;
+      case "pause": if (player()) api("pauseVideo"); else video()?.pause(); break;
+      case "play": play(); break;
+      case "silence": v.volume = 0.001; break;
+      case "volume": v.volume = e.to; break;
+      case "fadeOut": rampVolume(v, v.volume, 0, FADE_OUT_MS, token, () => runFade(v, Fade.fadedOut(fade, token))); break;
+      case "fadeIn": rampVolume(v, 0, base, FADE_IN_MS, token, () => runFade(v, Fade.fadedIn(fade, token))); break;
+      case "awaitSound": {
+        // Sound again: right after the jump if the new spot is buffered, else when the player
+        // plays (again) after loading it.
+        const sound = () => runFade(v, Fade.sound(fade, token));
+        v.addEventListener("playing", sound, { once: true });
+        v.addEventListener("seeked", () => { if (v.readyState >= 3 && !v.paused) sound(); }, { once: true });
+        setTimeout(() => runFade(v, Fade.timeout(fade, token)), 3000);
+        break;
+      }
+    }
+  }
 }
-
+function rampVolume(v, from, to, ms, token, done) {
+  let i = 0;
+  const step = () => {
+    if (token !== fade.token) return;
+    i++;
+    // Never quite 0: YouTube's player may take a 0 for "muted".
+    v.volume = Math.max(0.001, from + (to - from) * (i / FADE_STEPS));
+    if (i >= FADE_STEPS) return done();
+    setTimeout(step, ms / FADE_STEPS);
+  };
+  step();
+}
+const fadeFacts = (v) => (v ? { paused: v.paused, ended: isEnded(), muted: v.muted, volume: v.volume } : null);
 function seek(to) {
   const v = video();
-  if (!v || v.paused || isEnded() || v.muted || (fadeBase === null && v.volume === 0)) return jumpTo(to);
-  const token = ++fadeToken;
-  if (fadeBase === null) fadeBase = v.volume;
-  const base = fadeBase;
-  const restore = () => {
-    if (token !== fadeToken || fadeBase === null) return;
-    v.volume = base;
-    fadeBase = null;
-  };
-  setTimeout(restore, 3000);
-  rampVolume(v, v.volume, 0, FADE_OUT_MS, token).then((faded) => {
-    if (!faded) return;
-    jumpTo(to);
-    // In again when sound comes: right after the jump if the new spot is buffered, else when
-    // the player plays again after loading it.
-    let started = false;
-    const fadeIn = () => {
-      if (started) return;
-      started = true;
-      v.removeEventListener("playing", fadeIn);
-      rampVolume(v, 0, base, FADE_IN_MS, token).then((done) => { if (done) restore(); });
-    };
-    v.addEventListener("playing", fadeIn);
-    v.addEventListener("seeked", () => { if (v.readyState >= 3 && !v.paused) fadeIn(); }, { once: true });
-  });
-}
-
-// Pause and play without a tick, for the same reason (owner's report: a crackle each time a
-// notification paused the video and it went on): the sound fades out before the pause and in
-// after the start.
-let wantPaused = false;
-function pauseNow() {
-  if (player()) api("pauseVideo"); else video()?.pause();
+  runFade(v, Fade.seek(fade, to, fadeFacts(v)));
 }
 function pauseSoftly() {
-  wantPaused = true;
   const v = video();
-  if (!v || v.paused || v.muted || (fadeBase === null && v.volume === 0)) return pauseNow();
-  const token = ++fadeToken;
-  if (fadeBase === null) fadeBase = v.volume;
-  const base = fadeBase;
-  rampVolume(v, v.volume, 0, FADE_OUT_MS, token).then((faded) => {
-    // A seek in between took the fade over: the pause still counts, unless play came.
-    if (wantPaused) pauseNow();
-    if (!faded) return;
-    v.volume = base;
-    fadeBase = null;
-  });
+  runFade(v, Fade.pause(fade, fadeFacts(v)));
 }
 function playSoftly() {
-  wantPaused = false;
   const v = video();
-  if (!v || !v.paused || v.muted || (fadeBase === null && v.volume === 0)) return play();
-  const token = ++fadeToken;
-  if (fadeBase === null) fadeBase = v.volume;
-  const base = fadeBase;
-  const restore = () => {
-    if (token !== fadeToken || fadeBase === null) return;
-    v.volume = base;
-    fadeBase = null;
-  };
-  setTimeout(restore, 3000);
-  v.volume = 0.001;
-  v.addEventListener("playing", () => {
-    rampVolume(v, 0, base, FADE_IN_MS, token).then((done) => { if (done) restore(); });
-  }, { once: true });
-  play();
+  runFade(v, Fade.play(fade, fadeFacts(v)));
 }
 
 port.onMessage.addListener((msg) => {
@@ -656,7 +689,7 @@ port.onMessage.addListener((msg) => {
     case "play": playSoftly(); break;
     case "pause": pauseSoftly(); break;
     case "seek": seek(msg.to); break;
-    case "seekBy": if (v) seek(v.currentTime + msg.by); break;
+    case "seekBy": if (v) seek(Fade.position(fade, v.currentTime) + msg.by); break;
     // Live streams: back to the live edge (YouTube's own call, as its "Live" button).
     case "seekLive": api("seekToLiveHead"); break;
     case "speed": if (v) v.playbackRate = msg.rate; break;
