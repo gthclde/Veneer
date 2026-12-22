@@ -108,7 +108,7 @@ class PlayerController(
             online.collect { isOnline ->
                 if (isOnline && _state.value.phase == Phase.Offline) {
                     DebugLog.add("back online: loading again")
-                    loadCurrent()
+                    reload()
                 }
             }
         }
@@ -146,19 +146,17 @@ class PlayerController(
     private var session: PlaySession? = null
     private var view: GeckoView? = null
     private var loadJob: Job? = null
-    private var fallbackJob: Job? = null
-    private var playWatchdog: Job? = null
     /** A pause by an interruption, to go back a little when playback goes on (issue #21). */
     private val interruption = Interruption()
-    /** Revivals since playback last ran; reset by playing. */
-    private var revivals = 0
-    private var revivedUid: Long? = null
+    /** What to do when a video does not play as it should ([Recovery]), and its one timer. */
+    private var recovery = Recovery()
+    private var recoveryTimer: Job? = null
 
     // Per load of the current item.
     private var metadata: PageEvent.Metadata? = null
     private var historyRecorded = false
-    private var botRetryDone = false
     private var lastPositionSaveAt = 0L
+    /** Where this load was asked to start; kept while it plays, for loading it again. */
     private var requestedStartSeconds: Long? = null
     private var inBackground = false
     /** Video quality: what is asked of YouTube, and when ([QualityState]). */
@@ -332,16 +330,16 @@ class PlayerController(
     /** Stops playback and closes the session; the queue stays. */
     fun stop() {
         loadJob?.cancel()
-        fallbackJob?.cancel()
+        onRecovery(Recovery.Event.Settled)
         scope.launch { closeSession() }
         _state.update { it.copy(phase = it.phase.on(Phase.Event.Stop), positionSec = 0.0, adShowing = false, blockedBy = null) }
         publish()
     }
 
-    /** Loads the current item again in a fresh session. */
+    /** Loads the current item again in a fresh session, where it was. */
     fun retry() {
-        botRetryDone = false
-        loadCurrent()
+        onRecovery(Recovery.Event.AskedAgain)
+        reload()
     }
 
     // ---- playback ----
@@ -357,6 +355,7 @@ class PlayerController(
             0.0
         }
         when {
+            current == null && phase == Phase.Offline -> reload()
             current == null && phase.playLoads -> loadCurrent()
             // Already on its way and will play by itself. Loading it once more from here lost
             // the place: the position is 0 until the page plays, so a second "play" from the
@@ -365,7 +364,7 @@ class PlayerController(
             phase == Phase.Loading -> DebugLog.add("play while loading: already on its way")
             // A long pause in the background can cost the page: Android may kill Gecko's
             // content process, and YouTube's stream links expire after some hours.
-            current == null || !current.connected -> revive("page gone", rewind)
+            current == null || !current.connected -> onRecovery(Recovery.Event.PageGone, "page gone", rewind)
             else -> {
                 if (rewind > 0) {
                     DebugLog.add("going on after an interruption: back ${rewind}s")
@@ -373,7 +372,7 @@ class PlayerController(
                     current.seekBy(-rewind)
                 }
                 current.play()
-                if (phase == Phase.Paused) watchPlay(current)
+                if (phase == Phase.Paused) onRecovery(Recovery.Event.PlaySent)
             }
         }
     }
@@ -387,41 +386,61 @@ class PlayerController(
         val uid = state.queue.current?.uid
         if (state.isPlaying && uid != null) interruption.paused(uid)
         DebugLog.add("$why: pause")
+        onRecovery(Recovery.Event.PauseSent)
         session?.pause()
     }
 
-    /** If pressing play does not start playback soon, the page is reloaded where it was. */
-    private fun watchPlay(target: PlaySession) {
-        playWatchdog?.cancel()
-        playWatchdog = scope.launch {
-            delay(PLAY_WATCHDOG_MS)
-            if (session === target && _state.value.phase == Phase.Paused) revive("play did not start within ${PLAY_WATCHDOG_MS / 1000} s")
+    /** Sends [event] to the [Recovery] machine and does what it says; [why] goes into the log. */
+    private fun onRecovery(event: Recovery.Event, why: String = "", rewind: Double = 0.0) {
+        val (next, effect) = recovery.on(event)
+        recovery = next
+        if (next.watch == Recovery.Watch.None || effect == Recovery.Effect.StartTimer) recoveryTimer?.cancel()
+        when (effect) {
+            Recovery.Effect.StartTimer -> startRecoveryTimer(next.watch)
+            Recovery.Effect.Reload -> {
+                DebugLog.add("loading again: $why")
+                reload(rewind)
+            }
+            Recovery.Effect.GiveUp -> showPage("not reviving again ($why)")
+            Recovery.Effect.NothingPlayed -> {
+                showPage(why)
+                onVideoFailed("nothing played")
+            }
+            // Not the adapter's fault: it must not count against an update.
+            Recovery.Effect.WaitForNetwork -> offline("$why, no network")
+            Recovery.Effect.Block -> block(Playability.BotCheck)
+            null -> Unit
         }
     }
 
-    /** Loads the current video again in a fresh session, at the position it was paused at. */
-    private fun revive(why: String, rewind: Double = 0.0) {
+    private fun startRecoveryTimer(watch: Recovery.Watch) {
+        val starting = watch == Recovery.Watch.Start
+        val time = if (starting) FALLBACK_AFTER_MS else PLAY_WATCHDOG_MS
+        recoveryTimer = scope.launch {
+            delay(time)
+            onRecovery(
+                Recovery.Event.TimeUp(online = online.value, paused = _state.value.phase == Phase.Paused),
+                if (starting) "nothing played after ${time / 1000} s" else "play did not start within ${time / 1000} s",
+            )
+        }
+    }
+
+    /** Loads the current video again in a fresh session, where it was. */
+    private fun reload(rewind: Double = 0.0) {
         val item = _state.value.queue.current ?: return
-        val position = (_state.value.positionSec - rewind).toLong().coerceAtLeast(0)
-        if (item.uid != revivedUid) {
-            revivedUid = item.uid
-            revivals = 0
+        val place = Recovery.placeToReload(_state.value, requestedStartSeconds, rewind)
+        DebugLog.add("again: ${item.videoId} at ${place ?: "its start"}")
+        if (place != null) {
+            _state.update {
+                it.copy(queue = it.queue.updated(item.uid) { q -> q.copy(startSeconds = place, resume = false) })
+            }
         }
-        // A page that dies again and again is not brought back endlessly: show it instead.
-        if (++revivals > MAX_REVIVALS) {
-            showPage("not reviving again ($why)")
-            return
-        }
-        DebugLog.add("reviving ${item.videoId} at ${position}s: $why")
-        _state.update {
-            it.copy(queue = it.queue.updated(item.uid) { q -> q.copy(startSeconds = position, resume = false) })
-        }
-        botRetryDone = false
         loadCurrent()
     }
 
     override fun pause() {
         interruption.clear()
+        onRecovery(Recovery.Event.PauseSent)
         session?.pause()
     }
 
@@ -702,9 +721,9 @@ class PlayerController(
 
     private fun loadCurrent() {
         loadJob?.cancel()
-        fallbackJob?.cancel()
-        playWatchdog?.cancel()
         val item = _state.value.queue.current
+        onRecovery(Recovery.Event.Load(item?.uid))
+        requestedStartSeconds = null
         _state.update {
             it.copy(
                 phase = it.phase.on(Phase.Event.Load(hasItem = item != null)),
@@ -753,18 +772,7 @@ class PlayerController(
             newSession.open(start, settings.audioPreference, startQuality)
             showSessionOnView()
             DebugLog.add("load ${item.videoId} start=${start ?: 0}s quality=$startQuality")
-            fallbackJob = scope.launch {
-                delay(FALLBACK_AFTER_MS)
-                if (session === newSession && _state.value.phase == Phase.Loading) {
-                    if (!online.value) {
-                        // Not the adapter's fault: it must not count against an update.
-                        offline("nothing played after ${FALLBACK_AFTER_MS / 1000} s, no network")
-                    } else {
-                        showPage("nothing played after ${FALLBACK_AFTER_MS / 1000} s")
-                        onVideoFailed("nothing played")
-                    }
-                }
-            }
+            onRecovery(Recovery.Event.Opened)
         }
     }
 
@@ -780,8 +788,7 @@ class PlayerController(
     private fun offline(why: String) {
         DebugLog.add("offline: $why")
         loadJob?.cancel()
-        fallbackJob?.cancel()
-        playWatchdog?.cancel()
+        onRecovery(Recovery.Event.Settled)
         scope.launch { closeSession() }
         _state.update { it.copy(phase = it.phase.on(Phase.Event.WentOffline), adShowing = false) }
         publish()
@@ -789,6 +796,7 @@ class PlayerController(
 
     private fun showPage(why: String) {
         DebugLog.add("showing the page: $why")
+        onRecovery(Recovery.Event.Settled)
         session?.setIsolated(false)
         _state.update { it.copy(phase = it.phase.on(Phase.Event.PageShown)) }
         publish()
@@ -820,7 +828,7 @@ class PlayerController(
             }
             is PageEvent.CaptionsShowing -> onCaptionsShowing(event)
             is PageEvent.VideoSize -> _state.update { it.copy(verticalVideo = event.height > event.width) }
-            is PageEvent.Died -> if (_state.value.phase.revivesWhenPageDies) revive(event.reason)
+            is PageEvent.Died -> if (_state.value.phase.revivesWhenPageDies) onRecovery(Recovery.Event.PageGone, event.reason)
         }
     }
 
@@ -871,13 +879,7 @@ class PlayerController(
         }
         when (val playability = meta.playability) {
             Playability.Playable -> Unit
-            Playability.BotCheck -> if (!botRetryDone) {
-                botRetryDone = true
-                DebugLog.add("bot check: retrying once in a fresh session")
-                loadCurrent()
-            } else {
-                block(playability)
-            }
+            Playability.BotCheck -> onRecovery(Recovery.Event.BotCheck, "bot check")
             is Playability.Unknown -> {
                 showPage("unknown playability ${playability.status}")
                 onVideoFailed("page data not understood")
@@ -889,14 +891,14 @@ class PlayerController(
 
     private fun block(playability: Playability) {
         DebugLog.add("blocked: $playability")
-        fallbackJob?.cancel()
+        onRecovery(Recovery.Event.Settled)
         scope.launch { closeSession() }
         _state.update { it.copy(phase = it.phase.on(Phase.Event.Blocked), blockedBy = playability) }
         publish()
     }
 
     private fun onStarted(source: PlaySession) {
-        fallbackJob?.cancel()
+        onRecovery(Recovery.Event.Started)
         onVideoStarted()
         // The page was shown as a fallback (it did not start in time, or a dialog came up) and
         // the video plays after all: back to the player alone. Without this, a slow start
@@ -929,19 +931,15 @@ class PlayerController(
 
     private fun onProgress(source: PlaySession, progress: PageEvent.Progress) {
         _state.update {
-            val phase = it.phase.on(Phase.Event.Progress(paused = progress.paused))
-            if (phase == Phase.Playing) {
-                playWatchdog?.cancel()
-                revivals = 0
-            }
             it.copy(
-                phase = phase,
+                phase = it.phase.on(Phase.Event.Progress(paused = progress.paused)),
                 positionSec = progress.positionSec ?: it.positionSec,
                 durationSec = progress.durationSec ?: it.durationSec,
                 rate = progress.rate,
                 atLiveHead = progress.atLiveHead ?: it.atLiveHead,
             )
         }
+        if (_state.value.isPlaying) onRecovery(Recovery.Event.Playing)
         publish()
         scope.launch { savePosition(source.videoId, force = progress.paused) }
     }
@@ -957,7 +955,7 @@ class PlayerController(
                 // The adapter's play() starts an ended video from the beginning, on the same page.
                 DebugLog.add("repeat ${s.repeat}: again")
                 source.play()
-                watchPlay(source)
+                onRecovery(Recovery.Event.PlaySent)
             }
             AfterEnd.Next -> next()
             AfterEnd.FromTheTop -> moveTo(s.queue.restarted())
@@ -971,8 +969,7 @@ class PlayerController(
         // End of the queue: close the page. An open page keeps Gecko's hold on the screen
         // (owner's report: the screen did not turn off after the last video), and it costs
         // battery for nothing. Replay loads the video again (see play()).
-        fallbackJob?.cancel()
-        playWatchdog?.cancel()
+        onRecovery(Recovery.Event.Settled)
         scope.launch { closeSession() }
     }
 
@@ -1033,7 +1030,6 @@ class PlayerController(
         private const val FIRST_CPU_LOG_MS = 30_000L
         private const val FALLBACK_AFTER_MS = 15_000L
         private const val PLAY_WATCHDOG_MS = 5_000L
-        private const val MAX_REVIVALS = 2
         private const val POSITION_SAVE_INTERVAL_MS = 5_000L
     }
 }
