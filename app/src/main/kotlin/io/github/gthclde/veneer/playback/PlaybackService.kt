@@ -59,7 +59,7 @@ class PlaybackService : MediaSessionService() {
     /**
      * Every play or pause from outside the app says in the log who sent it. After voice typing
      * or a call, a car or headset sends "play" even to a video the user had paused before:
-     * that one is not followed ([OutsidePlayGuard]). The notification and the lock screen
+     * that one is not followed ([AudioFocus.allowsOutsidePlay]). The notification and the lock screen
      * (a finger) always are.
      *
      * A media key (car, headset) reaches the app as a broadcast to itself, so its sender reads
@@ -86,7 +86,7 @@ class PlaybackService : MediaSessionService() {
     /**
      * Media keys (car, headset, and what the phone itself sends when voice typing ends) are in
      * the log with the device they came from. A key that would start a video the user had
-     * paused before voice typing or a call is taken out here ([OutsidePlayGuard]).
+     * paused before voice typing or a call is taken out here ([AudioFocus.allowsOutsidePlay]).
      *
      * This is the place for it: Media3 passes a media key on as if the notification had sent
      * it, so further down it cannot be told from a finger on the notification (owner's log,

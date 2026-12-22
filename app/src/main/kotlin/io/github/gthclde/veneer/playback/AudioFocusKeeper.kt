@@ -37,24 +37,24 @@ import kotlinx.coroutines.launch
  * full volume).
  *
  * A video the user had paused before such a moment stays paused: a "play" a car or headset
- * sends when the moment is over is not followed ([OutsidePlayGuard]).
+ * sends when the moment is over is not followed ([AudioFocus.allowsOutsidePlay]).
  *
  * Android only tells the app that holds the focus. If the request is refused (Android 15
  * refuses an app that is neither on screen nor running a playback service at that moment),
  * it is asked again while the video plays; before, nothing paused the video until the next
  * start. Every request and every change is in the log.
+ *
+ * What follows from what is decided in [AudioFocus]; this class talks to Android and the player.
  */
 class AudioFocusKeeper(context: Context, private val player: PlayerController) {
     private val appContext = context.applicationContext
     private val audio = appContext.getSystemService(AudioManager::class.java)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var held = false
-    private var resumeOnGain = false
+    private var focus = AudioFocus()
     private var retry: Job? = null
-    private val outsidePlay = OutsidePlayGuard()
 
     /** Whether a "play" from a car, a headset or another app may start the video now. */
-    fun allowsOutsidePlay(): Boolean = outsidePlay.allows(SystemClock.elapsedRealtime())
+    fun allowsOutsidePlay(): Boolean = focus.allowsOutsidePlay(SystemClock.elapsedRealtime())
 
     private val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
         .setAudioAttributes(
@@ -93,11 +93,11 @@ class AudioFocusKeeper(context: Context, private val player: PlayerController) {
         scope.launch {
             player.state.map { it.phase }.distinctUntilChanged().collect { phase ->
                 when (phase) {
-                    Phase.Playing -> {
-                        outsidePlay.reset()
-                        acquire()
+                    Phase.Playing -> on(AudioFocus.Event.Playing)
+                    Phase.Idle, Phase.Ended, Phase.Blocked, Phase.Offline -> {
+                        retry?.cancel()
+                        on(AudioFocus.Event.Stopped)
                     }
-                    Phase.Idle, Phase.Ended, Phase.Blocked, Phase.Offline -> release()
                     // Paused (also by us, waiting to resume), loading, page shown: keep it.
                     else -> Unit
                 }
@@ -105,49 +105,43 @@ class AudioFocusKeeper(context: Context, private val player: PlayerController) {
         }
     }
 
-    private fun acquire() {
-        if (held) return
-        val result = audio.requestAudioFocus(request)
-        held = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-        resumeOnGain = false
-        DebugLog.add("audio focus requested: ${if (held) "granted" else "refused ($result)"}")
-        retry?.cancel()
-        if (!held) {
-            retry = scope.launch {
+    private fun on(event: AudioFocus.Event, why: String = "") {
+        val (next, effect) = focus.on(event)
+        focus = next
+        when (effect) {
+            AudioFocus.Effect.Request -> request()
+            AudioFocus.Effect.RetryLater -> retry = scope.launch {
                 delay(RETRY_MS)
-                if (player.state.value.isPlaying) acquire()
+                on(AudioFocus.Event.RetryDue(playing = player.state.value.isPlaying))
             }
+            AudioFocus.Effect.Abandon -> audio.abandonAudioFocusRequest(request)
+            AudioFocus.Effect.Pause -> {
+                val resume = (next.hold as? AudioFocus.Hold.Interrupted)?.let { " (resume later=${it.resumeLater})" }.orEmpty()
+                player.pauseForInterruption("audio focus $why$resume")
+            }
+            AudioFocus.Effect.Resume -> player.play()
+            null -> Unit
         }
     }
 
-    private fun release() {
+    private fun request() {
         retry?.cancel()
-        if (!held) return
-        audio.abandonAudioFocusRequest(request)
-        held = false
-        resumeOnGain = false
+        val result = audio.requestAudioFocus(request)
+        val granted = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        DebugLog.add("audio focus requested: ${if (granted) "granted" else "refused ($result)"}")
+        on(AudioFocus.Event.Answered(granted))
     }
 
     private fun onFocusChange(change: Int) {
+        val playing = player.state.value.isPlaying
         when (change) {
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
-                // Asked again while already paused for one: still resume afterwards.
-                resumeOnGain = resumeOnGain || player.state.value.isPlaying
-                outsidePlay.interruptionStarted(resumeLater = resumeOnGain)
-                val kind = if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) "lost for a moment" else "another sound asks for quiet"
-                player.pauseForInterruption("audio focus $kind (resume later=$resumeOnGain)")
-            }
-            AudioManager.AUDIOFOCUS_LOSS -> {
-                held = false
-                resumeOnGain = false
-                outsidePlay.reset()
-                player.pauseForInterruption("audio focus lost")
-            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> on(AudioFocus.Event.LostForMoment(playing), "lost for a moment")
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> on(AudioFocus.Event.LostForMoment(playing), "another sound asks for quiet")
+            AudioManager.AUDIOFOCUS_LOSS -> on(AudioFocus.Event.LostForGood, "lost")
             AudioManager.AUDIOFOCUS_GAIN -> {
-                DebugLog.add("audio focus back${if (resumeOnGain) ": resume" else ""}")
-                outsidePlay.interruptionOver(SystemClock.elapsedRealtime())
-                if (resumeOnGain) player.play()
-                resumeOnGain = false
+                val resumes = focus.hold == AudioFocus.Hold.Interrupted(resumeLater = true)
+                DebugLog.add("audio focus back${if (resumes) ": resume" else ""}")
+                on(AudioFocus.Event.Back(SystemClock.elapsedRealtime()))
             }
         }
     }
