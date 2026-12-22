@@ -561,15 +561,21 @@ function jumpTo(to) {
 // --- machine: fade (begin) ------------------------------------------------------------------
 // Pure: no page access, so app/src/test/js can run it (issue #109).
 // Phases: idle; out (fading out, then jump and/or pause); silent (jumped or started, waiting
-// for sound); in (fading in).
+// for sound); in (fading in); settle (paused, waiting for the last sound to be played).
+// Gecko's audio output multiplies by the volume without smoothing it, so a big change while
+// anything still sounds is a pop: the volume only goes back in a fade or when nothing sounds.
 // - Without a playing, audible video there is nothing to fade: seek, pause and play act at once.
 // - base is the volume to return to, kept from the first fade until idle, so quick seeks in a
 //   row cannot ratchet it down.
 // - A newer request takes a running fade over. While fading out: a new seek replaces the old
 //   one, a pause and a seek both count, and play cancels only the pause.
-// - Silent for 3 s: the volume is put back, whatever happens; sound coming later still fades in.
-// token names the running fade: answers (fadedOut, sound, fadedIn, timeout) of an older one are
-// ignored.
+// - A pause cancelled by play fades in again.
+// - After a pause the volume goes back 0.3 s later: sound already handed to the phone is still
+//   played for a moment.
+// - Silent for 3 s although the video plays: the volume is put back. Still loading or paused:
+//   it waits on, so late sound fades in too.
+// token names the running fade: answers (fadedOut, sound, fadedIn, settled, timeout) of an older
+// one are ignored.
 const Fade = {
   initial: Object.freeze({ phase: "idle", token: 0, base: null, jump: null, pause: false }),
 
@@ -606,8 +612,9 @@ const Fade = {
     if (s.pause) effects.push({ do: "pause" });
     if (s.jump !== null && !s.pause) effects.push({ do: "awaitSound" });
     if (s.jump !== null) effects.push({ do: "jump", to: s.jump });
-    if (s.jump !== null && !s.pause) return { state: { ...s, phase: "silent", jump: null }, effects };
-    return Fade.idle(s, effects);
+    if (s.pause) return { state: { ...s, phase: "settle", jump: null, pause: false }, effects: [...effects, { do: "awaitQuiet" }] };
+    if (s.jump !== null) return { state: { ...s, phase: "silent", jump: null }, effects };
+    return { state: { ...s, phase: "in" }, effects: [{ do: "fadeIn" }] };
   },
   sound(s, token) {
     if (token !== s.token || s.phase !== "silent") return { state: s, effects: [] };
@@ -615,21 +622,28 @@ const Fade = {
   },
   fadedIn(s, token) {
     if (token !== s.token || s.phase !== "in") return { state: s, effects: [] };
-    return Fade.idle(s, []);
+    return Fade.idle(s);
   },
-  timeout(s, token) {
+  settled(s, token) {
+    if (token !== s.token || s.phase !== "settle") return { state: s, effects: [] };
+    return Fade.idle(s);
+  },
+  // loading: the video is paused or has nothing to play yet.
+  timeout(s, token, loading) {
     if (token !== s.token || s.phase !== "silent") return { state: s, effects: [] };
+    if (loading) return { state: s, effects: [{ do: "awaitLonger" }] };
     return { state: s, effects: [{ do: "volume", to: s.base }] };
   },
-  idle(s, effects) {
-    return { state: { ...Fade.initial, token: s.token }, effects: [...effects, { do: "volume", to: s.base }] };
+  idle(s) {
+    return { state: { ...Fade.initial, token: s.token }, effects: [{ do: "volume", to: s.base }] };
   },
 };
 // --- machine: fade (end) --------------------------------------------------------------------
 
 const FADE_OUT_MS = 70;
 const FADE_IN_MS = 100;
-const FADE_STEPS = 7;
+const FADE_STEP_MS = 5; // small steps: each one is a jump in the sound
+const SETTLE_MS = 300;
 let fade = Fade.initial;
 
 // Runs the machine's step and then its effects; v: the video they are for.
@@ -651,21 +665,27 @@ function runFade(v, { state, effects }) {
         const sound = () => runFade(v, Fade.sound(fade, token));
         v.addEventListener("playing", sound, { once: true });
         v.addEventListener("seeked", () => { if (v.readyState >= 3 && !v.paused) sound(); }, { once: true });
-        setTimeout(() => runFade(v, Fade.timeout(fade, token)), 3000);
+        awaitTimeout(v, token);
         break;
       }
+      case "awaitLonger": awaitTimeout(v, token); break;
+      case "awaitQuiet": setTimeout(() => runFade(v, Fade.settled(fade, token)), SETTLE_MS); break;
     }
   }
 }
+function awaitTimeout(v, token) {
+  setTimeout(() => runFade(v, Fade.timeout(fade, token, v.paused || v.readyState < 3)), 3000);
+}
 function rampVolume(v, from, to, ms, token, done) {
+  const steps = ms / FADE_STEP_MS;
   let i = 0;
   const step = () => {
     if (token !== fade.token) return;
     i++;
     // Never quite 0: YouTube's player may take a 0 for "muted".
-    v.volume = Math.max(0.001, from + (to - from) * (i / FADE_STEPS));
-    if (i >= FADE_STEPS) return done();
-    setTimeout(step, ms / FADE_STEPS);
+    v.volume = Math.max(0.001, from + (to - from) * (i / steps));
+    if (i >= steps) return done();
+    setTimeout(step, FADE_STEP_MS);
   };
   step();
 }
