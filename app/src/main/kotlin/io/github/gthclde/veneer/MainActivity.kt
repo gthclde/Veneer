@@ -20,11 +20,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import io.github.gthclde.veneer.diagnostics.DebugLog
+import io.github.gthclde.veneer.diagnostics.ScreenWatch
 import io.github.gthclde.veneer.playback.PlaybackService
 import io.github.gthclde.veneer.feed.LinkTarget
 import io.github.gthclde.veneer.feed.LinkTargets
@@ -56,6 +59,7 @@ class MainActivity : ComponentActivity() {
     private var verticalVideo = false
     private var controller: ListenableFuture<MediaController>? = null
     private val fullscreenController by lazy { FullscreenController(this) }
+    private val screenWatch by lazy { ScreenWatch(this) }
     private val navigator = Navigator()
     private val playlistPicker = PlaylistPicker()
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -108,6 +112,11 @@ class MainActivity : ComponentActivity() {
                 setPictureInPictureParams(pipParams())
             }
         }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                player.state.map { it.isPlaying }.distinctUntilChanged().collectLatest { playing -> if (!playing) screenWatch.watch() }
+            }
+        }
         if (savedInstanceState == null) handleLink(intent)
 
         val versionName = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
@@ -155,6 +164,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        screenWatch.onTouch()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
