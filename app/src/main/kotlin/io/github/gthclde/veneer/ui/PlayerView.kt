@@ -23,11 +23,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
-import android.os.SystemClock
-import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalViewConfiguration
 import kotlinx.coroutines.Job
@@ -147,7 +144,6 @@ private const val MAX_CONTROLS_FONT_SCALE = 1.3f
 
 private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 private const val CONTROLS_HIDE_MS = 3_000L
-private const val DOUBLE_TAP_SEEK_S = 10.0
 /** How long after the last tap an added-up seek is carried out. */
 private const val SEEK_TAPS_DONE_MS = 700L
 
@@ -244,13 +240,13 @@ internal fun touchExplorationOn(): Boolean {
 /** The double tap's ten seconds back and forth, as actions a screen reader offers. */
 @Composable
 private fun seekActions(player: PlayerController): List<CustomAccessibilityAction> {
-    val seconds = DOUBLE_TAP_SEEK_S.toInt()
+    val seconds = SeekTaps.STEP_SECONDS.toInt()
     val back = pluralStringResource(R.plurals.player_back_seconds, seconds, seconds)
     val forward = pluralStringResource(R.plurals.player_forward_seconds, seconds, seconds)
     return remember(player, back, forward) {
         listOf(
-            CustomAccessibilityAction(back) { player.seekBy(-DOUBLE_TAP_SEEK_S); true },
-            CustomAccessibilityAction(forward) { player.seekBy(DOUBLE_TAP_SEEK_S); true },
+            CustomAccessibilityAction(back) { player.seekBy(-SeekTaps.STEP_SECONDS); true },
+            CustomAccessibilityAction(forward) { player.seekBy(SeekTaps.STEP_SECONDS); true },
         )
     }
 }
@@ -290,14 +286,32 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
     }
     val visible = controls.shown
     // Double tap seeks; further quick taps add steps, skipped together once the taps stop.
-    val scope = rememberCoroutineScope()
+    // One state machine as well (SeekTapsMachine.kt).
     val doubleTapMs = LocalViewConfiguration.current.doubleTapTimeoutMillis
-    val taps = remember(doubleTapMs) { SeekTaps(DOUBLE_TAP_SEEK_S, doubleTapMs) }
-    val tapJob = remember { arrayOfNulls<Job>(1) }
-    var seekSeconds by remember { mutableDoubleStateOf(0.0) }
-    var seeking by remember { mutableStateOf(false) }
-    var seekTapCount by remember { mutableIntStateOf(0) }
-    var seekTapForward by remember { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
+    var taps by remember { mutableStateOf(SeekTaps()) }
+    val tapTimer = remember { arrayOfNulls<Job>(1) }
+    fun onTaps(event: SeekTaps.Event) {
+        val (next, effect) = taps.on(event)
+        taps = next
+        when (effect) {
+            SeekTaps.Effect.ToggleControls -> on(PlayerControls.Event.TapVideo)
+            is SeekTaps.Effect.Seek -> player.seekBy(effect.seconds)
+            null -> Unit
+        }
+    }
+    fun playingNow() = player.state.value.queue.current?.uid
+    fun onTap(forward: Boolean) {
+        onTaps(SeekTaps.Event.Tap(forward, playingNow()))
+        // Every tap starts the wait for the next one over.
+        tapTimer[0]?.cancel()
+        val wait = if (taps.seeking) SEEK_TAPS_DONE_MS else doubleTapMs
+        tapTimer[0] = scope.launch {
+            delay(wait)
+            onTaps(SeekTaps.Event.TimeUp(playingNow()))
+        }
+    }
+    DisposableEffect(player) { onDispose { onTaps(SeekTaps.Event.Left(playingNow())) } }
     // What the taps on the picture do, for those who cannot tap it: show or hide the
     // controls, and the double tap's ten seconds back and forth.
     val videoLabel = stringResource(R.string.player_video)
@@ -315,30 +329,11 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
                 onClick(toggleLabel) { on(PlayerControls.Event.TapVideo); true }
                 customActions = seekActions
             }
-            .pointerInput(taps) {
+            .pointerInput(player) {
                 detectTapGestures(
                     onTap = { offset ->
                         on(PlayerControls.Event.Touched)
-                        tapJob[0]?.cancel()
-                        val forward = offset.x >= size.width / 2
-                        if (taps.tap(forward = forward, nowMs = SystemClock.uptimeMillis())) {
-                            seekSeconds = taps.seconds
-                            seekTapForward = forward
-                            seekTapCount++
-                            seeking = true
-                            tapJob[0] = scope.launch {
-                                delay(SEEK_TAPS_DONE_MS)
-                                val sum = taps.finish()
-                                seeking = false
-                                if (sum != 0.0) player.seekBy(sum)
-                            }
-                        } else {
-                            // An ordinary tap shows or hides the controls, unless a second tap follows.
-                            tapJob[0] = scope.launch {
-                                delay(doubleTapMs)
-                                on(PlayerControls.Event.TapVideo)
-                            }
-                        }
+                        onTap(forward = offset.x >= size.width / 2)
                     },
                 )
             }
@@ -369,7 +364,7 @@ private fun Controls(player: PlayerController, state: PlayerState, fullscreen: B
                 modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).background(Color(0x99000000)).padding(4.dp),
             )
         }
-        SeekPulse(seeking, seekSeconds, forward = if (seekSeconds == 0.0) seekTapForward else seekSeconds > 0, taps = seekTapCount)
+        SeekPulse(taps)
         if (!visible) return@Box
         // Soft shades behind the controls instead of a grey wash over the whole picture.
         Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().fillMaxHeight(0.3f).background(Brush.verticalGradient(listOf(Color(0x66000000), Color.Transparent))))
@@ -911,15 +906,18 @@ private fun formatRate(rate: Float, locale: Locale): String =
  * pulse at every counted tap, so each tap is seen to count (owner's request, like YouTube's app).
  */
 @Composable
-private fun BoxScope.SeekPulse(shown: Boolean, seconds: Double, forward: Boolean, taps: Int) {
+private fun BoxScope.SeekPulse(state: SeekTaps) {
+    val taps = state.taps
+    val seconds = state.seconds
+    val forward = state.forward
     val pulse = remember { Animatable(0f) }
     LaunchedEffect(taps) {
-        if (taps == 0) return@LaunchedEffect
+        if (!state.seeking) return@LaunchedEffect
         pulse.snapTo(1f)
         pulse.animateTo(0f, tween(durationMillis = 450))
     }
     AnimatedVisibility(
-        visible = shown,
+        visible = state.seeking,
         enter = fadeIn(tween(80)),
         exit = fadeOut(tween(300)),
         modifier = Modifier.align(if (forward) Alignment.CenterEnd else Alignment.CenterStart).fillMaxHeight().fillMaxWidth(1f / 3f),
