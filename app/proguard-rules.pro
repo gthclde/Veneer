@@ -1,5 +1,6 @@
 # R8 rules for Veneer's release builds. The libraries bring their own rules (GeckoView, Room,
-# WorkManager, Media3, OkHttp, Coil, Compose); Veneer itself uses no reflection.
+# WorkManager, Media3, OkHttp, Coil, Compose); Veneer itself uses reflection
+# in one place (ScreenWatch, below).
 
 # Shrink and optimise, but keep class and method names: the in-app log (Settings ->
 # Diagnostics, "Copy log") then shows readable stack traces. Renaming saves little in an app
@@ -12,3 +13,8 @@
 # GeckoView refers to Google Play Services' FIDO API for WebAuthn; the library is excluded from
 # the build (app/build.gradle.kts) and that code path is never reached in Veneer.
 -dontwarn com.google.android.gms.**
+
+# ScreenWatch reads the names of Gecko's wake locks for the local log.
+-keepclassmembers class org.mozilla.gecko.GeckoAppShell {
+    static ** sWakeLocks;
+}

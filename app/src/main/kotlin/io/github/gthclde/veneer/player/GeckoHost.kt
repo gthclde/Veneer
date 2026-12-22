@@ -30,6 +30,7 @@ import java.util.concurrent.atomic.AtomicLong
  *   own (SCREEN_BRIGHT_WAKE_LOCK, not tied to the window). The page stays active in the
  *   background for background playback, so the screen stayed on with the app out of sight
  *   (owner's report, 2026-12-05). PlayerView keeps the screen on instead, with the window flag.
+ * - The lock a web page can ask for by itself (Screen Wake Lock API) off for the same reason.
  */
 private fun geckoPrefsFile(context: Context): String {
     val file = java.io.File(context.filesDir, "gecko-prefs.yaml")
@@ -37,6 +38,7 @@ private fun geckoPrefsFile(context: Context): String {
         |prefs:
         |  security.webauth.webauthn: false
         |  media.video-wakelock: false
+        |  dom.screenwakelock.enabled: false
         |""".trimMargin()
     if (!file.exists() || file.readText() != text) file.writeText(text)
     return file.absolutePath
