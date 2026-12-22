@@ -978,25 +978,56 @@ function applyAudioPreference(v) {
   send("audio", r.switchTo ? { ...base, result: r.result, error } : { ...base, result: r.result });
 }
 
+// --- machine: autoplayguard (begin) ----------------------------------------------------------
+// Pure: no page access, so app/src/test/js can run it (issue #109).
 // Autoplay belongs to the app's queue, so YouTube's own autoplay is switched off. If YouTube
 // moves to another video anyway, playback is held and the app decides what happens next.
-let autonavClickedAt = 0;
-let navigatedAway = null;
-let leftWatch = false;
-function guardAutonav(v) {
-  const toggle = document.querySelector(".ytp-autonav-toggle-button");
-  if (toggle && toggle.getAttribute("aria-checked") === "true" && Date.now() - autonavClickedAt > 3000) {
-    autonavClickedAt = Date.now();
-    toggle.click();
-    send("autonav", { action: "switched-off" });
-  }
-  const current = new URLSearchParams(location.search).get("v");
-  if (expectedVideoId && current && current !== expectedVideoId && location.pathname === "/watch") {
-    if (navigatedAway !== current) {
-      navigatedAway = current;
-      send("autonav", { action: "blocked", to: current });
+// - Autoplay on: its button is clicked, at most every 3 s (it takes a moment to react).
+// - Another video in the address: paused at every check, reported once per video.
+// - Off the watch page: reported once per page load.
+// seen: { autoplayOn, wanted (null: any), showing (the address's video), path }.
+const AutoplayGuard = {
+  initial: Object.freeze({ clickedAt: 0, reported: null, left: false }),
+
+  check(s, now, seen) {
+    const effects = [];
+    if (seen.autoplayOn && now - s.clickedAt > 3000) {
+      s = { ...s, clickedAt: now };
+      effects.push({ do: "switchOff" });
     }
-    if (v && !v.paused) v.pause();
+    if (!seen.wanted) return { state: s, effects };
+    if (seen.path !== "/watch") {
+      if (s.left) return { state: s, effects };
+      return { state: { ...s, left: true }, effects: [...effects, { do: "report", action: "left-watch-page", to: seen.path }] };
+    }
+    if (seen.showing && seen.showing !== seen.wanted) {
+      if (s.reported !== seen.showing) {
+        s = { ...s, reported: seen.showing };
+        effects.push({ do: "report", action: "blocked", to: seen.showing });
+      }
+      effects.push({ do: "hold" });
+    }
+    return { state: s, effects };
+  },
+};
+// --- machine: autoplayguard (end) ------------------------------------------------------------
+
+let autoplay = AutoplayGuard.initial;
+function guardAutoplay(v) {
+  const toggle = document.querySelector(".ytp-autonav-toggle-button");
+  const { state, effects } = AutoplayGuard.check(autoplay, Date.now(), {
+    autoplayOn: toggle?.getAttribute("aria-checked") === "true",
+    wanted: expectedVideoId,
+    showing: new URLSearchParams(location.search).get("v"),
+    path: location.pathname,
+  });
+  autoplay = state;
+  for (const e of effects) {
+    if (e.do === "switchOff") {
+      toggle.click();
+      send("autonav", { action: "switched-off" });
+    } else if (e.do === "report") send("autonav", { action: e.action, to: e.to });
+    else if (v && !v.paused) v.pause();
   }
 }
 
@@ -1009,15 +1040,11 @@ function poll() {
   const v = video();
   presetQualityByApi();
   if (v) hookVideo(v);
-  guardAutonav(v);
+  guardAutoplay(v);
   applyAudioPreference(v);
   checkCaptions();
   // On some videos YouTube's player ends without the element firing "ended".
   if (api("getPlayerState") === ENDED) reportEnded("player");
-  if (expectedVideoId && location.pathname !== "/watch" && !leftWatch) {
-    leftWatch = true;
-    send("autonav", { action: "left-watch-page", to: location.pathname });
-  }
   const mp = document.getElementById("movie_player");
   const ad = !!mp && (mp.classList.contains("ad-showing") || mp.classList.contains("ad-interrupting"));
   if (ad !== adShowing) {
