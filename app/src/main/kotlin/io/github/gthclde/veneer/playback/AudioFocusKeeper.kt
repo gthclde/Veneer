@@ -36,6 +36,9 @@ import kotlinx.coroutines.launch
  * not reach Gecko's sound (owner's log, 2026-12-08: the notification played over the video at
  * full volume).
  *
+ * A video still loading at such a moment waits: it is paused as it starts and plays when the
+ * moment is over (owner's decision, 2026-12-22).
+ *
  * A video the user had paused before such a moment stays paused: a "play" a car or headset
  * sends when the moment is over is not followed ([AudioFocus.allowsOutsidePlay]).
  *
@@ -91,14 +94,16 @@ class AudioFocusKeeper(context: Context, private val player: PlayerController) {
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         scope.launch {
-            player.state.map { it.phase }.distinctUntilChanged().collect { phase ->
+            // Another video while one still loads is a new load, too.
+            player.state.map { it.phase to it.queue.current?.uid.takeIf { _ -> it.phase == Phase.Loading } }.distinctUntilChanged().collect { (phase, _) ->
                 when (phase) {
-                    Phase.Playing -> on(AudioFocus.Event.Playing)
+                    Phase.Loading -> on(AudioFocus.Event.Loading)
+                    Phase.Playing -> on(AudioFocus.Event.Playing, "still away as the video starts")
                     Phase.Idle, Phase.Ended, Phase.Blocked, Phase.Offline -> {
                         retry?.cancel()
                         on(AudioFocus.Event.Stopped)
                     }
-                    // Paused (also by us, waiting to resume), loading, page shown: keep it.
+                    // Paused (also by us, waiting to resume), page shown: keep it.
                     else -> Unit
                 }
             }
@@ -133,10 +138,9 @@ class AudioFocusKeeper(context: Context, private val player: PlayerController) {
     }
 
     private fun onFocusChange(change: Int) {
-        val playing = player.state.value.isPlaying
         when (change) {
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> on(AudioFocus.Event.LostForMoment(playing), "lost for a moment")
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> on(AudioFocus.Event.LostForMoment(playing), "another sound asks for quiet")
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> lostForMoment("lost for a moment")
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> lostForMoment("another sound asks for quiet")
             AudioManager.AUDIOFOCUS_LOSS -> on(AudioFocus.Event.LostForGood, "lost")
             AudioManager.AUDIOFOCUS_GAIN -> {
                 val resumes = focus.hold == AudioFocus.Hold.Interrupted(resumeLater = true)
@@ -144,6 +148,12 @@ class AudioFocusKeeper(context: Context, private val player: PlayerController) {
                 on(AudioFocus.Event.Back(SystemClock.elapsedRealtime()))
             }
         }
+    }
+
+    private fun lostForMoment(why: String) {
+        val state = player.state.value
+        on(AudioFocus.Event.LostForMoment(playing = state.isPlaying, loading = state.phase == Phase.Loading), why)
+        if (focus.hold == AudioFocus.Hold.Waiting) DebugLog.add("audio focus $why: the loading video waits")
     }
 
     private companion object {

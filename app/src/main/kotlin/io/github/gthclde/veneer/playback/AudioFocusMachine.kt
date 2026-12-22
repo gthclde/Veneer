@@ -29,11 +29,17 @@ data class AudioFocus(
         /** Another app has the sound for a moment. [resumeLater]: that is what paused the video. */
         data class Interrupted(val resumeLater: Boolean) : Hold
 
-        /** Played on during an interruption: from here on the user decides, its end changes nothing. */
+        /** As [Interrupted], with a video still loading: paused as soon as it starts, played afterwards. */
+        data object Waiting : Hold
+
+        /** Played on during an interruption, or another video opened: from here on the user decides, its end changes nothing. */
         data object PlayedOver : Hold
     }
 
     sealed interface Event {
+        /** A video starts to load; it will play by itself. */
+        data object Loading : Event
+
         /** The video plays, whoever started it. */
         data object Playing : Event
 
@@ -45,7 +51,7 @@ data class AudioFocus(
         data class RetryDue(val playing: Boolean) : Event
 
         /** Another app takes the sound for a moment, or asks for quiet. */
-        data class LostForMoment(val playing: Boolean) : Event
+        data class LostForMoment(val playing: Boolean, val loading: Boolean = false) : Event
         data object LostForGood : Event
         data class Back(val now: Long) : Event
     }
@@ -53,22 +59,34 @@ data class AudioFocus(
     enum class Effect { Request, RetryLater, Abandon, Pause, Resume }
 
     fun on(event: Event): Pair<AudioFocus, Effect?> = when (event) {
+        // Asked for already here: Android tells only the holder that a call or notification begins.
+        Event.Loading -> when (hold) {
+            Hold.None, Hold.Refused -> this to Effect.Request
+            Hold.Held -> this to null
+            is Hold.Interrupted, Hold.Waiting, Hold.PlayedOver -> copy(hold = Hold.PlayedOver) to null
+        }
         Event.Playing -> when (hold) {
             Hold.None, Hold.Refused -> AudioFocus(hold) to Effect.Request
             Hold.Held, Hold.PlayedOver -> AudioFocus(hold) to null
             is Hold.Interrupted -> AudioFocus(Hold.PlayedOver) to null
+            Hold.Waiting -> AudioFocus(Hold.Interrupted(resumeLater = true)) to Effect.Pause
         }
         Event.Stopped -> copy(hold = Hold.None) to if (hold == Hold.None || hold == Hold.Refused) null else Effect.Abandon
         is Event.Answered -> if (event.granted) copy(hold = Hold.Held) to null else copy(hold = Hold.Refused) to Effect.RetryLater
         is Event.RetryDue -> this to if (hold == Hold.Refused && event.playing) Effect.Request else null
         // Asked again while already paused for one: still resume afterwards.
         is Event.LostForMoment ->
-            copy(hold = Hold.Interrupted(resumeLater = event.playing || hold == Hold.Interrupted(resumeLater = true))) to Effect.Pause
+            if (event.loading) {
+                copy(hold = Hold.Waiting) to null
+            } else {
+                copy(hold = Hold.Interrupted(resumeLater = event.playing || hold == Hold.Interrupted(resumeLater = true))) to Effect.Pause
+            }
         Event.LostForGood -> AudioFocus() to Effect.Pause
         is Event.Back -> when (hold) {
             is Hold.Interrupted ->
                 if (hold.resumeLater) copy(hold = Hold.Held) to Effect.Resume else AudioFocus(Hold.Held, event.now + QUIET_MS) to null
-            Hold.PlayedOver -> copy(hold = Hold.Held) to null
+            // Waiting: still loading, so it plays by itself.
+            Hold.Waiting, Hold.PlayedOver -> copy(hold = Hold.Held) to null
             Hold.None, Hold.Refused, Hold.Held -> this to null
         }
     }

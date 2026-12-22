@@ -87,4 +87,33 @@ class AudioFocusMachineTest {
         val closed = held.after(Event.LostForMoment(playing = false), Event.Back(5_000), Event.Stopped)
         assertFalse(closed.allowsOutsidePlay(6_000))
     }
+
+    @Test fun `the sound is asked for when a video starts to load`() {
+        assertEquals(Effect.Request, AudioFocus().on(Event.Loading).second)
+        assertEquals("the next one in the queue", held to null, held.on(Event.Loading))
+        assertEquals("refused: asked again as it plays", Effect.Request, AudioFocus(Hold.Refused).on(Event.Playing).second)
+    }
+
+    @Test fun `a loading video waits - paused as it starts, played afterwards`() {
+        val (waiting, effect) = held.on(Event.LostForMoment(playing = false, loading = true))
+        assertNull("nothing to pause yet", effect)
+        val (paused, pause) = waiting.on(Event.Playing)
+        assertEquals(Effect.Pause, pause)
+        assertEquals(held to Effect.Resume, paused.on(Event.Back(5_000)))
+    }
+
+    @Test fun `a loading video plays by itself when the interruption is over first`() {
+        val waiting = held.after(Event.LostForMoment(playing = false, loading = true))
+        val (back, effect) = waiting.on(Event.Back(5_000))
+        assertNull(effect)
+        assertEquals(held to null, back.on(Event.Playing))
+    }
+
+    @Test fun `another video opened during the interruption plays`() {
+        for (loss in listOf(Event.LostForMoment(playing = true), Event.LostForMoment(playing = false), Event.LostForMoment(playing = false, loading = true))) {
+            val opened = held.after(loss, Event.Loading)
+            assertNull(opened.on(Event.Playing).second)
+            assertNull(opened.on(Event.Back(5_000)).second)
+        }
+    }
 }
