@@ -252,7 +252,7 @@ fun FeedScreen(
                                 R.drawable.ic_search,
                                 stringResource(R.string.feed_empty_no_subscriptions),
                                 action = EmptyAction(stringResource(R.string.empty_search_channels), onOpenSearch),
-                                secondAction = EmptyAction(stringResource(R.string.settings_import_newpipe), onImport),
+                                secondAction = EmptyAction(stringResource(R.string.settings_import), onImport),
                             )
                             // The first refresh after subscribing or importing.
                             progress.running && progress.total > 0 -> Text(
