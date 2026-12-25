@@ -296,7 +296,9 @@
     <!-- Settings section with Import and Export (issue #28). -->
     <string name="settings_your_data">Deine Daten</string>
     <string name="settings_import_newpipe">Aus NewPipe oder Google Takeout importieren</string>
-    <string name="settings_import_newpipe_hint">NewPipe-Sicherung (ZIP), NewPipe-Abos (JSON) oder Takeout-Abos (CSV oder ZIP).</string>
+    <!-- Settings row; the hint lists the files it can read. -->
+    <string name="settings_import">Importieren</string>
+    <string name="settings_import_hint">Veneer-Sicherung (ZIP), NewPipe-Sicherung (ZIP), NewPipe-Abos (JSON) oder Google-Takeout-Abos (CSV oder ZIP).</string>
     <string name="settings_export">Alles exportieren</string>
     <string name="settings_export_hint">Abos, Playlists, Verlauf und Einstellungen in einer ZIP-Datei.</string>
     <string name="export_writing">Wird exportiert …</string>
@@ -312,7 +314,15 @@
     <string name="import_do">Importieren</string>
     <string name="import_done">Import abgeschlossen</string>
     <string name="import_close">Schließen</string>
-    <string name="import_unreadable">Diese Datei konnte nicht gelesen werden. Wähle eine NewPipe-Sicherung (ZIP), einen NewPipe-Abo-Export (JSON) oder Google-Takeout-Abos (CSV oder ZIP).</string>
+    <string name="import_unreadable">Diese Datei konnte nicht gelesen werden. Wähle eine Veneer- oder NewPipe-Sicherung (ZIP), einen NewPipe-Abo-Export (JSON) oder Google-Takeout-Abos (CSV oder ZIP).</string>
+    <string name="import_newer_version">Diese Sicherung stammt von einer neueren Version von Veneer. Aktualisiere die App und importiere sie dann erneut.</string>
+    <string name="import_found_veneer">Veneer-Sicherung</string>
+    <string name="import_use_settings">Einstellungen aus der Sicherung übernehmen</string>
+    <string name="import_use_settings_hint">Ersetzt deine Einstellungen hier, außer den Adapter-Updates.</string>
+    <plurals name="import_unreadable_entries">
+        <item quantity="one">%1$d Eintrag konnte nicht gelesen werden und wird ausgelassen.</item>
+        <item quantity="other">%1$d Einträge konnten nicht gelesen werden und werden ausgelassen.</item>
+    </plurals>
     <string name="import_write_failed">Import fehlgeschlagen. Es wurde nichts geändert.</string>
     <string name="import_nothing">In dieser Datei wurde nichts zum Importieren gefunden.</string>
     <plurals name="playlist_add_title">

@@ -535,6 +535,15 @@ class PlayerController(
         onQuality(QualityState.Event.MaxSet(onMobile, max))
     }
 
+    /** The settings were replaced by those of a backup: takes over the ones held here. */
+    fun settingsRestored() {
+        onQuality(QualityState.Event.AutoSet(settings.qualityAuto))
+        onQuality(QualityState.Event.MaxSet(false, settings.maxQuality))
+        onQuality(QualityState.Event.MaxSet(true, settings.maxQualityMobile))
+        onQuality(QualityState.Event.LowerInBackgroundSet(settings.lowerQualityInBackground))
+        setRepeat(settings.repeatMode)
+    }
+
     /** Subtitles for the current video: a track, or off with null (issue #8). */
     fun setCaptions(track: CaptionTrack?) {
         captionsChoiceFor = _state.value.queue.current?.uid

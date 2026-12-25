@@ -1,5 +1,23 @@
 package io.github.gthclde.veneer.data.importer
 
+/** What a file holds, ready to be confirmed: [ImportData], or a Veneer backup. */
+interface Importable {
+    val isEmpty: Boolean
+    val counts: ImportCounts
+}
+
+/** What was found, for the question whether to import it. */
+data class ImportCounts(
+    val subscriptions: Int,
+    val history: Int,
+    val positions: Int,
+    val watched: Int,
+    val playlists: Int,
+    val savedPlaylists: Int,
+    val searches: Int,
+    val skipped: Int,
+)
+
 /**
  * Everything an import source offers, in Veneer's terms, before it is written. Sources:
  * NewPipe's full backup (its database), NewPipe's subscription export (JSON) and Google
@@ -16,10 +34,22 @@ data class ImportData(
     val searches: List<ImportedSearch> = emptyList(),
     /** Entries left out, by reason ("SoundCloud subscription" → 3). */
     val skipped: Map<String, Int> = emptyMap(),
-) {
-    val isEmpty: Boolean
+) : Importable {
+    override val isEmpty: Boolean
         get() = subscriptions.isEmpty() && history.isEmpty() && positions.isEmpty() &&
             playlists.isEmpty() && savedPlaylists.isEmpty() && searches.isEmpty()
+
+    override val counts: ImportCounts
+        get() = ImportCounts(
+            subscriptions = subscriptions.size,
+            history = history.size,
+            positions = positions.count { !it.finished },
+            watched = positions.count { it.finished },
+            playlists = playlists.size,
+            savedPlaylists = savedPlaylists.size,
+            searches = searches.size,
+            skipped = skipped.values.sum(),
+        )
 }
 
 data class ImportedChannel(val channelId: String, val name: String, val avatarUrl: String? = null)
