@@ -87,7 +87,7 @@
     <!-- Tabs, feed and subscriptions -->
     <string name="tab_feed" translatable="false">Feed</string>
     <string name="tab_subscriptions">Subscriptions</string>
-    <string name="feed_empty_no_subscriptions">Your feed shows the newest videos of the channels you subscribe to. Search for a channel and tap Subscribe, or bring your subscriptions from another app.</string>
+    <string name="feed_empty_no_subscriptions">Your feed shows the newest videos of the channels you subscribe to. Search for a channel and tap Subscribe, or import a backup from Veneer or NewPipe, or your subscriptions from Google Takeout.</string>
     <string name="feed_videos" translatable="false">Videos</string>
     <string name="feed_shorts" translatable="false">Shorts</string>
     <string name="feed_show_shorts">Show Shorts</string>
@@ -101,7 +101,7 @@
     <string name="subscribe">Subscribe</string>
     <string name="subscribed">Subscribed</string>
     <string name="subscriptions_resolve_failed">Could not open that channel. Check the link and your connection.</string>
-    <string name="subscriptions_empty">No subscriptions yet. Search for a channel and tap Subscribe on its page, or bring your subscriptions from another app.</string>
+    <string name="subscriptions_empty">No subscriptions yet. Search for a channel and tap Subscribe on its page, or import a backup from Veneer or NewPipe, or your subscriptions from Google Takeout.</string>
     <string name="unsubscribe">Unsubscribe</string>
     <string name="unsubscribe_confirm">Unsubscribe from %1$s?</string>
     <string name="unsubscribe_confirm_unnamed">Unsubscribe from this channel?</string>
@@ -302,10 +302,17 @@
     <string name="settings_remote_suggestions_hint">Sends what you type to YouTube while you type. Earlier searches are always suggested.</string>
 
     <!-- Import -->
-    <!-- Settings section with Import (and later Export, issue #28). -->
+    <!-- Settings section with Import and Export (issue #28). -->
     <string name="settings_your_data">Your data</string>
-    <string name="settings_import_newpipe">Import from NewPipe or Google Takeout</string>
-    <string name="settings_import_newpipe_hint">NewPipe backup (ZIP), NewPipe subscriptions (JSON), or Takeout subscriptions (CSV or ZIP).</string>
+    <!-- Settings row, and button on the empty start pages; the hint lists the files it can read. -->
+    <string name="settings_import">Import</string>
+    <string name="settings_import_hint">Veneer backup (ZIP), NewPipe backup (ZIP), NewPipe subscriptions (JSON), or Google Takeout subscriptions (CSV or ZIP).</string>
+    <string name="settings_export">Export everything</string>
+    <string name="settings_export_hint">Subscriptions, playlists, history and settings in one ZIP file.</string>
+    <string name="export_writing">Exporting…</string>
+    <string name="export_done">Export finished</string>
+    <string name="export_note">The file also holds your settings. It is not encrypted: anyone who has it can read your watch and search history.</string>
+    <string name="export_failed">Exporting failed. No backup was saved.</string>
     <string name="import_reading">Reading the file…</string>
     <string name="import_writing">Importing…</string>
     <string name="import_found_backup">NewPipe backup</string>
@@ -315,7 +322,15 @@
     <string name="import_do">Import</string>
     <string name="import_done">Import finished</string>
     <string name="import_close">Close</string>
-    <string name="import_unreadable">This file could not be read. Choose a NewPipe backup (ZIP), a NewPipe subscription export (JSON) or Google Takeout subscriptions (CSV or ZIP).</string>
+    <string name="import_unreadable">This file could not be read. Choose a Veneer or NewPipe backup (ZIP), a NewPipe subscription export (JSON) or Google Takeout subscriptions (CSV or ZIP).</string>
+    <string name="import_newer_version">This backup was made by a newer version of Veneer. Update the app, then import it again.</string>
+    <string name="import_found_veneer">Veneer backup</string>
+    <string name="import_use_settings">Use the settings from the backup</string>
+    <string name="import_use_settings_hint">Replaces your settings here, except for adapter updates.</string>
+    <plurals name="import_unreadable_entries">
+        <item quantity="one">%1$d entry could not be read and is left out.</item>
+        <item quantity="other">%1$d entries could not be read and are left out.</item>
+    </plurals>
     <string name="import_write_failed">Importing failed. Nothing was changed.</string>
     <string name="import_nothing">Nothing to import was found in this file.</string>
     <plurals name="playlist_add_title">

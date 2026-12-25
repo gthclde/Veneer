@@ -97,7 +97,7 @@ fun FeedScreen(
             },
         )
     }
-    var view by rememberSaveable(stateSaver = viewSaver) {
+    var view by rememberSaveable(settings.restores, stateSaver = viewSaver) {
         mutableStateOf(FeedView(showShorts = settings.showShorts, showStreams = settings.showStreams, hideWatched = settings.hideWatched))
     }
     fun on(event: FeedView.Event) {
@@ -116,7 +116,7 @@ fun FeedScreen(
     val hideWatched = view.hideWatched
     val showHidden = view.showHidden
     val tab = view.tab
-    var liveOrder by remember { mutableStateOf(settings.liveOrder) }
+    var liveOrder by remember(settings.restores) { mutableStateOf(settings.liveOrder) }
     val liveLoaded by remember(hideWatched, showHidden) { subscriptions.observeLiveNow(hideWatched, showHidden) }.collectAsState(initial = null)
     val upcomingLoaded by remember(hideWatched, showHidden) { subscriptions.observeUpcoming(hideWatched, showHidden) }.collectAsState(initial = null)
     val live = liveLoaded.orEmpty()
@@ -252,7 +252,7 @@ fun FeedScreen(
                                 R.drawable.ic_search,
                                 stringResource(R.string.feed_empty_no_subscriptions),
                                 action = EmptyAction(stringResource(R.string.empty_search_channels), onOpenSearch),
-                                secondAction = EmptyAction(stringResource(R.string.settings_import_newpipe), onImport),
+                                secondAction = EmptyAction(stringResource(R.string.settings_import), onImport),
                             )
                             // The first refresh after subscribing or importing.
                             progress.running && progress.total > 0 -> Text(

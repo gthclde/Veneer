@@ -84,7 +84,7 @@
 
     <!-- Tabs, Feed und Abos -->
     <string name="tab_subscriptions">Abos</string>
-    <string name="feed_empty_no_subscriptions">Dein Feed zeigt die neuesten Videos der Kanäle, die du abonniert hast. Suche einen Kanal und tippe auf Abonnieren, oder übernimm deine Abos aus einer anderen App.</string>
+    <string name="feed_empty_no_subscriptions">Dein Feed zeigt die neuesten Videos der Kanäle, die du abonniert hast. Suche einen Kanal und tippe auf Abonnieren, oder importiere eine Sicherung aus Veneer oder NewPipe oder deine Abos aus Google Takeout.</string>
     <string name="feed_show_shorts">Shorts anzeigen</string>
     <string name="feed_up_to_date">Der Feed wurde vor weniger als einer Minute aktualisiert</string>
     <string name="feed_shorts_empty">Noch keine Shorts. Zum Aktualisieren nach unten ziehen.</string>
@@ -95,7 +95,7 @@
     <string name="subscribe">Abonnieren</string>
     <string name="subscribed">Abonniert</string>
     <string name="subscriptions_resolve_failed">Der Kanal konnte nicht geöffnet werden. Prüfe den Link und deine Verbindung.</string>
-    <string name="subscriptions_empty">Noch keine Abos. Suche einen Kanal und tippe auf seiner Seite auf Abonnieren, oder übernimm deine Abos aus einer anderen App.</string>
+    <string name="subscriptions_empty">Noch keine Abos. Suche einen Kanal und tippe auf seiner Seite auf Abonnieren, oder importiere eine Sicherung aus Veneer oder NewPipe oder deine Abos aus Google Takeout.</string>
     <string name="unsubscribe">Abo beenden</string>
     <string name="unsubscribe_confirm">Abo von %1$s beenden?</string>
     <string name="unsubscribe_confirm_unnamed">Abo dieses Kanals beenden?</string>
@@ -293,10 +293,17 @@
     <string name="settings_remote_suggestions_hint">Sendet beim Tippen den Text an YouTube. Frühere Suchen werden immer vorgeschlagen.</string>
 
     <!-- Import -->
-    <!-- Settings section with Import (and later Export, issue #28). -->
+    <!-- Settings section with Import and Export (issue #28). -->
     <string name="settings_your_data">Deine Daten</string>
-    <string name="settings_import_newpipe">Aus NewPipe oder Google Takeout importieren</string>
-    <string name="settings_import_newpipe_hint">NewPipe-Sicherung (ZIP), NewPipe-Abos (JSON) oder Takeout-Abos (CSV oder ZIP).</string>
+    <!-- Settings row, and button on the empty start pages; the hint lists the files it can read. -->
+    <string name="settings_import">Importieren</string>
+    <string name="settings_import_hint">Veneer-Sicherung (ZIP), NewPipe-Sicherung (ZIP), NewPipe-Abos (JSON) oder Google-Takeout-Abos (CSV oder ZIP).</string>
+    <string name="settings_export">Alles exportieren</string>
+    <string name="settings_export_hint">Abos, Playlists, Verlauf und Einstellungen in einer ZIP-Datei.</string>
+    <string name="export_writing">Wird exportiert …</string>
+    <string name="export_done">Export abgeschlossen</string>
+    <string name="export_note">Die Datei enthält auch deine Einstellungen. Sie ist nicht verschlüsselt: Wer sie hat, kann deinen Wiedergabe- und Suchverlauf lesen.</string>
+    <string name="export_failed">Export fehlgeschlagen. Es wurde keine Sicherung gespeichert.</string>
     <string name="import_reading">Datei wird gelesen …</string>
     <string name="import_writing">Wird importiert …</string>
     <string name="import_found_backup">NewPipe-Sicherung</string>
@@ -306,7 +313,15 @@
     <string name="import_do">Importieren</string>
     <string name="import_done">Import abgeschlossen</string>
     <string name="import_close">Schließen</string>
-    <string name="import_unreadable">Diese Datei konnte nicht gelesen werden. Wähle eine NewPipe-Sicherung (ZIP), einen NewPipe-Abo-Export (JSON) oder Google-Takeout-Abos (CSV oder ZIP).</string>
+    <string name="import_unreadable">Diese Datei konnte nicht gelesen werden. Wähle eine Veneer- oder NewPipe-Sicherung (ZIP), einen NewPipe-Abo-Export (JSON) oder Google-Takeout-Abos (CSV oder ZIP).</string>
+    <string name="import_newer_version">Diese Sicherung stammt von einer neueren Version von Veneer. Aktualisiere die App und importiere sie dann erneut.</string>
+    <string name="import_found_veneer">Veneer-Sicherung</string>
+    <string name="import_use_settings">Einstellungen aus der Sicherung übernehmen</string>
+    <string name="import_use_settings_hint">Ersetzt deine Einstellungen hier, außer den Adapter-Updates.</string>
+    <plurals name="import_unreadable_entries">
+        <item quantity="one">%1$d Eintrag konnte nicht gelesen werden und wird ausgelassen.</item>
+        <item quantity="other">%1$d Einträge konnten nicht gelesen werden und werden ausgelassen.</item>
+    </plurals>
     <string name="import_write_failed">Import fehlgeschlagen. Es wurde nichts geändert.</string>
     <string name="import_nothing">In dieser Datei wurde nichts zum Importieren gefunden.</string>
     <plurals name="playlist_add_title">

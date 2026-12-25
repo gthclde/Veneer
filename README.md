@@ -28,6 +28,7 @@ website does.
   audio track preferred over automatic dubs.
 - **History** with resume positions, **local playlists**, incognito mode.
 - **Import** from NewPipe (backup ZIP or subscriptions JSON) and Google Takeout.
+- **Backup**: export everything to one file, and import it again.
 - **Privacy:** no account, no analytics, no crash reporting, no Google Play Services. Every
   video plays in a fresh private browser session; cookies are cleared between plays and
   YouTube's consent banner is answered with "reject all".

@@ -34,7 +34,10 @@ import io.github.gthclde.veneer.feed.LinkTargets
 import io.github.gthclde.veneer.feed.ChannelRef
 import io.github.gthclde.veneer.player.Phase
 import androidx.compose.runtime.CompositionLocalProvider
+import io.github.gthclde.veneer.exporter.ExportController
+import io.github.gthclde.veneer.ui.ExportDialog
 import io.github.gthclde.veneer.ui.ImportDialog
+import java.time.LocalDate
 import io.github.gthclde.veneer.ui.LocalPlaylistPicker
 import io.github.gthclde.veneer.ui.Navigator
 import io.github.gthclde.veneer.ui.PlaylistPicker
@@ -67,6 +70,11 @@ class MainActivity : ComponentActivity() {
     /** Import: the system file picker, then the importer recognises the file by its content. */
     private val importFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) app.importer.read(uri)
+    }
+
+    /** Export: the system's "save as" dialog, then everything is written there. */
+    private val exportFile = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) app.exporter.write(uri)
     }
 
     /** "Save log…": the system file picker (Downloads or anywhere), then the full log is written there. */
@@ -157,10 +165,12 @@ class MainActivity : ComponentActivity() {
                             },
                             onOpenDiagnostics = { showDiagnostics = true },
                         onImport = { importFile.launch(arrayOf("application/zip", "application/json", "text/csv", "text/comma-separated-values", "application/octet-stream", "text/plain")) },
+                            onExport = { exportFile.launch(ExportController.fileName(LocalDate.now())) },
                         )
                     }
                     PlaylistPickerDialog(playlistPicker, app.playlists)
                     ImportDialog(app.importer)
+                    ExportDialog(app.exporter)
                 }
             }
         }

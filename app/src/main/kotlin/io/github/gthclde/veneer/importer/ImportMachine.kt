@@ -1,7 +1,8 @@
 package io.github.gthclde.veneer.importer
 
-import io.github.gthclde.veneer.data.importer.ImportData
+import io.github.gthclde.veneer.data.backup.Backup
 import io.github.gthclde.veneer.data.importer.ImportReport
+import io.github.gthclde.veneer.data.importer.Importable
 
 /**
  * Where an import stands; drives the import dialog. An explicit state machine (issue #109):
@@ -10,6 +11,7 @@ import io.github.gthclde.veneer.data.importer.ImportReport
  *
  * - A picked file is read, unless a file is being read or written (then the pick is ignored).
  * - Reading ends in what was found (to confirm), "nothing found", or "could not be read".
+ * - A Veneer backup may bring settings; they replace the ones here only when that is ticked.
  * - Only what was found can be confirmed; writing ends in the report, or "importing failed"
  *   (one transaction: nothing was changed).
  * - New subscriptions start a feed refresh.
@@ -19,20 +21,25 @@ import io.github.gthclde.veneer.data.importer.ImportReport
 sealed interface ImportState {
     data object Idle : ImportState
     data object Reading : ImportState
-    data class Found(val source: Source, val data: ImportData) : ImportState
+    data class Found(val source: Source, val data: Importable, val useSettings: Boolean = false) : ImportState {
+        val hasSettings: Boolean get() = data is Backup && data.settings.isNotEmpty()
+    }
     data object Writing : ImportState
     data class Done(val report: ImportReport) : ImportState
     data class Failed(val reason: Reason) : ImportState
 
-    enum class Source { NewPipeBackup, NewPipeSubscriptions, Takeout }
-    enum class Reason { Unreadable, NothingFound, WriteFailed }
+    enum class Source { VeneerBackup, NewPipeBackup, NewPipeSubscriptions, Takeout }
+    enum class Reason { Unreadable, NewerVersion, NothingFound, WriteFailed }
 
     sealed interface Event {
         data object Picked : Event
-        data class Read(val source: Source, val data: ImportData) : Event
+        data class Read(val source: Source, val data: Importable) : Event
         /** The file is none of the known kinds. */
         data object NothingFound : Event
         data object ReadFailed : Event
+        /** A backup of a newer Veneer, in a format this one does not know. */
+        data object TooNew : Event
+        data class UseSettings(val on: Boolean) : Event
         data object Confirmed : Event
         data class Written(val report: ImportReport) : Event
         data object WriteFailed : Event
@@ -41,7 +48,7 @@ sealed interface ImportState {
 
     sealed interface Effect {
         data object ReadFile : Effect
-        data class Write(val data: ImportData) : Effect
+        data class Write(val data: Importable, val useSettings: Boolean) : Effect
         data object RefreshFeeds : Effect
         data object CleanUp : Effect
     }
@@ -57,7 +64,9 @@ sealed interface ImportState {
         }
         Event.NothingFound -> if (this == Reading) Failed(Reason.NothingFound) to null else this to null
         Event.ReadFailed -> if (this == Reading) Failed(Reason.Unreadable) to null else this to null
-        Event.Confirmed -> if (this is Found) Writing to Effect.Write(data) else this to null
+        Event.TooNew -> if (this == Reading) Failed(Reason.NewerVersion) to null else this to null
+        is Event.UseSettings -> if (this is Found && hasSettings) copy(useSettings = event.on) to null else this to null
+        Event.Confirmed -> if (this is Found) Writing to Effect.Write(data, useSettings) else this to null
         is Event.Written -> when {
             this != Writing -> this to null
             event.report.subscriptionsAdded > 0 -> Done(event.report) to Effect.RefreshFeeds

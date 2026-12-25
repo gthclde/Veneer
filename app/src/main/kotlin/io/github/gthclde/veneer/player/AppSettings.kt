@@ -3,6 +3,7 @@ package io.github.gthclde.veneer.player
 import android.app.UiModeManager
 import android.content.Context
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
@@ -211,6 +212,33 @@ class AppSettings(context: Context) : PrivacySettings {
         get() = RepeatMode.entries.firstOrNull { it.name == prefs.getString(KEY_REPEAT, null) } ?: RepeatMode.Off
         set(value) = prefs.edit { putString(KEY_REPEAT, value.name) }
 
+    /**
+     * Everything stored here by its name in the file, for the export (issue #28); only what was
+     * ever changed is stored. Left out: notes about this phone's downloaded adapter.
+     */
+    fun stored(): Map<String, Any?> = prefs.all - setOf(KEY_ADAPTER_LAST_CHECK, KEY_ADAPTER_BAD)
+
+    /** Counts the calls of [restore], so that screens showing settings read them again. */
+    var restores by mutableIntStateOf(0)
+        private set
+
+    /**
+     * Puts the settings of a backup ([stored]) in place of the ones here. One that is not in it
+     * was never changed there and goes back to its default. Anything unknown or of the wrong
+     * kind is ignored. Adapter updates stay as they are: downloaded code needs consent given on
+     * this phone (F-Droid policy).
+     */
+    fun restore(backup: Map<String, Any>) {
+        prefs.edit {
+            for (key in SWITCHES) (backup[key] as? Boolean)?.let { putBoolean(key, it) } ?: remove(key)
+            for (key in CHOICES) (backup[key] as? String)?.let { putString(key, it) } ?: remove(key)
+            for (key in LANGUAGES) (backup[key] as? String)?.takeIf(LANGUAGE_CODE::matches)?.let { putString(key, it) } ?: remove(key)
+        }
+        tabOrderState = HomeTab.parseOrder(prefs.getString(KEY_TAB_ORDER, null))
+        themeMode = themeMode
+        restores++
+    }
+
     companion object {
         const val AUDIO_ORIGINAL = "original"
         private const val KEY_TAB_ORDER = "tab_order"
@@ -240,6 +268,18 @@ class AppSettings(context: Context) : PrivacySettings {
         private const val KEY_SUBTITLES = "subtitle_language"
         private const val KEY_SUBTITLES_AUTO = "subtitles_auto_generated"
         private const val KEY_REPEAT = "repeat_mode"
+
+        // What [restore] takes over, by kind. Names of choices are checked when they are read.
+        private val SWITCHES = listOf(
+            KEY_DRAW_IN_BACKGROUND, KEY_WATCH_HISTORY, KEY_RESUME, KEY_SEARCH_HISTORY, KEY_PREFER_ORIGINAL,
+            KEY_REMOTE_SUGGESTIONS, KEY_QUALITY_AUTO, KEY_LOWER_IN_BACKGROUND, KEY_STAY_PAUSED, KEY_SHOW_SHORTS,
+            KEY_HIDE_WATCHED, KEY_SHOW_UPCOMING, KEY_LIVE_BY_VIEWERS, KEY_SUBTITLES_AUTO,
+        )
+        private val CHOICES = listOf(
+            KEY_TAB_ORDER, KEY_QUALITY, KEY_MOBILE_MAX_OLD, KEY_MAX, KEY_MAX_MOBILE, KEY_THEME, KEY_LIVE_ORDER, KEY_REPEAT,
+        )
+        private val LANGUAGES = listOf(KEY_AUDIO_LANGUAGE, KEY_SUBTITLES)
+        private val LANGUAGE_CODE = Regex("[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*")
     }
 }
 

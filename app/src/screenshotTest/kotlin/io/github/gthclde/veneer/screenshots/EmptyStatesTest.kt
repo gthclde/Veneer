@@ -21,7 +21,7 @@ class EmptyStatesTest : ScreenshotBase() {
     @Test fun theEmptyFeedOffersSearchAndImport() {
         show(world(fill = false))
         settle()
-        assertEquals(1, count(text(R.string.settings_import_newpipe)))
+        assertEquals(1, count(text(R.string.settings_import)))
         compose.onNodeWithText(text(R.string.empty_search_channels)).performClick()
         settle()
         assertEquals("the search opened", 1, count(text(R.string.search_hint)))
