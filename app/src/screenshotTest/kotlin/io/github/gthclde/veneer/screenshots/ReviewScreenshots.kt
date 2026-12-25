@@ -21,6 +21,10 @@ import io.github.gthclde.veneer.player.VideoQuality
 import io.github.gthclde.veneer.ui.toEntity
 import kotlinx.coroutines.runBlocking
 import io.github.gthclde.veneer.adapter.AdapterUpdates
+import io.github.gthclde.veneer.data.backup.BackupWriter
+import io.github.gthclde.veneer.exporter.ExportController
+import io.github.gthclde.veneer.exporter.ExportState
+import androidx.compose.ui.test.performScrollTo
 import io.github.gthclde.veneer.player.Phase
 import io.github.gthclde.veneer.player.PlayQueue
 import io.github.gthclde.veneer.player.QueueItem
@@ -419,6 +423,26 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         compose.onNodeWithText(text(R.string.settings_tab_order)).performClick()
         compose.mainClock.advanceTimeBy(1_000)
         capture(dir, "53_settings_tab_order")
+    }
+
+    /** Settings → Your data, and what an export says when it is done (issue #28). */
+    @Test fun export() {
+        val world = world()
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val exporter = ExportController(context, BackupWriter(world.database), world.settings::stored) { 0L }
+        show(world, exporter = exporter)
+        compose.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
+        settle()
+        compose.onNodeWithText(text(R.string.settings_export)).performScrollTo()
+        settle()
+        capture(dir, "64_settings_your_data")
+        exporter.write(android.net.Uri.fromFile(File(context.filesDir, "backup.zip")))
+        repeat(100) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            if (exporter.state == ExportState.Writing) Thread.sleep(50)
+        }
+        settle()
+        capture(dir, "65_export_done")
     }
 
     /** Twice the font size (issue #64): the feed, and the player with its mini bar. */
