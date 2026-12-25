@@ -3,8 +3,11 @@ package io.github.gthclde.veneer.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -14,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.gthclde.veneer.R
 import io.github.gthclde.veneer.importer.ImportController
@@ -35,13 +39,14 @@ fun ImportDialog(controller: ImportController) {
             confirmButton = {},
         )
         is ImportState.Found -> {
-            val d = state.data
+            val c = state.data.counts
             AlertDialog(
                 onDismissRequest = controller::dismiss,
                 title = {
                     Text(
                         stringResource(
                             when (state.source) {
+                                ImportState.Source.VeneerBackup -> R.string.import_found_veneer
                                 ImportState.Source.NewPipeBackup -> R.string.import_found_backup
                                 ImportState.Source.NewPipeSubscriptions -> R.string.import_found_newpipe_subscriptions
                                 ImportState.Source.Takeout -> R.string.import_found_takeout
@@ -52,13 +57,13 @@ fun ImportDialog(controller: ImportController) {
                 text = {
                     Column {
                         Lines(
-                            pluralLine(R.plurals.import_subscriptions, d.subscriptions.size),
-                            pluralLine(R.plurals.import_history, d.history.size),
-                            pluralLine(R.plurals.import_positions, d.positions.count { !it.finished }),
-                            pluralLine(R.plurals.import_watched, d.positions.count { it.finished }),
-                            pluralLine(R.plurals.import_playlists, d.playlists.size),
-                            pluralLine(R.plurals.import_saved_playlists, d.savedPlaylists.size),
-                            pluralLine(R.plurals.import_searches, d.searches.size),
+                            pluralLine(R.plurals.import_subscriptions, c.subscriptions),
+                            pluralLine(R.plurals.import_history, c.history),
+                            pluralLine(R.plurals.import_positions, c.positions),
+                            pluralLine(R.plurals.import_watched, c.watched),
+                            pluralLine(R.plurals.import_playlists, c.playlists),
+                            pluralLine(R.plurals.import_saved_playlists, c.savedPlaylists),
+                            pluralLine(R.plurals.import_searches, c.searches),
                         )
                         Text(
                             stringResource(R.string.import_merge_note),
@@ -66,7 +71,8 @@ fun ImportDialog(controller: ImportController) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 12.dp),
                         )
-                        Skipped(d.skipped)
+                        Skipped(c.skipped, state.source == ImportState.Source.VeneerBackup)
+                        if (state.hasSettings) UseSettings(state.useSettings, controller::useSettings)
                     }
                 },
                 confirmButton = { TextButton(onClick = controller::confirm) { Text(stringResource(R.string.import_do)) } },
@@ -92,7 +98,7 @@ fun ImportDialog(controller: ImportController) {
                             pluralLine(R.plurals.import_saved_playlists, r.savedPlaylists),
                             pluralLine(R.plurals.import_searches, r.searches),
                         )
-                        Skipped(r.skipped)
+                        Skipped(r.skipped.values.sum(), "unreadable" in r.skipped)
                     }
                 },
                 confirmButton = { TextButton(onClick = controller::dismiss) { Text(stringResource(R.string.import_close)) } },
@@ -105,6 +111,7 @@ fun ImportDialog(controller: ImportController) {
                     stringResource(
                         when (state.reason) {
                             ImportState.Reason.Unreadable -> R.string.import_unreadable
+                            ImportState.Reason.NewerVersion -> R.string.import_newer_version
                             ImportState.Reason.NothingFound -> R.string.import_nothing
                             ImportState.Reason.WriteFailed -> R.string.import_write_failed
                         },
@@ -125,14 +132,33 @@ private fun Lines(vararg lines: String?) {
 }
 
 @Composable
-private fun Skipped(skipped: Map<String, Int>) {
-    val total = skipped.values.sum()
+private fun Skipped(total: Int, unreadable: Boolean) {
     if (total > 0) {
         Text(
-            pluralStringResource(R.plurals.import_skipped, total, total),
+            pluralStringResource(if (unreadable) R.plurals.import_unreadable_entries else R.plurals.import_skipped, total, total),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp),
         )
+    }
+}
+
+/** Settings are the one thing an import replaces, so only when asked to. */
+@Composable
+private fun UseSettings(checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 12.dp).toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.import_use_settings))
+            Text(
+                stringResource(R.string.import_use_settings_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }

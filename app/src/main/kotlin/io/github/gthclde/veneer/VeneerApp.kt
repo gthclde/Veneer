@@ -10,6 +10,7 @@ import io.github.gthclde.veneer.data.repo.HistoryRepository
 import io.github.gthclde.veneer.data.importer.ImportWriter
 import io.github.gthclde.veneer.data.repo.PlaylistRepository
 import io.github.gthclde.veneer.importer.ImportController
+import io.github.gthclde.veneer.data.backup.BackupMerger
 import io.github.gthclde.veneer.data.backup.BackupWriter
 import io.github.gthclde.veneer.exporter.ExportController
 import io.github.gthclde.veneer.data.repo.SearchHistoryRepository
@@ -45,8 +46,17 @@ class VeneerApp : Application() {
     val playlists: PlaylistRepository by lazy { PlaylistRepository(database, clock) }
     val searchHistory: SearchHistoryRepository by lazy { SearchHistoryRepository(database, settings, clock) }
     val youTubeHttp: YouTubeHttp by lazy { YouTubeHttp() }
-    val importer: ImportController by lazy { ImportController(this, ImportWriter(database, clock), feedRefresher) }
+    val importer: ImportController by lazy { ImportController(this, ImportWriter(database, clock), BackupMerger(database), feedRefresher, ::restoreSettings) }
     val exporter: ExportController by lazy { ExportController(this, BackupWriter(database), settings::stored, clock) }
+
+    private fun restoreSettings(backup: Map<String, Any>) {
+        val hadShorts = settings.showShorts
+        settings.restore(backup)
+        player.settingsRestored()
+        // As when switched on in the settings: fetch the channels' Shorts lists now.
+        if (settings.showShorts && !hadShorts) feedRefresher.start()
+    }
+
     val feedRefresher: FeedRefresher by lazy {
         val prefs = getSharedPreferences("feed", MODE_PRIVATE)
         val missingLists = MissingLists(

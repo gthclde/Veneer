@@ -106,7 +106,7 @@ fun SubscriptionsScreen(
                     R.drawable.ic_search,
                     stringResource(R.string.subscriptions_empty),
                     action = EmptyAction(stringResource(R.string.empty_search_channels), onOpenSearch),
-                    secondAction = EmptyAction(stringResource(R.string.settings_import_newpipe), onImport),
+                    secondAction = EmptyAction(stringResource(R.string.settings_import), onImport),
                 )
             } else {
                 Text(

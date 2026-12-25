@@ -21,7 +21,11 @@ import io.github.gthclde.veneer.player.VideoQuality
 import io.github.gthclde.veneer.ui.toEntity
 import kotlinx.coroutines.runBlocking
 import io.github.gthclde.veneer.adapter.AdapterUpdates
+import io.github.gthclde.veneer.data.backup.BackupMerger
 import io.github.gthclde.veneer.data.backup.BackupWriter
+import io.github.gthclde.veneer.data.importer.ImportWriter
+import io.github.gthclde.veneer.importer.ImportController
+import io.github.gthclde.veneer.importer.ImportState
 import io.github.gthclde.veneer.exporter.ExportController
 import io.github.gthclde.veneer.exporter.ExportState
 import androidx.compose.ui.test.performScrollTo
@@ -425,12 +429,14 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         capture(dir, "53_settings_tab_order")
     }
 
-    /** Settings → Your data, and what an export says when it is done (issue #28). */
+    /** Settings → Your data, a finished export, and the same file picked for import (issue #28). */
     @Test fun export() {
         val world = world()
         val context = org.robolectric.RuntimeEnvironment.getApplication()
         val exporter = ExportController(context, BackupWriter(world.database), world.settings::stored) { 0L }
-        show(world, exporter = exporter)
+        val importer = ImportController(context, ImportWriter(world.database, { 0L }), BackupMerger(world.database), world.refresher, world.settings::restore)
+        show(world, exporter = exporter, importer = importer)
+        world.settings.hideWatched = false
         compose.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
         settle()
         compose.onNodeWithText(text(R.string.settings_export)).performScrollTo()
@@ -443,6 +449,15 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         }
         settle()
         capture(dir, "65_export_done")
+        exporter.dismiss()
+        importer.read(android.net.Uri.fromFile(File(context.filesDir, "backup.zip")))
+        repeat(100) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            if (importer.state == ImportState.Reading) Thread.sleep(50)
+        }
+        importer.useSettings(true)
+        settle()
+        capture(dir, "66_import_backup_found")
     }
 
     /** Twice the font size (issue #64): the feed, and the player with its mini bar. */

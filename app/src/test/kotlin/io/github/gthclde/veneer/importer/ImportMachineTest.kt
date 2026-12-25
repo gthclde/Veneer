@@ -1,5 +1,6 @@
 package io.github.gthclde.veneer.importer
 
+import io.github.gthclde.veneer.data.backup.Backup
 import io.github.gthclde.veneer.data.importer.ImportData
 import io.github.gthclde.veneer.data.importer.ImportReport
 import io.github.gthclde.veneer.data.importer.ImportedChannel
@@ -40,8 +41,23 @@ class ImportMachineTest {
         assertEquals(ImportState.Failed(Reason.Unreadable), ImportState.Reading.on(Event.ReadFailed).first)
     }
 
+    @Test fun aNewerBackupSaysSo() {
+        assertEquals(ImportState.Failed(Reason.NewerVersion) to null, ImportState.Reading.on(Event.TooNew))
+    }
+
+    @Test fun settingsAreUsedOnlyWhenTickedAndOnlyFromABackupThatHasThem() {
+        val backup = checkNotNull(Backup.parse("""{"format":"veneer-backup","version":1,"tables":{},"settings":{"theme":"DARK"}}"""))
+        val offered = ImportState.Reading.on(Event.Read(Source.VeneerBackup, backup)).first
+        assertEquals(ImportState.Found(Source.VeneerBackup, backup, useSettings = false), offered)
+        assertEquals(Effect.Write(backup, useSettings = false), offered.on(Event.Confirmed).second)
+        val ticked = offered.on(Event.UseSettings(true)).first
+        assertEquals(Effect.Write(backup, useSettings = true), ticked.on(Event.Confirmed).second)
+        assertEquals(offered, ticked.on(Event.UseSettings(false)).first)
+        for (state in all) assertEquals(state to null, state.on(Event.UseSettings(true)))
+    }
+
     @Test fun onlyWhatWasFoundCanBeConfirmed() {
-        assertEquals(ImportState.Writing to Effect.Write(data), found.on(Event.Confirmed))
+        assertEquals(ImportState.Writing to Effect.Write(data, useSettings = false), found.on(Event.Confirmed))
         for (state in all - found) assertEquals(state to null, state.on(Event.Confirmed))
     }
 
@@ -63,7 +79,7 @@ class ImportMachineTest {
 
     @Test fun answersNothingWaitsForAreIgnored() {
         val answers = listOf(
-            Event.Read(Source.Takeout, data), Event.NothingFound, Event.ReadFailed,
+            Event.Read(Source.Takeout, data), Event.NothingFound, Event.ReadFailed, Event.TooNew,
             Event.Written(report(1)), Event.WriteFailed,
         )
         for (state in all - ImportState.Reading - ImportState.Writing) {

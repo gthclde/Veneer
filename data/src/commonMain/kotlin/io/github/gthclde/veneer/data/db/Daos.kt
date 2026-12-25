@@ -2,6 +2,7 @@ package io.github.gthclde.veneer.data.db
 
 import androidx.room3.Dao
 import androidx.room3.Insert
+import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
 import androidx.room3.Upsert
 import kotlinx.coroutines.flow.Flow
@@ -84,6 +85,9 @@ interface SubscriptionDao {
 interface FeedDao {
     @Upsert
     suspend fun upsert(entries: List<FeedEntryEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMissing(entries: List<FeedEntryEntity>)
 
     /**
      * Newest first; only videos of channels that are still subscribed. [shorts] picks the Shorts
@@ -236,6 +240,9 @@ interface FeedHiddenDao {
     @Upsert
     suspend fun hide(entry: FeedHiddenEntity)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMissing(entries: List<FeedHiddenEntity>)
+
     @Query("DELETE FROM feed_hidden WHERE video_id = :videoId")
     suspend fun unhide(videoId: String)
 
@@ -248,6 +255,9 @@ interface FeedHiddenDao {
 interface PlaylistDao {
     @Insert
     suspend fun insert(playlist: PlaylistEntity): Long
+
+    @Query("SELECT * FROM playlists ORDER BY id")
+    suspend fun getAll(): List<PlaylistEntity>
 
     @Query("UPDATE playlists SET name = :name, updated_at = :at WHERE id = :playlistId")
     suspend fun rename(playlistId: Long, name: String, at: Long)
@@ -308,6 +318,10 @@ interface SavedPlaylistDao {
 
     @Upsert
     suspend fun upsert(playlists: List<SavedPlaylistEntity>)
+
+    /** Row IDs; -1 for one that was there already. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMissing(playlists: List<SavedPlaylistEntity>): List<Long>
 
     @Query("DELETE FROM saved_playlists WHERE id = :playlistId")
     suspend fun delete(playlistId: String)
