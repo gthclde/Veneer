@@ -211,6 +211,12 @@ class AppSettings(context: Context) : PrivacySettings {
         get() = RepeatMode.entries.firstOrNull { it.name == prefs.getString(KEY_REPEAT, null) } ?: RepeatMode.Off
         set(value) = prefs.edit { putString(KEY_REPEAT, value.name) }
 
+    /**
+     * Everything stored here by its name in the file, for the export (issue #28); only what was
+     * ever changed is stored. Left out: notes about this phone's downloaded adapter.
+     */
+    fun stored(): Map<String, Any?> = prefs.all - setOf(KEY_ADAPTER_LAST_CHECK, KEY_ADAPTER_BAD)
+
     companion object {
         const val AUDIO_ORIGINAL = "original"
         private const val KEY_TAB_ORDER = "tab_order"

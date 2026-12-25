@@ -302,10 +302,16 @@
     <string name="settings_remote_suggestions_hint">Sends what you type to YouTube while you type. Earlier searches are always suggested.</string>
 
     <!-- Import -->
-    <!-- Settings section with Import (and later Export, issue #28). -->
+    <!-- Settings section with Import and Export (issue #28). -->
     <string name="settings_your_data">Your data</string>
     <string name="settings_import_newpipe">Import from NewPipe or Google Takeout</string>
     <string name="settings_import_newpipe_hint">NewPipe backup (ZIP), NewPipe subscriptions (JSON), or Takeout subscriptions (CSV or ZIP).</string>
+    <string name="settings_export">Export everything</string>
+    <string name="settings_export_hint">Subscriptions, playlists, history and settings in one ZIP file.</string>
+    <string name="export_writing">Exporting…</string>
+    <string name="export_done">Export finished</string>
+    <string name="export_note">The file also holds your settings. It is not encrypted: anyone who has it can read your watch and search history.</string>
+    <string name="export_failed">Exporting failed. No backup was saved.</string>
     <string name="import_reading">Reading the file…</string>
     <string name="import_writing">Importing…</string>
     <string name="import_found_backup">NewPipe backup</string>

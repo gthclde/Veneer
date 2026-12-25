@@ -87,6 +87,7 @@ fun SettingsScreen(
     searchHistory: SearchHistoryRepository,
     onOpenDiagnostics: () -> Unit,
     onImport: () -> Unit,
+    onExport: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier,
 ) {
@@ -277,6 +278,7 @@ fun SettingsScreen(
 
             SectionTitle(R.string.settings_your_data)
             ClickRow(stringResource(R.string.settings_import_newpipe), stringResource(R.string.settings_import_newpipe_hint), onClick = onImport)
+            ClickRow(stringResource(R.string.settings_export), stringResource(R.string.settings_export_hint), onClick = onExport)
 
             SectionTitle(R.string.settings_links)
             OpenLinksRow()

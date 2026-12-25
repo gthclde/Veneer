@@ -213,6 +213,7 @@ fun AppScreen(
     onPlayerBounds: (Rect) -> Unit,
     onOpenDiagnostics: () -> Unit,
     onImport: () -> Unit,
+    onExport: () -> Unit,
 ) {
     val state by player.state.collectAsState()
     val playerVisible = !state.queue.isEmpty
@@ -317,6 +318,7 @@ fun AppScreen(
             homeBack = back == BackAction.Home,
             onOpenDiagnostics = onOpenDiagnostics,
             onImport = onImport,
+            onExport = onExport,
             // Covered by the open player: not there for a screen reader either (issue #62).
             modifier = Modifier.then(if (expanded || fullscreen) Modifier.clearAndSetSemantics { } else Modifier).fillMaxSize()
                 .windowInsetsPadding(keyboard)
@@ -1125,6 +1127,7 @@ private fun MainContent(
     homeBack: Boolean,
     onOpenDiagnostics: () -> Unit,
     onImport: () -> Unit,
+    onExport: () -> Unit,
     modifier: Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -1149,7 +1152,7 @@ private fun MainContent(
                 modifier = modifier,
             )
             Route.Search -> SearchScreen(search, searchHistory, watchHistory, player, openChannel, onOpen = navigator::open, onBack = navigator::back, modifier = modifier)
-            Route.Settings -> SettingsScreen(settings, player, refresher, adapterUpdates, watchHistory, searchHistory, onOpenDiagnostics, onImport, onBack = navigator::back, modifier)
+            Route.Settings -> SettingsScreen(settings, player, refresher, adapterUpdates, watchHistory, searchHistory, onOpenDiagnostics, onImport, onExport, onBack = navigator::back, modifier)
             is Route.Channel -> ChannelScreen(route.channelId, route.name, http, subscriptions, refresher, watchHistory, player, settings, onOpen = navigator::open, onBack = navigator::back, modifier)
             is Route.Playlist -> PlaylistScreen(route.playlistId, playlists, watchHistory, player, openChannel, onBack = navigator::back, modifier)
             is Route.RemotePlaylist -> RemotePlaylistScreen(route.playlistId, route.title, http, playlists, watchHistory, player, openChannel, onOpen = navigator::open, onBack = navigator::back, modifier)

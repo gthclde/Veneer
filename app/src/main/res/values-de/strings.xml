@@ -293,10 +293,16 @@
     <string name="settings_remote_suggestions_hint">Sendet beim Tippen den Text an YouTube. Frühere Suchen werden immer vorgeschlagen.</string>
 
     <!-- Import -->
-    <!-- Settings section with Import (and later Export, issue #28). -->
+    <!-- Settings section with Import and Export (issue #28). -->
     <string name="settings_your_data">Deine Daten</string>
     <string name="settings_import_newpipe">Aus NewPipe oder Google Takeout importieren</string>
     <string name="settings_import_newpipe_hint">NewPipe-Sicherung (ZIP), NewPipe-Abos (JSON) oder Takeout-Abos (CSV oder ZIP).</string>
+    <string name="settings_export">Alles exportieren</string>
+    <string name="settings_export_hint">Abos, Playlists, Verlauf und Einstellungen in einer ZIP-Datei.</string>
+    <string name="export_writing">Wird exportiert …</string>
+    <string name="export_done">Export abgeschlossen</string>
+    <string name="export_note">Die Datei enthält auch deine Einstellungen. Sie ist nicht verschlüsselt: Wer sie hat, kann deinen Wiedergabe- und Suchverlauf lesen.</string>
+    <string name="export_failed">Export fehlgeschlagen. Es wurde keine Sicherung gespeichert.</string>
     <string name="import_reading">Datei wird gelesen …</string>
     <string name="import_writing">Wird importiert …</string>
     <string name="import_found_backup">NewPipe-Sicherung</string>

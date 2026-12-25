@@ -10,6 +10,8 @@ import io.github.gthclde.veneer.data.repo.HistoryRepository
 import io.github.gthclde.veneer.data.importer.ImportWriter
 import io.github.gthclde.veneer.data.repo.PlaylistRepository
 import io.github.gthclde.veneer.importer.ImportController
+import io.github.gthclde.veneer.data.backup.BackupWriter
+import io.github.gthclde.veneer.exporter.ExportController
 import io.github.gthclde.veneer.data.repo.SearchHistoryRepository
 import io.github.gthclde.veneer.data.repo.SubscriptionRepository
 import io.github.gthclde.veneer.adapter.AdapterUpdates
@@ -44,6 +46,7 @@ class VeneerApp : Application() {
     val searchHistory: SearchHistoryRepository by lazy { SearchHistoryRepository(database, settings, clock) }
     val youTubeHttp: YouTubeHttp by lazy { YouTubeHttp() }
     val importer: ImportController by lazy { ImportController(this, ImportWriter(database, clock), feedRefresher) }
+    val exporter: ExportController by lazy { ExportController(this, BackupWriter(database), settings::stored, clock) }
     val feedRefresher: FeedRefresher by lazy {
         val prefs = getSharedPreferences("feed", MODE_PRIVATE)
         val missingLists = MissingLists(
