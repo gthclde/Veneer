@@ -29,8 +29,10 @@ import io.github.gthclde.veneer.player.PlayerState
 import io.github.gthclde.veneer.player.QueueItem
 import io.github.gthclde.veneer.player.VideoDetails
 import io.github.gthclde.veneer.exporter.ExportController
+import io.github.gthclde.veneer.importer.ImportController
 import io.github.gthclde.veneer.ui.AppScreen
 import io.github.gthclde.veneer.ui.ExportDialog
+import io.github.gthclde.veneer.ui.ImportDialog
 import io.github.gthclde.veneer.ui.LocalPlaylistPicker
 import io.github.gthclde.veneer.ui.Navigator
 import io.github.gthclde.veneer.ui.PlaylistPicker
@@ -68,6 +70,7 @@ abstract class ScreenshotBase {
         /** Full screen the test can switch while the app is shown; by default, as [landscape]. */
         fullscreen: State<Boolean> = mutableStateOf(landscape),
         exporter: ExportController? = null,
+        importer: ImportController? = null,
     ) {
         compose.setContent {
             Sample(dark, picker) {
@@ -95,6 +98,7 @@ abstract class ScreenshotBase {
                 )
                 PlaylistPickerDialog(picker, world.playlists)
                 exporter?.let { ExportDialog(it) }
+                importer?.let { ImportDialog(it) }
             }
         }
         settle()

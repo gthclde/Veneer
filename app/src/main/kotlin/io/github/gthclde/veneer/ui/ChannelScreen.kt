@@ -10,7 +10,6 @@ import io.github.gthclde.veneer.web.ChannelStat
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.FilterChip
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import io.github.gthclde.veneer.feed.ChannelTab
 import io.github.gthclde.veneer.player.AppSettings
@@ -32,7 +31,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -76,29 +74,49 @@ fun ChannelScreen(
     modifier: Modifier,
 ) {
     val tabs = remember { listOfNotNull(ChannelTab.Videos, ChannelTab.Shorts.takeIf { settings.showShorts }, ChannelTab.Streams.takeIf { settings.showStreams }) }
-    var tab by rememberSaveable(channelId) { mutableStateOf(ChannelTab.Videos) }
-    val pages = remember(channelId) { mutableStateMapOf<ChannelTab, Load<ChannelPage>>() }
-    val more = remember(channelId) { mutableStateMapOf<ChannelTab, Load<Unit>>() }
-    var attempt by remember(channelId) { mutableIntStateOf(0) }
+    // The tab outlives a rotation; what was loaded is loaded again.
+    var savedTab by rememberSaveable(channelId) { mutableStateOf(ChannelTab.Videos) }
+    var state by remember(channelId) { mutableStateOf(ChannelPageState(savedTab)) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(channelId, tab, attempt) {
-        if (pages[tab] is Load.Done) return@LaunchedEffect
-        pages[tab] = Load.Loading
-        pages[tab] = try {
-            val loaded = http.channel(channelId, tab)
-            // Subscribed channels keep their stored name current; the feed gets durations.
-            subscriptions.rename(channelId, loaded.channel.name)
-            subscriptions.fillDurations(loaded.videos.mapNotNull { v -> v.durationSeconds?.let { v.id to it } }.toMap())
-            Load.Done(loaded)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            DebugLog.add("channel $channelId ${tab.path} failed: $e")
-            Load.Failed
+    fun on(event: ChannelPageState.Event) {
+        val (next, effect) = state.on(event)
+        state = next
+        savedTab = next.tab
+        // Loads a page, or gives the event for a failure.
+        fun load(what: String, failed: ChannelPageState.Event, block: suspend () -> ChannelPageState.Event) = scope.launch {
+            on(
+                try {
+                    block()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    DebugLog.add("channel $channelId $what failed: $e")
+                    failed
+                },
+            )
+        }
+        // The feed gets the durations the page shows.
+        suspend fun fillDurations(page: ChannelPage) =
+            subscriptions.fillDurations(page.videos.mapNotNull { v -> v.durationSeconds?.let { v.id to it } }.toMap())
+        when (effect) {
+            null -> Unit
+            is ChannelPageState.Effect.Load -> load(effect.tab.path, ChannelPageState.Event.LoadFailed(effect.tab)) {
+                val loaded = http.channel(channelId, effect.tab)
+                // Subscribed channels keep their stored name current.
+                subscriptions.rename(channelId, loaded.channel.name)
+                fillDurations(loaded)
+                ChannelPageState.Event.Loaded(effect.tab, loaded)
+            }
+            is ChannelPageState.Effect.LoadMore -> load("${effect.tab.path}: loading more", ChannelPageState.Event.MoreFailed(effect.tab)) {
+                val loaded = http.channelMore(effect.page)
+                fillDurations(loaded)
+                ChannelPageState.Event.MoreLoaded(effect.tab, loaded)
+            }
         }
     }
-    // The header is the same on every tab: taken from whichever tab loaded.
-    val header = (pages[tab] as? Load.Done)?.value ?: pages.values.firstNotNullOfOrNull { (it as? Load.Done)?.value }
+    LaunchedEffect(channelId) { on(ChannelPageState.Event.Opened) }
+    val tab = state.tab
+    val header = state.header
 
     Column(modifier) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -110,8 +128,8 @@ fun ChannelScreen(
         }
         HorizontalDivider()
         if (header == null) {
-            if (pages[tab] == Load.Failed) {
-                LoadFailed(Modifier.weight(1f), onRetry = { attempt++ })
+            if (state.pages[tab] == Load.Failed) {
+                LoadFailed(Modifier.weight(1f), onRetry = { on(ChannelPageState.Event.Retry) })
             } else {
                 Centered(Modifier.weight(1f)) { CircularProgressIndicator(color = Neon) }
             }
@@ -120,31 +138,12 @@ fun ChannelScreen(
                 header = header,
                 tabs = tabs,
                 tab = tab,
-                onTab = { tab = it },
-                page = pages[tab] ?: Load.Loading,
-                streamsTab = (pages[ChannelTab.Streams] as? Load.Done)?.value,
-                more = more[tab] ?: Load.Idle,
-                onRetry = { attempt++ },
-                onLoadMore = {
-                    val current = (pages[tab] as? Load.Done)?.value
-                    val shownTab = tab
-                    if (current != null && more[shownTab] != Load.Loading && current.hasMore) {
-                        more[shownTab] = Load.Loading
-                        scope.launch {
-                            more[shownTab] = try {
-                                val next = http.channelMore(current)
-                                subscriptions.fillDurations(next.videos.mapNotNull { v -> v.durationSeconds?.let { v.id to it } }.toMap())
-                                pages[shownTab] = Load.Done(next)
-                                Load.Idle
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                DebugLog.add("channel $channelId ${shownTab.path}: loading more failed: $e")
-                                Load.Failed
-                            }
-                        }
-                    }
-                },
+                onTab = { on(ChannelPageState.Event.TabChosen(it)) },
+                page = state.pages[tab] ?: Load.Loading,
+                streamsTab = state.page(ChannelTab.Streams),
+                more = state.more[tab] ?: Load.Idle,
+                onRetry = { on(ChannelPageState.Event.Retry) },
+                onLoadMore = { on(ChannelPageState.Event.MoreWanted) },
                 subscriptions = subscriptions,
                 refresher = refresher,
                 watchHistory = watchHistory,

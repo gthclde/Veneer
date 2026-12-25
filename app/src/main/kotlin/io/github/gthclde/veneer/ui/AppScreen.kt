@@ -1188,7 +1188,7 @@ private fun HomeTabs(
     modifier: Modifier,
 ) {
     // The first tab in the user's order is the start tab. Hold a tab and drag it to move it.
-    var order by remember { mutableStateOf(settings.tabOrder) }
+    var order by remember(settings.restores) { mutableStateOf(settings.tabOrder) }
     var tab by rememberSaveable { mutableStateOf(settings.tabOrder.first()) }
     // Back on another tab goes to the start tab first; Back there leaves the app (issue #66).
     BackHandler(enabled = backToStartTab && tab != order.first()) { tab = order.first() }
