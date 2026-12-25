@@ -25,7 +25,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -52,9 +51,6 @@ import io.github.gthclde.veneer.web.RemotePlaylist
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-/** The most videos "Play all" and "Shuffle" load from a long playlist before they start. */
-private const val PLAY_ALL_LIMIT = 1_000
-
 /**
  * A playlist on YouTube, opened from a link, the search or the saved ones: its videos, play
  * all or shuffled, and a bookmark that keeps it in the Playlists tab. The videos stay on
@@ -73,61 +69,48 @@ fun RemotePlaylistScreen(
     onBack: () -> Unit,
     modifier: Modifier,
 ) {
-    var page by remember(playlistId) { mutableStateOf<Load<PlaylistPage>>(Load.Loading) }
-    var more by remember(playlistId) { mutableStateOf<Load<Unit>>(Load.Idle) }
-    var attempt by remember(playlistId) { mutableIntStateOf(0) }
-    // "Play all" or "Shuffle" while they load the rest of a long playlist.
-    var gathering by remember(playlistId) { mutableStateOf<Boolean?>(null) }
+    var state by remember(playlistId) { mutableStateOf(RemotePlaylistState()) }
     val saved by remember { playlists.observeSaved() }.collectAsState(initial = null)
     val savedEntry = saved?.firstOrNull { it.id == playlistId }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    LaunchedEffect(playlistId, attempt) {
-        if (page is Load.Done) return@LaunchedEffect
-        page = Load.Loading
-        page = try {
-            Load.Done(http.playlist(playlistId))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            DebugLog.add("playlist $playlistId failed: $e")
-            Load.Failed
+    fun on(event: RemotePlaylistState.Event) {
+        val (next, effect) = state.on(event)
+        state = next
+        // Loads a page, or gives the event for a failure.
+        fun load(what: String, failed: RemotePlaylistState.Event, block: suspend () -> RemotePlaylistState.Event) = scope.launch {
+            on(
+                try {
+                    block()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    DebugLog.add("playlist $playlistId$what failed: $e")
+                    failed
+                },
+            )
+        }
+        when (effect) {
+            null -> Unit
+            RemotePlaylistState.Effect.Load ->
+                load("", RemotePlaylistState.Event.LoadFailed) { RemotePlaylistState.Event.Loaded(http.playlist(playlistId)) }
+            is RemotePlaylistState.Effect.LoadMore ->
+                load(": loading more", RemotePlaylistState.Event.MoreFailed) { RemotePlaylistState.Event.MoreLoaded(http.playlistMore(effect.page)) }
+            is RemotePlaylistState.Effect.Play -> {
+                val queue = effect.page.videos.map { player.queueItem(it.toEntity()) }
+                if (effect.shuffle) player.playShuffled(queue) else player.playNow(queue)
+            }
         }
     }
-    val loaded = (page as? Load.Done)?.value
+    LaunchedEffect(playlistId) { on(RemotePlaylistState.Event.Opened) }
+    val loaded = state.loaded
     // A saved playlist keeps its stored name, owner and count current.
     LaunchedEffect(loaded?.playlist, savedEntry != null) {
         val playlist = loaded?.playlist ?: return@LaunchedEffect
         val entry = savedEntry ?: return@LaunchedEffect
         val updated = playlist.toSaved(savedAt = entry.savedAt)
         if (updated != entry) playlists.save(updated)
-    }
-
-    fun play(shuffle: Boolean) {
-        val first = loaded ?: return
-        if (gathering != null) return
-        gathering = shuffle
-        scope.launch {
-            var current = first
-            try {
-                while (current.hasMore && current.videos.size < PLAY_ALL_LIMIT) {
-                    val next = http.playlistMore(current)
-                    if (next.videos.size == current.videos.size) break
-                    current = next
-                    page = Load.Done(current)
-                }
-            } catch (e: CancellationException) {
-                gathering = null
-                throw e
-            } catch (e: Exception) {
-                // Plays what has loaded so far.
-                DebugLog.add("playlist $playlistId: loading the rest failed: $e")
-            }
-            val queue = current.videos.map { player.queueItem(it.toEntity()) }
-            if (shuffle) player.playShuffled(queue) else player.playNow(queue)
-            gathering = null
-        }
     }
 
     Column(modifier) {
@@ -159,29 +142,14 @@ fun RemotePlaylistScreen(
         }
         HorizontalDivider()
         when {
-            page == Load.Failed -> LoadFailed(Modifier.weight(1f), onRetry = { attempt++ })
+            state.page == Load.Failed -> LoadFailed(Modifier.weight(1f), onRetry = { on(RemotePlaylistState.Event.Retry) })
             loaded == null -> Centered(Modifier.weight(1f)) { CircularProgressIndicator(color = Neon) }
             else -> PlaylistContent(
                 page = loaded,
-                gathering = gathering,
-                more = more,
-                onPlay = ::play,
-                onLoadMore = {
-                    if (more != Load.Loading && loaded.hasMore) {
-                        more = Load.Loading
-                        scope.launch {
-                            more = try {
-                                page = Load.Done(http.playlistMore(loaded))
-                                Load.Idle
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                DebugLog.add("playlist $playlistId: loading more failed: $e")
-                                Load.Failed
-                            }
-                        }
-                    }
-                },
+                gathering = state.gathering,
+                more = state.more,
+                onPlay = { shuffle -> on(RemotePlaylistState.Event.PlayPressed(shuffle)) },
+                onLoadMore = { on(RemotePlaylistState.Event.MoreWanted) },
                 watchHistory = watchHistory,
                 player = player,
                 onOpenChannel = onOpenChannel,
