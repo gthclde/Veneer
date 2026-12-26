@@ -21,6 +21,22 @@ class RecoveryMachineTest {
         assertEquals(Effect.WaitForNetwork, opened.on(timeUp(online = false)).second)
     }
 
+    @Test fun `the network coming back loads a page again that has not started`() {
+        val (next, effect) = opened.on(Event.NetworkBack)
+        assertEquals(Effect.Reload, effect)
+        assertNull("the old countdown is over", next.on(timeUp()).second)
+        assertEquals("a fresh one", Effect.StartTimer, next.after(Event.Load(1)).on(Event.Opened).second)
+        var state = opened
+        repeat(Recovery.MAX_REVIVALS + 1) { state = state.after(Event.NetworkBack, Event.Load(1), Event.Opened) }
+        assertEquals("not counted as a page that died", 0, state.revivals)
+        assertEquals(Effect.Reload, state.on(Event.NetworkBack).second)
+    }
+
+    @Test fun `the network coming back changes nothing otherwise`() {
+        val others = listOf(Recovery(), paused, paused.after(Event.PlaySent), opened.after(Event.Settled), opened.after(Event.Load(2)))
+        for (state in others) assertEquals(state to null, state.on(Event.NetworkBack))
+    }
+
     @Test fun `once started, shown or closed there is nothing to wait for`() {
         for (event in listOf(Event.Started, Event.Playing, Event.Settled, Event.Load(1), Event.Load(2))) {
             val next = opened.after(event)
