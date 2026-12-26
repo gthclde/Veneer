@@ -72,13 +72,10 @@ import io.github.gthclde.veneer.web.ViewerCount
 import io.github.gthclde.veneer.web.WebClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-enum class CommentOrder { Top, Newest }
-
 /**
- * The comments of the playing video (issue #3). Nothing is loaded until the comments are
+ * The comments of the playing video (issue #3); what happens when is in [CommentsState]. Nothing is loaded until the comments are
  * opened, so a video played in the background makes no extra request. Read-only: Veneer has
  * no sign-in. Requests ask for the app's text language, so times and counts read like the rest
  * of the app.
@@ -92,16 +89,8 @@ class CommentsModel(
     language: String,
 ) {
     private val client = client.copy(hl = language)
-    var order by mutableStateOf(CommentOrder.Top)
+    var state by mutableStateOf(CommentsState())
         private set
-    var page: Load<CommentsPage> by mutableStateOf(Load.Idle)
-        private set
-    var more: Load<Unit> by mutableStateOf(Load.Idle)
-        private set
-
-    /** Replies by comment ID, for the threads that are open. */
-    val replies = mutableStateMapOf<String, Load<CommentsPage>>()
-    val moreReplies = mutableStateMapOf<String, Load<Unit>>()
 
     /**
      * Where the list is scrolled and which long comments are shown in full: kept here, with
@@ -109,93 +98,27 @@ class CommentsModel(
      */
     val listState = LazyListState()
     val fullTexts = mutableStateMapOf<String, Boolean>()
-    private var job: Job? = null
 
     val canSort: Boolean get() = entry.newest != null
 
-    fun start() {
-        if (page == Load.Idle) load()
-    }
-
-    fun sort(by: CommentOrder) {
-        if (by == order || !canSort) return
-        order = by
-        load()
-    }
-
-    fun load() {
-        val token = (if (order == CommentOrder.Newest) entry.newest else null) ?: entry.top ?: return
-        job?.cancel()
-        replies.clear()
-        moreReplies.clear()
-        fullTexts.clear()
-        listState.requestScrollToItem(0)
-        page = Load.Loading
-        more = Load.Idle
-        job = scope.launch {
-            page = request("comments") { http.comments(token, client) }?.let { Load.Done(it) } ?: Load.Failed
-        }
-    }
-
-    /** The next part of the list; called when its end comes into view. */
-    fun loadMore() {
-        val current = (page as? Load.Done)?.value ?: return
-        val token = current.continuation ?: return
-        if (more == Load.Loading) return
-        more = Load.Loading
-        job = scope.launch {
-            val next = request("more comments") { http.comments(token, client) }
-            if (next == null) {
-                more = Load.Failed
-                return@launch
+    fun on(event: CommentsState.Event) {
+        val (next, effect) = state.on(event)
+        state = next
+        when (effect) {
+            null -> Unit
+            is CommentsState.Effect.LoadList -> {
+                fullTexts.clear()
+                listState.requestScrollToItem(0)
+                val token = (if (effect.order == CommentOrder.Newest) entry.newest else null) ?: entry.top
+                load(effect.part, token)
             }
-            page = Load.Done(
-                current.copy(
-                    comments = (current.comments + next.comments).distinctBy { it.id },
-                    continuation = next.continuation.takeIf { next.comments.isNotEmpty() && it != token },
-                ),
-            )
-            more = Load.Idle
+            is CommentsState.Effect.LoadToken -> load(effect.part, effect.token)
         }
     }
 
-    fun toggleReplies(comment: Comment) {
-        if (replies.remove(comment.id) != null) {
-            moreReplies.remove(comment.id)
-            return
-        }
-        val token = comment.repliesToken ?: return
-        replies[comment.id] = Load.Loading
+    private fun load(part: Int, token: String?) {
         scope.launch {
-            val loaded = request("replies") { http.comments(token, client) }
-            if (comment.id in replies) replies[comment.id] = loaded?.let { Load.Done(it) } ?: Load.Failed
-        }
-    }
-
-    fun retryReplies(comment: Comment) {
-        replies.remove(comment.id)
-        toggleReplies(comment)
-    }
-
-    fun loadMoreReplies(comment: Comment) {
-        val current = (replies[comment.id] as? Load.Done)?.value ?: return
-        val token = current.continuation ?: return
-        if (moreReplies[comment.id] == Load.Loading) return
-        moreReplies[comment.id] = Load.Loading
-        scope.launch {
-            val next = request("more replies") { http.comments(token, client) }
-            if (comment.id !in replies) return@launch
-            if (next == null) {
-                moreReplies[comment.id] = Load.Failed
-                return@launch
-            }
-            replies[comment.id] = Load.Done(
-                current.copy(
-                    comments = (current.comments + next.comments).distinctBy { it.id },
-                    continuation = next.continuation.takeIf { next.comments.isNotEmpty() && it != token },
-                ),
-            )
-            moreReplies.remove(comment.id)
+            on(CommentsState.Event.Answer(part, token?.let { request("comments, part $part") { http.comments(it, client) } }))
         }
     }
 
@@ -259,7 +182,8 @@ fun CommentsPanel(
     onClose: () -> Unit,
     modifier: Modifier,
 ) {
-    LaunchedEffect(model) { model.start() }
+    val state = model.state
+    LaunchedEffect(model) { model.on(CommentsState.Event.Opened) }
     val uri = LocalUriHandler.current
     val onLink: (CommentLink.Target) -> Unit = { target ->
         when (target) {
@@ -282,14 +206,14 @@ fun CommentsPanel(
             }
             if (model.canSort) {
                 Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(model.order == CommentOrder.Top, onClick = { model.sort(CommentOrder.Top) }, label = { Text(stringResource(R.string.comments_sort_top)) })
-                    FilterChip(model.order == CommentOrder.Newest, onClick = { model.sort(CommentOrder.Newest) }, label = { Text(stringResource(R.string.comments_sort_newest)) })
+                    FilterChip(state.order == CommentOrder.Top, onClick = { model.on(CommentsState.Event.Sorted(CommentOrder.Top)) }, label = { Text(stringResource(R.string.comments_sort_top)) })
+                    FilterChip(state.order == CommentOrder.Newest, onClick = { model.on(CommentsState.Event.Sorted(CommentOrder.Newest)) }, label = { Text(stringResource(R.string.comments_sort_newest)) })
                 }
             }
             HorizontalDivider(Modifier.padding(top = 4.dp))
-            when (val page = model.page) {
+            when (val page = state.list.page) {
                 Load.Idle, Load.Loading -> Centered(Modifier) { CircularProgressIndicator(color = Neon) }
-                Load.Failed -> LoadFailed(Modifier, onRetry = model::load, message = stringResource(R.string.comments_failed))
+                Load.Failed -> LoadFailed(Modifier, onRetry = { model.on(CommentsState.Event.Retry) }, message = stringResource(R.string.comments_failed))
                 is Load.Done -> {
                     if (page.value.comments.isEmpty()) {
                         Centered(Modifier) {
@@ -299,12 +223,12 @@ fun CommentsPanel(
                         LazyColumn(Modifier.fillMaxSize(), state = model.listState) {
                             for (comment in page.value.comments) {
                                 item(key = comment.id) {
-                                    CommentItem(comment, onLink, model, repliesOpen = model.replies[comment.id] != null, onToggleReplies = { model.toggleReplies(comment) })
+                                    CommentItem(comment, onLink, model, repliesOpen = comment.id in state.threads, onToggleReplies = { model.on(CommentsState.Event.RepliesTapped(comment)) })
                                 }
                                 replies(model, comment, onLink)
                             }
                             if (page.value.continuation != null) {
-                                item(key = "more") { LoadMoreFooter(model.more, next = page.value.continuation, onLoad = model::loadMore) }
+                                item(key = "more") { LoadMoreFooter(state.list.more, next = page.value.continuation, onLoad = { model.on(CommentsState.Event.MoreWanted) }) }
                             }
                         }
                     }
@@ -315,14 +239,15 @@ fun CommentsPanel(
 }
 
 private fun LazyListScope.replies(model: CommentsModel, comment: Comment, onLink: (CommentLink.Target) -> Unit) {
-    when (val replies = model.replies[comment.id] ?: return) {
+    val thread = model.state.threads[comment.id] ?: return
+    when (val replies = thread.page) {
         Load.Idle, Load.Loading -> item(key = comment.id + "/loading") {
             Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = Neon, modifier = Modifier.size(24.dp))
             }
         }
         Load.Failed -> item(key = comment.id + "/failed") {
-            TextButton(onClick = { model.retryReplies(comment) }, modifier = Modifier.padding(start = 56.dp)) {
+            TextButton(onClick = { model.on(CommentsState.Event.RepliesRetry(comment)) }, modifier = Modifier.padding(start = 56.dp)) {
                 Text(stringResource(R.string.retry))
             }
         }
@@ -332,13 +257,13 @@ private fun LazyListScope.replies(model: CommentsModel, comment: Comment, onLink
             }
             if (replies.value.continuation != null) {
                 item(key = comment.id + "/more") {
-                    if (model.moreReplies[comment.id] == Load.Loading) {
+                    if (thread.more == Load.Loading) {
                         Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(color = Neon, modifier = Modifier.size(24.dp))
                         }
                     } else {
-                        TextButton(onClick = { model.loadMoreReplies(comment) }, modifier = Modifier.padding(start = 56.dp)) {
-                            Text(stringResource(if (model.moreReplies[comment.id] == Load.Failed) R.string.retry else R.string.comments_more_replies))
+                        TextButton(onClick = { model.on(CommentsState.Event.MoreRepliesWanted(comment)) }, modifier = Modifier.padding(start = 56.dp)) {
+                            Text(stringResource(if (thread.more == Load.Failed) R.string.retry else R.string.comments_more_replies))
                         }
                     }
                 }
