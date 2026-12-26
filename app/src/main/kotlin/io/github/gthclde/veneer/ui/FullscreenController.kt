@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.OrientationEventListener
+import android.view.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -20,7 +21,11 @@ import androidx.core.view.WindowInsetsControllerCompat
 class FullscreenController(private val activity: Activity) {
     var mode by mutableStateOf(
         ScreenMode(
-            hold = if (activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) Hold.Landscape else Hold.Portrait,
+            hold = when {
+                activity.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE -> Hold.Portrait
+                activity.display.rotation == Surface.ROTATION_270 -> Hold.SidewaysRight
+                else -> Hold.SidewaysLeft
+            },
             autoRotate = autoRotateEnabled(),
         ),
     )
@@ -68,6 +73,8 @@ class FullscreenController(private val activity: Activity) {
             ScreenOrientation.FollowSystem -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             ScreenOrientation.Portrait -> ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
             ScreenOrientation.Landscape -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            ScreenOrientation.LandscapeLeft -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            ScreenOrientation.LandscapeRight -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
         }
         if (!fullscreenChanged) return
         val bars = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
