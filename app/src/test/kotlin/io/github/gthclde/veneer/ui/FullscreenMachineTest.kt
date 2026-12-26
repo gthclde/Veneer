@@ -10,15 +10,41 @@ import org.junit.Test
 class FullscreenMachineTest {
     private fun ScreenMode.then(vararg events: Event) = events.fold(this) { mode, event -> mode.reduce(event) }
     private val expanded = ScreenMode().then(Event.PlayerExpanded(true))
-    private val sideways = Event.PhoneHeld(Hold.Landscape)
+    private val sideways = Event.PhoneHeld(Hold.SidewaysLeft)
+    private val toTheRight = Event.PhoneHeld(Hold.SidewaysRight)
     private val upright = Event.PhoneHeld(Hold.Portrait)
 
     @Test
     fun turningThePhoneSwitchesFullscreen() {
         val full = expanded.then(sideways)
         assertTrue(full.fullscreen)
-        assertEquals(ScreenOrientation.Landscape, full.orientation)
+        assertEquals(ScreenOrientation.LandscapeLeft, full.orientation)
         assertFalse(full.then(upright).fullscreen)
+    }
+
+    @Test
+    fun theScreenTurnsToTheSideThePhoneIsHeld() {
+        val right = expanded.then(toTheRight)
+        assertEquals(ScreenOrientation.LandscapeRight, right.orientation)
+        val around = right.then(sideways)
+        assertTrue(around.fullscreen)
+        assertEquals("turned around", ScreenOrientation.LandscapeLeft, around.orientation)
+        val opened = ScreenMode().then(toTheRight, Event.PlayerExpanded(true))
+        assertEquals("already held so", ScreenOrientation.LandscapeRight, opened.orientation)
+    }
+
+    @Test
+    fun theButtonLeavesTheSideToAndroidUntilThePhoneIsHeldSideways() {
+        val pressed = expanded.then(Event.ButtonPressed)
+        assertEquals(ScreenOrientation.Landscape, pressed.orientation)
+        assertEquals(ScreenOrientation.LandscapeRight, pressed.then(toTheRight).orientation)
+        val locked = expanded.then(Event.AutoRotateChanged(false), Event.ButtonPressed)
+        assertEquals("also without auto-rotate", ScreenOrientation.LandscapeRight, locked.then(toTheRight).orientation)
+    }
+
+    @Test
+    fun turningAroundAfterTheExitButtonStaysOutOfFullscreen() {
+        assertFalse(expanded.then(sideways, Event.ButtonPressed, toTheRight).fullscreen)
     }
 
     @Test
@@ -112,8 +138,8 @@ class FullscreenMachineTest {
         assertEquals(Hold.Portrait, Hold.fromDegrees(10))
         assertEquals(Hold.Portrait, Hold.fromDegrees(350))
         assertEquals(Hold.Portrait, Hold.fromDegrees(185))
-        assertEquals(Hold.Landscape, Hold.fromDegrees(95))
-        assertEquals(Hold.Landscape, Hold.fromDegrees(260))
+        assertEquals(Hold.SidewaysRight, Hold.fromDegrees(95))
+        assertEquals(Hold.SidewaysLeft, Hold.fromDegrees(260))
         assertNull("diagonal keeps the previous hold", Hold.fromDegrees(45))
         assertNull(Hold.fromDegrees(-1))
     }
@@ -122,14 +148,14 @@ class FullscreenMachineTest {
     fun `end of the queue leaves full screen until the phone is turned upright and back`() {
         val sideways = ScreenMode()
             .reduce(ScreenMode.Event.PlayerExpanded(true))
-            .reduce(ScreenMode.Event.PhoneHeld(Hold.Landscape))
+            .reduce(ScreenMode.Event.PhoneHeld(Hold.SidewaysLeft))
         assertTrue(sideways.fullscreen)
         val ended = sideways.reduce(ScreenMode.Event.PlaybackEnded)
         assertFalse(ended.fullscreen)
         // Still held sideways: stays out of full screen.
-        assertFalse(ended.reduce(ScreenMode.Event.PhoneHeld(Hold.Landscape)).fullscreen)
+        assertFalse(ended.reduce(ScreenMode.Event.PhoneHeld(Hold.SidewaysLeft)).fullscreen)
         // Upright, then sideways again: full screen as usual.
-        assertTrue(ended.reduce(ScreenMode.Event.PhoneHeld(Hold.Portrait)).reduce(ScreenMode.Event.PhoneHeld(Hold.Landscape)).fullscreen)
+        assertTrue(ended.reduce(ScreenMode.Event.PhoneHeld(Hold.Portrait)).reduce(ScreenMode.Event.PhoneHeld(Hold.SidewaysLeft)).fullscreen)
         // Not in full screen: nothing changes.
         assertEquals(ScreenMode(), ScreenMode().reduce(ScreenMode.Event.PlaybackEnded))
     }
@@ -159,7 +185,7 @@ class FullscreenMachineTest {
         // Back to a horizontal video while the phone is still sideways: landscape, held to match.
         val wide = short.then(horizontal)
         assertTrue(wide.fullscreen)
-        assertEquals(ScreenOrientation.Landscape, wide.orientation)
+        assertEquals(ScreenOrientation.LandscapeLeft, wide.orientation)
         assertFalse(wide.buttonOverride)
         // Held upright meanwhile: landscape until the phone is turned to match.
         val wideUpright = short.then(upright, horizontal)
@@ -195,7 +221,7 @@ class FullscreenMachineTest {
     fun turningWhileDraggingWaitsForTheFingerToLift() {
         val dragging = expanded.then(Event.Reordering(true), sideways)
         assertFalse("no full screen in the middle of a drag", dragging.fullscreen)
-        assertEquals(Hold.Landscape, dragging.hold)
+        assertEquals(Hold.SidewaysLeft, dragging.hold)
         assertTrue("lifted while still sideways: full screen now", dragging.then(Event.Reordering(false)).fullscreen)
         val turnedBack = dragging.then(upright, Event.Reordering(false))
         assertFalse("turned back before lifting: nothing happens", turnedBack.fullscreen)

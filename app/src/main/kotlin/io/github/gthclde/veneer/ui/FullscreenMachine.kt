@@ -3,8 +3,13 @@ package io.github.gthclde.veneer.ui
 /** How the phone is physically held, from the orientation sensor. */
 enum class Hold {
     Portrait,
-    Landscape,
+    /** Turned to the left: the top edge points left. */
+    SidewaysLeft,
+    /** Turned to the right: the top edge points right. */
+    SidewaysRight,
     ;
+
+    val sideways: Boolean get() = this != Portrait
 
     companion object {
         private const val TOLERANCE = 30
@@ -15,15 +20,19 @@ enum class Hold {
             fun near(target: Int) = kotlin.math.abs(degrees - target) <= TOLERANCE
             return when {
                 near(0) || near(180) || near(360) -> Portrait
-                near(90) || near(270) -> Landscape
+                near(270) -> SidewaysLeft
+                near(90) -> SidewaysRight
                 else -> null
             }
         }
     }
 }
 
-/** Requested screen orientation, independent of Android's constants. */
-enum class ScreenOrientation { FollowSystem, Portrait, Landscape }
+/**
+ * Requested screen orientation, independent of Android's constants. [Landscape] leaves the side
+ * to Android; the other two name it, for a phone turned to the left or to the right.
+ */
+enum class ScreenOrientation { FollowSystem, Portrait, Landscape, LandscapeLeft, LandscapeRight }
 
 /**
  * Full screen as a small state machine (owner's suggestion after several rotation edge cases).
@@ -31,6 +40,10 @@ enum class ScreenOrientation { FollowSystem, Portrait, Landscape }
  * While the player is expanded, the app decides the orientation itself instead of handing it to
  * Android's auto-rotation, so the two never disagree. Rules:
  * - Holding the phone sideways means full screen, upright means normal (only with auto-rotate).
+ * - Held sideways, the app also names the side. Left to Android, the screen turned left first and
+ *   then around (owner's report, 2026-12-26): Android's own detection is slower than this one,
+ *   and until it knows the side it takes the left. Only with the phone upright (the button)
+ *   Android chooses.
  * - The button toggles full screen. If that contradicts how the phone is held, the button wins
  *   until the phone is held to match; from then on holding the phone decides again.
  * - Collapsing the player always leaves full screen; expanding it follows how the phone is held.
@@ -78,11 +91,15 @@ data class ScreenMode(
     val orientation: ScreenOrientation
         get() = when {
             !playerExpanded -> if (keepUpright) ScreenOrientation.Portrait else ScreenOrientation.FollowSystem
-            fullscreen && !verticalVideo -> ScreenOrientation.Landscape
+            fullscreen && !verticalVideo -> when (hold) {
+                Hold.Portrait -> ScreenOrientation.Landscape
+                Hold.SidewaysLeft -> ScreenOrientation.LandscapeLeft
+                Hold.SidewaysRight -> ScreenOrientation.LandscapeRight
+            }
             else -> ScreenOrientation.Portrait
         }
 
-    private fun matchesHold(full: Boolean) = full == (hold == Hold.Landscape)
+    private fun matchesHold(full: Boolean) = full == hold.sideways
 
     fun reduce(event: Event): ScreenMode = when (event) {
         is Event.PhoneHeld -> {
@@ -92,7 +109,7 @@ data class ScreenMode(
                 reordering -> held
                 !playerExpanded || !autoRotate || verticalVideo -> held
                 buttonOverride -> if (held.matchesHold(fullscreen)) held.copy(buttonOverride = false) else held
-                else -> held.copy(fullscreen = event.hold == Hold.Landscape)
+                else -> held.copy(fullscreen = event.hold.sideways)
             }
         }
         Event.ButtonPressed -> if (!playerExpanded) {
@@ -104,7 +121,7 @@ data class ScreenMode(
             copy(fullscreen = full, buttonOverride = !matchesHold(full))
         }
         is Event.PlayerExpanded -> if (event.expanded) {
-            if (playerExpanded) this else copy(playerExpanded = true, fullscreen = !verticalVideo && autoRotate && hold == Hold.Landscape, buttonOverride = false, keepUpright = false)
+            if (playerExpanded) this else copy(playerExpanded = true, fullscreen = !verticalVideo && autoRotate && hold.sideways, buttonOverride = false, keepUpright = false)
         } else if (!playerExpanded) {
             this
         } else {
@@ -127,7 +144,7 @@ data class ScreenMode(
             event.vertical -> copy(verticalVideo = true, buttonOverride = false)
             !playerExpanded -> copy(verticalVideo = false)
             fullscreen -> copy(verticalVideo = false, buttonOverride = !matchesHold(true))
-            else -> copy(verticalVideo = false, fullscreen = autoRotate && hold == Hold.Landscape, buttonOverride = false)
+            else -> copy(verticalVideo = false, fullscreen = autoRotate && hold.sideways, buttonOverride = false)
         }
     }
 }
