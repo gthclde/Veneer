@@ -202,6 +202,10 @@ class PlaySession(
                     progress(msg)
                 }
                 "ended" -> PageEvent.Ended
+                "error" -> {
+                    DebugLog.add("media error: $msg")
+                    progress(msg)
+                }
                 else -> progress(msg)
             }
             "time" -> progress(msg)
@@ -210,7 +214,10 @@ class PlaySession(
             "autonav" -> when (msg.optString("action")) {
                 "blocked" -> PageEvent.LeftVideo("YouTube moved to ${msg.optString("to")}")
                 "left-watch-page" -> PageEvent.LeftVideo("YouTube left the watch page")
-                else -> null
+                else -> {
+                    DebugLog.add("autonav: $msg")
+                    null
+                }
             }
             "quality" -> {
                 DebugLog.add("quality: $msg")
@@ -242,7 +249,7 @@ class PlaySession(
                 DebugLog.add("captions showing: $msg")
                 PageEvent.CaptionsShowing(msg.stringOrNull("lang"), msg.stringOrNull("kind"), msg.stringOrNull("name"))
             }
-            "stats", "audio", "error", "captions", "viewport" -> {
+            "stats", "audio", "error", "captions", "viewport", "isolation", "navigate" -> {
                 DebugLog.add("${msg.optString("type")}: $msg")
                 null
             }

@@ -25,6 +25,9 @@ class Navigator {
     /** How many pages lie on each other, the home tabs included. */
     val depth: Int get() = stack.size
 
+    /** The channels and playlists in the stack, each once. */
+    val contentPages: Set<Route> get() = stack.filterTo(LinkedHashSet()) { it is Route.Channel || it is Route.Playlist || it is Route.RemotePlaylist }
+
     fun open(route: Route) {
         if (stack.last() == route) return
         // Opening the search again returns to the open search instead of stacking another one.

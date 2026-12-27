@@ -167,7 +167,8 @@ fun SettingsScreen(
             }
             // Android's own per-app language page (English or German, or as the system).
             ClickRow(stringResource(R.string.settings_app_language), locale.getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }) {
-                context.startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+                // A phone without that page must not crash the app.
+                runCatching { context.startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", context.packageName, null))) }
             }
             TabOrderRow(settings)
 
