@@ -314,6 +314,9 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         compose.onNode(hasSetTextAction()).performImeAction()
         settle()
         capture(dir, "20_search_results")
+        compose.onNodeWithText(text(R.string.search_hide_shorts)).performClick()
+        settle()
+        capture(dir, "67_search_without_shorts")
     }
 
     @Test fun settingsTop() {

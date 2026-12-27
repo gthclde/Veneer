@@ -19,6 +19,9 @@ object SampleAnswers {
      */
     @Volatile var iconCounts = false
 
+    /** The filter of every search asked for since the last clear; null is none. */
+    val searches: MutableList<String?> = java.util.concurrent.CopyOnWriteArrayList()
+
     /** Replaces the first comment's text, for a comment long enough to be shown shortened. */
     @Volatile var longComment: String? = null
 
@@ -36,7 +39,7 @@ object SampleAnswers {
     fun answer(request: Request): Response {
         val path = request.url.encodedPath
         val body = when {
-            path == "/results" -> page("search")
+            path == "/results" -> page("search").also { searches += request.url.queryParameter("sp") }
             path.startsWith("/channel/") && path.endsWith("/streams") -> page("channel-streams")
             path.startsWith("/channel/") && path.endsWith("/shorts") -> page("channel-shorts")
             path.startsWith("/channel/") -> page("channel").let { if (iconCounts) it.replace(WORD_COUNTS, ICON_COUNTS) else it }

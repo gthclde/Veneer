@@ -333,4 +333,16 @@ class PageParsersTest {
         // Without a tab asked for, the page's items are read as before.
         assertTrue(PageParsers.channelPage(fixture("channel-no-streams"))!!.videos.isNotEmpty())
     }
+
+    @Test
+    fun `without Shorts the channels keep their place among the videos`() {
+        fun video(id: String) = SearchItem.Video(RemoteVideo(id, id, null, null, null, isLive = false, isShort = false, viewsText = null, publishedText = null))
+        fun channel(id: String) = SearchItem.Channel(RemoteChannel(id, id, null, null, null))
+        val all = SearchPage(listOf(channel("a"), video("1"), channel("b"), video("short"), video("2"), channel("c")), continuation = "all")
+        val videos = SearchPage(listOf(video("1"), video("2"), video("3")), continuation = "videos")
+        val merged = videos.withChannelsOf(all)
+        assertEquals(listOf(channel("a"), video("1"), channel("b"), video("2"), video("3"), channel("c")), merged.items)
+        assertEquals("goes on with the videos", "videos", merged.continuation)
+        assertEquals("fewer videos than the place", listOf(channel("a"), channel("b"), channel("c")), SearchPage(emptyList(), null).withChannelsOf(all).items)
+    }
 }

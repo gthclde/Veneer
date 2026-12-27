@@ -1,5 +1,6 @@
 package io.github.gthclde.veneer.feed
 
+import io.github.gthclde.veneer.diagnostics.DebugLog
 import io.github.gthclde.veneer.web.ChannelPage
 import io.github.gthclde.veneer.web.CommentParsers
 import io.github.gthclde.veneer.web.CommentsPage
@@ -23,7 +24,10 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -58,8 +62,30 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
     }
 
     /** The first page of results for [query], in the device language. */
-    suspend fun search(query: String): SearchPage = withContext(Dispatchers.IO) {
-        get("https://www.youtube.com/results?search_query=${query.urlEncoded()}", pageLanguage()) { body ->
+    suspend fun search(query: String): SearchPage = searchPage(query, filter = "")
+
+    /**
+     * Like [search], without Shorts: YouTube's own "Videos" filter. Hiding them here instead
+     * would leave a video or two per page for searches that find mostly Shorts. That filter
+     * drops channels too, so they come from the unfiltered page, asked for at the same time.
+     */
+    suspend fun searchWithoutShorts(query: String): SearchPage = coroutineScope {
+        val all = async {
+            try {
+                search(query)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                DebugLog.add("search: channels failed: $e")
+                null
+            }
+        }
+        val videos = searchPage(query, filter = VIDEOS_ONLY)
+        all.await()?.let(videos::withChannelsOf) ?: videos
+    }
+
+    private suspend fun searchPage(query: String, filter: String): SearchPage = withContext(Dispatchers.IO) {
+        get("https://www.youtube.com/results?search_query=${query.urlEncoded()}$filter", pageLanguage()) { body ->
             val html = body.string()
             PageParsers.searchPage(PageParsers.initialData(html) ?: throw noPageData("search results", html))
                 .copy(client = PageParsers.webClient(html))
@@ -267,6 +293,8 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
 
     companion object {
         private const val CONSENT_COOKIE = "SOCS=CAI"
+        /** YouTube's search filter "Videos"; Shorts have a filter of their own. */
+        private const val VIDEOS_ONLY = "&sp=EgIQAQ%3D%3D"
         private val JSON = "application/json".toMediaType()
 
         /** Shared with the image loader (thumbnails); no cookies, modest timeouts. */

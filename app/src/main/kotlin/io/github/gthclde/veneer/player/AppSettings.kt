@@ -158,6 +158,16 @@ class AppSettings(context: Context) : PrivacySettings {
         get() = prefs.getBoolean(KEY_SHOW_SHORTS, true)
         set(value) = prefs.edit { putBoolean(KEY_SHOW_SHORTS, value) }
 
+    private var hideShortsInSearchState by mutableStateOf(prefs.getBoolean(KEY_HIDE_SHORTS_IN_SEARCH, false))
+
+    /** Leaves Shorts out of search results; the switch is above the results. */
+    var hideShortsInSearch: Boolean
+        get() = hideShortsInSearchState
+        set(value) {
+            hideShortsInSearchState = value
+            prefs.edit { putBoolean(KEY_HIDE_SHORTS_IN_SEARCH, value) }
+        }
+
     /**
      * Light, dark or as the system is set. Applied through Android's per-app night mode, so
      * the whole app (window background, system bars, dialogs) follows, and Android keeps it.
@@ -235,6 +245,7 @@ class AppSettings(context: Context) : PrivacySettings {
             for (key in LANGUAGES) (backup[key] as? String)?.takeIf(LANGUAGE_CODE::matches)?.let { putString(key, it) } ?: remove(key)
         }
         tabOrderState = HomeTab.parseOrder(prefs.getString(KEY_TAB_ORDER, null))
+        hideShortsInSearchState = prefs.getBoolean(KEY_HIDE_SHORTS_IN_SEARCH, false)
         themeMode = themeMode
         restores++
     }
@@ -260,6 +271,7 @@ class AppSettings(context: Context) : PrivacySettings {
         private const val KEY_STAY_PAUSED = "stay_paused_after_interruption"
         private const val KEY_MAX_MOBILE = "max_quality_mobile"
         private const val KEY_SHOW_SHORTS = "show_shorts"
+        private const val KEY_HIDE_SHORTS_IN_SEARCH = "hide_shorts_in_search"
         private const val KEY_THEME = "theme"
         private const val KEY_HIDE_WATCHED = "hide_watched"
         private const val KEY_SHOW_UPCOMING = "show_upcoming"
@@ -274,6 +286,7 @@ class AppSettings(context: Context) : PrivacySettings {
             KEY_DRAW_IN_BACKGROUND, KEY_WATCH_HISTORY, KEY_RESUME, KEY_SEARCH_HISTORY, KEY_PREFER_ORIGINAL,
             KEY_REMOTE_SUGGESTIONS, KEY_QUALITY_AUTO, KEY_LOWER_IN_BACKGROUND, KEY_STAY_PAUSED, KEY_SHOW_SHORTS,
             KEY_HIDE_WATCHED, KEY_SHOW_UPCOMING, KEY_LIVE_BY_VIEWERS, KEY_SUBTITLES_AUTO,
+            KEY_HIDE_SHORTS_IN_SEARCH,
         )
         private val CHOICES = listOf(
             KEY_TAB_ORDER, KEY_QUALITY, KEY_MOBILE_MAX_OLD, KEY_MAX, KEY_MAX_MOBILE, KEY_THEME, KEY_LIVE_ORDER, KEY_REPEAT,
