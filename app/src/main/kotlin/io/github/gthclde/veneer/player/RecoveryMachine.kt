@@ -37,6 +37,8 @@ data class Recovery(
         /** The page died or can no longer be reached, and the video should play. */
         data object PageGone : Event
         data object BotCheck : Event
+        /** The device has a network again after it had none. */
+        data object NetworkBack : Event
         /** The page is shown as it is, or closed: nothing to wait for. */
         data object Settled : Event
     }
@@ -73,6 +75,10 @@ data class Recovery(
         Event.BotCheck ->
             if (botRetried) copy(watch = Watch.None) to Effect.Block
             else copy(botRetried = true, watch = Watch.None) to Effect.Reload
+        // The page began to load before the network went and is half dead now (issue #83). Not
+        // counted as a revival: the page did nothing wrong.
+        Event.NetworkBack ->
+            if (watch == Watch.Start) copy(watch = Watch.None) to Effect.Reload else this to null
         Event.Settled -> copy(watch = Watch.None) to null
     }
 

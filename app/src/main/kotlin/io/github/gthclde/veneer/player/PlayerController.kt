@@ -1,13 +1,16 @@
 package io.github.gthclde.veneer.player
 
 import android.os.Looper
+import androidx.annotation.VisibleForTesting
 import androidx.media3.common.Player
 import io.github.gthclde.veneer.data.db.VideoEntity
 import io.github.gthclde.veneer.data.repo.HistoryRepository
 import io.github.gthclde.veneer.diagnostics.DebugLog
+import io.github.gthclde.veneer.diagnostics.ProcessCpu
 import io.github.gthclde.veneer.playback.GeckoBridgePlayer
 import io.github.gthclde.veneer.playback.PlayerCommands
 import io.github.gthclde.veneer.playback.PlayerSnapshot
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -15,13 +18,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.mozilla.geckoview.GeckoView
-import java.util.concurrent.atomic.AtomicLong
-import androidx.annotation.VisibleForTesting
-import io.github.gthclde.veneer.diagnostics.ProcessCpu
 import kotlinx.coroutines.withContext
+import org.mozilla.geckoview.GeckoView
 
 /** Repeat (issue #77): nothing, the whole queue, or the playing video. */
 enum class RepeatMode {
@@ -102,18 +104,6 @@ class PlayerController(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val _state = MutableStateFlow(PlayerState())
 
-    init {
-        // Back online: the video that was waiting for the network loads by itself.
-        scope.launch {
-            online.collect { isOnline ->
-                if (isOnline && _state.value.phase == Phase.Offline) {
-                    DebugLog.add("back online: loading again")
-                    reload()
-                }
-            }
-        }
-    }
-
     /**
      * Told whether videos start, so a downloaded adapter update under which they do not can be
      * dropped (AdapterUpdates): [onVideoStarted] on every start, [onVideoFailed] when a page
@@ -151,6 +141,22 @@ class PlayerController(
     /** What to do when a video does not play as it should ([Recovery]), and its one timer. */
     private var recovery = Recovery()
     private var recoveryTimer: Job? = null
+
+    // Below the fields it uses: the first value arrives while the controller is being built.
+    init {
+        scope.launch {
+            // Only a network that comes back counts, not the one there at the start.
+            online.drop(1).filter { it }.collect {
+                if (_state.value.phase == Phase.Offline) {
+                    // The video that was waiting for the network loads by itself.
+                    DebugLog.add("back online: loading again")
+                    reload()
+                } else {
+                    onRecovery(Recovery.Event.NetworkBack, "back online while loading")
+                }
+            }
+        }
+    }
 
     // Per load of the current item.
     private var metadata: PageEvent.Metadata? = null
