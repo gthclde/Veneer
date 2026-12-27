@@ -118,6 +118,7 @@
     <string name="search_clear">Clear</string>
     <string name="search_use_suggestion">Put in search field</string>
     <string name="search_remove_history">Remove from search history</string>
+    <string name="search_hide_shorts">Hide Shorts</string>
     <string name="search_no_results">No results.</string>
     <string name="load_failed">Could not load this page. Check your connection.</string>
     <string name="retry">Try again</string>

@@ -53,6 +53,13 @@ data class SearchPage(
     val client: WebClient? = null,
 ) {
     val hasMore: Boolean get() = continuation != null && client != null
+
+    /** These videos with the channels of [other], each at the place it has there. */
+    fun withChannelsOf(other: SearchPage): SearchPage {
+        val merged = items.filterTo(ArrayList()) { it is SearchItem.Video }
+        other.items.forEachIndexed { i, item -> if (item is SearchItem.Channel) merged.add(minOf(i, merged.size), item) }
+        return copy(items = merged)
+    }
 }
 
 /**

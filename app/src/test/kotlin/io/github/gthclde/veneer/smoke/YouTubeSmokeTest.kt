@@ -112,6 +112,16 @@ class YouTubeSmokeTest {
         assertTrue("load more adds results", more.items.size > page.items.size)
     }
 
+    /** A search that finds almost only Shorts: YouTube's "Videos" filter leaves them out, on later pages too. */
+    @Test
+    fun searchWithoutShortsHasNone() {
+        val page = live { http.searchWithoutShorts("nails") }
+        val more = live { http.searchMore(page) }
+        val videos = more.items.filterIsInstance<SearchItem.Video>().map { it.video }
+        assertTrue("videos: ${videos.size}", videos.size >= 20)
+        assertTrue("Shorts: ${videos.filter { it.isShort }.take(3).map { it.id }}", videos.none { it.isShort })
+    }
+
     /**
      * Comments of a video with many (issue #3): the first part, a next part and replies. The app
      * gets the first token from the playing page; here it is asked for the same way.

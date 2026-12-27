@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -119,6 +120,17 @@ class SearchModel(
         on(SearchPageState.Event.Submitted(normalized, LinkTargets.parseAddress(normalized)))
     }
 
+    /** Whether the search was for words; an address shows just what it points at. */
+    val filterable get() = query?.let { LinkTargets.parseAddress(it) == null } == true
+    val hideShorts get() = settings.hideShortsInSearch
+
+    /** Leaves Shorts out of the results, now and in later searches, or shows them again. */
+    fun switchShorts() {
+        settings.hideShortsInSearch = !settings.hideShortsInSearch
+        job?.cancel()
+        on(SearchPageState.Event.FilterChanged)
+    }
+
     fun startEditing() = on(SearchPageState.Event.EditStarted)
 
     fun retry(open: (Route) -> Unit) = query?.let { submit(it, open) }
@@ -143,7 +155,7 @@ class SearchModel(
         history.record(query)
         on(
             try {
-                val page = http.search(query)
+                val page = if (settings.hideShortsInSearch) http.searchWithoutShorts(query) else http.search(query)
                 subscriptions.fillDurations(
                     page.items.filterIsInstance<SearchItem.Video>().mapNotNull { item -> item.video.durationSeconds?.let { item.video.id to it } }.toMap(),
                 )
@@ -280,6 +292,14 @@ fun SearchScreen(
                 focusManager.clearFocus()
             }, modifier = Modifier.weight(1f))
         } else {
+            if (model.filterable) {
+                FilterChip(
+                    selected = model.hideShorts,
+                    onClick = model::switchShorts,
+                    label = { Text(stringResource(R.string.search_hide_shorts)) },
+                    modifier = Modifier.padding(start = 12.dp),
+                )
+            }
             Results(model, watchHistory, player, onOpenChannel, onOpen, Modifier.weight(1f))
         }
     }

@@ -14,6 +14,8 @@ import io.github.gthclde.veneer.web.SearchPage
  *   Submitting always forgets a failed "more".
  * - A channel name that is found opens the channel and leaves the page ready for typing; one
  *   that is not found shows the failure with Retry.
+ * - Switching the Shorts filter searches for the same words again. It is offered for words only,
+ *   not for an address.
  * - "More" loads only after results with more to come, and one at a time.
  */
 data class SearchPageState(
@@ -27,6 +29,8 @@ data class SearchPageState(
         /** [text] is the normalized, non-empty search; [link] what it points at, if an address. */
         data class Submitted(val text: String, val link: LinkTarget?) : Event
         data object EditStarted : Event
+        /** Shorts are left out from now on, or no longer ([SearchModel] knows which). */
+        data object FilterChanged : Event
         /** The results of a search, or the single video of a video address. */
         data class Found(val page: SearchPage) : Event
         data object Failed : Event
@@ -47,6 +51,9 @@ data class SearchPageState(
     fun on(event: Event): Pair<SearchPageState, Effect?> = when (event) {
         is Event.Submitted -> submitted(event.text, event.link)
         Event.EditStarted -> copy(editing = true) to null
+        Event.FilterChanged ->
+            if (query == null) this to null
+            else copy(results = Load.Loading, more = Load.Idle) to Effect.Search(query)
         is Event.Found -> copy(results = Load.Done(event.page)) to null
         Event.Failed -> copy(results = Load.Failed) to null
         is Event.ChannelFound -> copy(results = Load.Idle, editing = true) to Effect.Open(Route.Channel(event.channelId, null))

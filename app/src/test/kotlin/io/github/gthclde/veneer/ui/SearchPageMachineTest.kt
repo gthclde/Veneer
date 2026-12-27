@@ -83,6 +83,13 @@ class SearchPageMachineTest {
         assertEquals(showing, showing.on(Event.MoreFailed).first)
     }
 
+    @Test fun switchingTheFilterSearchesTheSameWordsAgain() {
+        val (state, effect) = showing.copy(more = Load.Failed).on(Event.FilterChanged)
+        assertEquals(SearchPageState(query = "lofi", results = Load.Loading, editing = false), state)
+        assertEquals(Effect.Search("lofi"), effect)
+        assertEquals("nothing searched yet", SearchPageState() to null, SearchPageState().on(Event.FilterChanged))
+    }
+
     @Test fun typingShowsSuggestions() {
         assertTrue(showing.on(Event.EditStarted).first.editing)
         assertEquals(showing.results, showing.on(Event.EditStarted).first.results)

@@ -112,6 +112,7 @@
     <string name="search_clear">Leeren</string>
     <string name="search_use_suggestion">Ins Suchfeld übernehmen</string>
     <string name="search_remove_history">Aus dem Suchverlauf entfernen</string>
+    <string name="search_hide_shorts">Shorts ausblenden</string>
     <string name="search_no_results">Keine Ergebnisse.</string>
     <string name="load_failed">Die Seite konnte nicht geladen werden. Prüfe deine Verbindung.</string>
     <string name="retry">Erneut versuchen</string>
