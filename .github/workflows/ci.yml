@@ -99,15 +99,21 @@ jobs:
       - name: Screen behaviour tests
         run: ./gradlew :app:testDebugUnitTest --tests 'io.github.gthclde.veneer.screenshots.*Test' -Pveneer.screenshots=true --warning-mode=fail --console=plain
 
+      # Release builds, as published: a debuggable build runs Compose far slower, and scrolling
+      # stuttered in test builds because of it (decision 2026-12-29).
       - name: Build dev APKs
         env:
           VENEER_VERSION_NAME: ${{ steps.meta.outputs.dev_version }}
         run: |
-          ./gradlew assembleDebug --warning-mode=fail --console=plain
+          ./gradlew assembleRelease --warning-mode=fail --console=plain
           mkdir -p dist
           for abi in arm64-v8a armeabi-v7a x86_64; do
-            cp "app/build/outputs/apk/debug/app-$abi-debug.apk" "dist/Veneer-$VENEER_VERSION_NAME-$abi.apk"
+            cp "app/build/outputs/apk/release/app-$abi-release.apk" "dist/Veneer-$VENEER_VERSION_NAME-$abi.apk"
           done
+          if "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging "dist/Veneer-$VENEER_VERSION_NAME-arm64-v8a.apk" | grep -q '^application-debuggable'; then
+            echo "::error::The test build is debuggable, so it would be much slower than a release."
+            exit 1
+          fi
 
       # The free artifact storage of a private repository is 500 MB: keep only the newest test
       # build of each branch (only APKs: the screenshots of screenshots.yml stay).

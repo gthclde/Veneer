@@ -54,8 +54,8 @@ android {
             if (hasSigningKey) signingConfig = signingConfigs.getByName("veneer")
         }
         release {
-            // R8: removes unused code and resources (dex 39 MB -> 7 MB). Debug builds, the
-            // pull-request APKs, stay unshrunk. Rules: app/proguard-rules.pro.
+            // R8: removes unused code and resources (dex 39 MB -> 7 MB). Pull-request APKs are
+            // release builds too. Rules: app/proguard-rules.pro.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

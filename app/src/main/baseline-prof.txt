@@ -1,0 +1,5 @@
+# Veneer's own code, compiled ahead of time by Android like the libraries' (they bring their own
+# profiles). Without this it runs slower after every install until Android has watched it for a
+# while. All of it: next to Compose and Gecko it is small.
+HSPLio/github/gthclde/veneer/**->**(**)**
+Lio/github/gthclde/veneer/**;
