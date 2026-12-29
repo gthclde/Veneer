@@ -496,8 +496,8 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   3 MB. No rules of Veneer's own were needed: it uses no reflection, and the libraries bring
   theirs. Checked in the build output: GeckoView keeps its whole API and every class its
   engine calls over JNI; Room's and WorkManager's generated databases and the workers are
-  kept. Debug builds (pull-request APKs) stay unshrunk, so R8 problems show only in release
-  builds and on the device.
+  kept. Debug builds stay unshrunk, so R8 problems show only in release builds and on the
+  device. (Pull-request APKs are release builds since 2026-12-29.)
 - **2026-11-28 — Native libraries compressed in release builds too (owner's choice).** The
   arm64 release APK is 105 MB to download instead of 207 MB; every update, above all every new
   Gecko, is a full download from GitHub (later F-Droid). Android extracts the libraries at
@@ -1321,6 +1321,7 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
 - **2026-12-26 — Network back while a video loads: the load starts again (issue #83).** The 15 s for a page to start kept running while the network was gone. If the network came back shortly before they ended, the half-loaded YouTube page was shown. Now the load starts again at the same place with a fresh 15 s, as from the Offline state. Not counted as a revived page. A video that already started is left alone: YouTube's player goes on by itself.
 - **2026-12-27 — Search without Shorts (owner's request).** Shelves of Shorts were always left out of the results, but some searches list Shorts as normal results: for "nails" about 19 of 20 per page. A "Hide Shorts" chip above the results leaves them out; it is off at first, is remembered, and is part of the backup. Hiding them in the app would have meant loading page after page for a few videos, so Veneer asks YouTube with its own "Videos" filter (`sp=EgIQAQ==`), which had no Shorts in about 1,100 results. That filter also drops channels, so these are taken from the normal search, asked for at the same time; if that fails, the videos still show. The nightly smoke test checks the filter.
 - **2026-12-27 — Small correctness fixes (issue #44).** A channel or playlist page keeps its tab and place while another page is on top of it, but starts afresh when it is opened again after it was left; before, every page visited kept them until the app was closed. The search keeps its place with its results. The comments' requests end with their video. The app language row no longer crashes on a phone without Android's page for it. Media errors (with the browser's code and message) and three adapter messages that were dropped silently are now in the log.
+- **2026-12-29 — Test builds are release builds again (owner: "slow, laggy even, scrolling is stuttering").** Since the test builds come from GitHub's CI they were debug builds: debuggable, 48 MB of unoptimised code and no compile profile, which Compose suffers from most. The decision of 2026-11-27 had test APKs as release builds for this reason, but only the local builds followed it. CI now builds pull requests like releases (R8 included, so its problems show up while testing) and fails if a test APK is debuggable. Veneer's own code also got a baseline profile (`app/src/main/baseline-prof.txt`); before, only the libraries had one.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
@@ -1429,8 +1430,8 @@ without building GeckoView ourselves.
 What can be saved:
 
 - **R8 shrinking (on since 0.17.0, measured 2026-11-28 on 0.16.0):** release dex 39 MB ->
-  7 MB without renaming; the arm64 release APK 240 MB -> 207 MB. Debug builds (the
-  pull-request APKs) stay unshrunk.
+  7 MB without renaming; the arm64 release APK 240 MB -> 207 MB. Debug builds stay
+  unshrunk; pull-request APKs are release builds since 2026-12-29.
 - **Compressing native libraries (measured 2026-11-28, with R8):** the arm64 release APK is
   105 MB instead of 207 MB to download. Android then extracts the 179 MB of libraries at
   install, so the app takes about 284 MB on the phone instead of about 207 MB. On in all
