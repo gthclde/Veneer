@@ -22,6 +22,7 @@ object CrashForensics {
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             val trace = StringWriter().also { error.printStackTrace(PrintWriter(it)) }.toString()
             DebugLog.add("FATAL in thread ${thread.name}:\n" + trace.lines().take(40).joinToString("\n"))
+            DebugLog.flush()
             previous?.uncaughtException(thread, error)
         }
         logPreviousExits(context)
