@@ -916,6 +916,8 @@ function hookVideo(v) {
   for (const ev of ["playing", "pause", "waiting", "ratechange", "error", "loadedmetadata", "seeked"]) {
     v.addEventListener(ev, () => send("video", {
       ev, pos: v.currentTime, dur: v.duration, rate: v.playbackRate, paused: v.paused, ad: adShowing,
+      // For the log: what the browser says went wrong (MediaError).
+      ...(ev === "error" ? { code: v.error?.code, message: v.error?.message } : {}),
     }));
   }
   v.addEventListener("timeupdate", () => {

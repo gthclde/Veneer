@@ -373,6 +373,7 @@ fun AppScreen(
         val comments = remember(commentsEntry, commentsClient, language) {
             if (commentsEntry != null && commentsClient != null) CommentsModel(http, scope, commentsEntry, commentsClient, language) else null
         }
+        DisposableEffect(comments) { onDispose { comments?.close() } }
         // A new state per video for where the page is scrolled.
         val pageList = remember(page.videoUid) { LazyListState() }
 
@@ -1136,6 +1137,13 @@ private fun MainContent(
     // Each page keeps its scroll position and tab while another page is on top of it.
     val pageStates = rememberSaveableStateHolder()
     val route = navigator.current
+    // A channel or playlist that was left starts afresh when it is opened again (issue #44).
+    val open = navigator.contentPages
+    var kept by remember { mutableStateOf(open) }
+    LaunchedEffect(open) {
+        (kept - open).forEach { pageStates.removeState(it.toString()) }
+        kept = open
+    }
     pageStates.SaveableStateProvider(route.toString()) {
         when (route) {
             Route.Home -> HomeTabs(

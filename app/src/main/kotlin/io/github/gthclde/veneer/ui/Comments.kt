@@ -72,6 +72,9 @@ import io.github.gthclde.veneer.web.ViewerCount
 import io.github.gthclde.veneer.web.WebClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /**
@@ -83,12 +86,13 @@ import kotlinx.coroutines.launch
 @Stable
 class CommentsModel(
     private val http: YouTubeHttp,
-    private val scope: CoroutineScope,
+    parent: CoroutineScope,
     private val entry: CommentsEntry,
     client: WebClient,
     language: String,
 ) {
     private val client = client.copy(hl = language)
+    private val scope = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]))
     var state by mutableStateOf(CommentsState())
         private set
 
@@ -115,6 +119,9 @@ class CommentsModel(
             is CommentsState.Effect.LoadToken -> load(effect.part, effect.token)
         }
     }
+
+    /** The video is gone: whatever is still loading for it is not wanted any more. */
+    fun close() = scope.cancel()
 
     private fun load(part: Int, token: String?) {
         scope.launch {
