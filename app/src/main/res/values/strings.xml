@@ -236,6 +236,10 @@
     <string name="playlist_drag">Drag to move</string>
     <string name="playlist_remove">Remove from playlist</string>
     <string name="queue_save">Save as playlist</string>
+    <plurals name="channel_subscribers">
+        <item quantity="one">%1$s subscriber</item>
+        <item quantity="other">%1$s subscribers</item>
+    </plurals>
     <plurals name="video_views">
         <item quantity="one">%1$s view</item>
         <item quantity="other">%1$s views</item>
@@ -434,6 +438,7 @@
     <string name="settings_open_links_all">On for all YouTube addresses.</string>
     <string name="settings_open_links_some">On for %1$d of %2$d YouTube addresses. Tap, then “Add link” to add the others.</string>
     <string name="settings_open_links_off">Off. Tap, then “Add link” and select the YouTube addresses. An address another app (such as NewPipe) already opens must be turned off there first.</string>
+    <string name="playlists_own">Your playlists</string>
     <string name="playlists_saved">Saved from YouTube</string>
     <string name="playlist_save">Save playlist</string>
     <string name="playlist_unsave">Remove from saved playlists</string>

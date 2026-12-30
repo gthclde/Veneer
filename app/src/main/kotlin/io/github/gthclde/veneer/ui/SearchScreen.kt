@@ -279,6 +279,9 @@ fun SearchScreen(
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = Color.Transparent,
                     unfocusedContainerColor = Color.Transparent,
+                    // The divider below is the line; the field's own made it a double one (issue #60).
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
                 ),
                 modifier = Modifier.weight(1f)
                     .focusRequester(focusRequester)
@@ -297,7 +300,7 @@ fun SearchScreen(
                     selected = model.hideShorts,
                     onClick = model::switchShorts,
                     label = { Text(stringResource(R.string.search_hide_shorts)) },
-                    modifier = Modifier.padding(start = 12.dp),
+                    modifier = Modifier.padding(start = LIST_MARGIN),
                 )
             }
             Results(model, watchHistory, player, onOpenChannel, onOpen, Modifier.weight(1f))
@@ -395,7 +398,7 @@ private val SearchItem.key: String
 @Composable
 private fun ChannelRow(channel: RemoteChannel, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = LIST_MARGIN, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Same width as a video thumbnail, so titles line up.
@@ -403,8 +406,8 @@ private fun ChannelRow(channel: RemoteChannel, onClick: () -> Unit) {
             Avatar(channel.avatarUrl, size = 72)
         }
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(channel.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val details = listOfNotNull(channel.handle, channel.subscribersText).joinToString(" · ")
+            Text(channel.name, style = ListTitleStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val details = listOfNotNull(channel.handle, subscribers(channel.subscribersText)).joinToString(" · ")
             if (details.isNotEmpty()) {
                 Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
             }

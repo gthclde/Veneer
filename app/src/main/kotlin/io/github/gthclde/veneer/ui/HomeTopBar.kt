@@ -59,7 +59,7 @@ import kotlinx.coroutines.flow.collectLatest
  */
 @Composable
 fun HomeTopBar(settings: AppSettings, onOpenSearch: () -> Unit, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().padding(start = LIST_MARGIN, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier
                 .weight(1f)

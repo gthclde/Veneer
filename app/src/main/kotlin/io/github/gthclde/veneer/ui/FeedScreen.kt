@@ -4,12 +4,13 @@ import androidx.compose.ui.semantics.heading
 import io.github.gthclde.veneer.data.db.FeedItem
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -133,36 +134,42 @@ fun FeedScreen(
     LaunchedEffect(Unit) { refresher.start(maxAgeMs = TimeUnit.MINUTES.toMillis(30)) }
 
     Column(modifier) {
-        Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(selected = tab == FeedTab.Videos, onClick = { on(FeedView.Event.Select(FeedTab.Videos)) }, label = { Text(stringResource(R.string.feed_videos)) })
-            if (showShorts) {
-                FilterChip(
-                    selected = tab == FeedTab.Shorts,
-                    onClick = { on(FeedView.Event.Select(FeedTab.Shorts)) },
-                    label = { Text(stringResource(R.string.feed_shorts)) },
-                    modifier = Modifier.padding(start = 8.dp),
-                )
+        Row(Modifier.fillMaxWidth().padding(start = LIST_MARGIN), verticalAlignment = Alignment.CenterVertically) {
+            // With large fonts the tabs scroll sideways; the menu keeps its place.
+            val chipScroll = rememberScrollState()
+            Row(
+                Modifier.weight(1f).fadingEdges(chipScroll.canScrollBackward, chipScroll.canScrollForward).horizontalScroll(chipScroll),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FilterChip(selected = tab == FeedTab.Videos, onClick = { on(FeedView.Event.Select(FeedTab.Videos)) }, label = { Text(stringResource(R.string.feed_videos)) })
+                if (showShorts) {
+                    FilterChip(
+                        selected = tab == FeedTab.Shorts,
+                        onClick = { on(FeedView.Event.Select(FeedTab.Shorts)) },
+                        label = { Text(stringResource(R.string.feed_shorts)) },
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+                // Streams on air and scheduled ones share a tab (owner's choice), not groups above
+                // the feed; a dot on the tab says something is on air.
+                if (showStreams) {
+                    val count = live.size + upcoming.size
+                    FilterChip(
+                        selected = tab == FeedTab.Streams,
+                        onClick = { on(FeedView.Event.Select(FeedTab.Streams)) },
+                        label = {
+                            Text(
+                                if (count == 0) stringResource(R.string.feed_streams_tab)
+                                else pluralStringResource(R.plurals.feed_streams, count, count),
+                            )
+                        },
+                        leadingIcon = if (live.isEmpty()) null else {
+                            { LiveDot() }
+                        },
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
             }
-            // Streams on air and scheduled ones share a tab (owner's choice), not groups above
-            // the feed; a dot on the tab says something is on air.
-            if (showStreams) {
-                val count = live.size + upcoming.size
-                FilterChip(
-                    selected = tab == FeedTab.Streams,
-                    onClick = { on(FeedView.Event.Select(FeedTab.Streams)) },
-                    label = {
-                        Text(
-                            if (count == 0) stringResource(R.string.feed_streams_tab)
-                            else pluralStringResource(R.plurals.feed_streams, count, count),
-                        )
-                    },
-                    leadingIcon = if (live.isEmpty()) null else {
-                        { LiveDot() }
-                    },
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-            Spacer(Modifier.weight(1f))
             FeedMenu(
                 switches = listOf(
                     MenuSwitch(stringResource(R.string.feed_show_shorts), showShorts) { on(FeedView.Event.ShortsSwitched(it)) },
@@ -346,7 +353,7 @@ private fun SectionHeader(title: String) {
 
 /** "4.9M views · 2 days ago", leaving out what is not known. */
 @Composable
-private fun feedFacts(video: VideoEntity): String? =
+internal fun feedFacts(video: VideoEntity): String? =
     listOfNotNull(video.viewCount?.let { compactViews(it) }, video.publishedAt?.let { relativeAge(it) })
         .joinToString(" · ")
         .ifEmpty { null }

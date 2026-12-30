@@ -160,7 +160,7 @@ fun SubscriptionsScreen(
                 }
                 Avatar(channel.avatarUrl, size = 40)
                 Column(Modifier.weight(1f).padding(start = 12.dp, top = 10.dp, bottom = 10.dp)) {
-                    Text(channel.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(channel.name, style = ListTitleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (channel.refreshFailures > 0) {
                         Text(
                             pluralStringResource(R.plurals.subscriptions_failing, channel.refreshFailures, channel.refreshFailures),
