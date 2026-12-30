@@ -22,4 +22,19 @@ class CheckTimesTest {
         assertFalse(times.due("UC2", now = 1, intervalMs = 10))
         assertEquals(mapOf("UC2" to 0L), saved)
     }
+
+    @Test fun storedAndReadBack() {
+        var stored = ""
+        val times = CheckTimes(load = { CheckTimes.decode(stored) }, save = { stored = CheckTimes.encode(it) })
+        times.checked("UUSHa", now = 5)
+        times.checked("UULFb", now = 7)
+        assertEquals("UUSHa=5;UULFb=7", stored)
+        val again = CheckTimes(load = { CheckTimes.decode(stored) }, save = {})
+        assertFalse(again.due("UUSHa", now = 6, intervalMs = 10))
+    }
+
+    @Test fun brokenStoredTextIsIgnored() {
+        assertEquals(mapOf("UUSHa" to 5L), CheckTimes.decode("UUSHa=5;nonsense;UULFb=x;"))
+        assertEquals(emptyMap<String, Long>(), CheckTimes.decode(null))
+    }
 }

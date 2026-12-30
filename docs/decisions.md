@@ -565,7 +565,7 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
     min the owner suggested), the background refresh runs every 4 h for channels older than
     1 h (unchanged).
   - A channel's videos or Shorts list that does not exist (404: no Shorts, no long videos) is
-    not asked for again for a week (`MissingLists`, kept in the app's settings); the log says
+    not asked for again for a week (`CheckTimes`, kept in the app's settings); the log says
     so once instead of on every refresh.
 - **2026-12-02 — Going public: a fresh repository, Apache License 2.0.**
   - The private repository was renamed to `Veneer-archive` and stays private, with the old
@@ -1324,6 +1324,7 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
 - **2026-12-29 — Test builds are release builds again (owner: "slow, laggy even, scrolling is stuttering").** Since the test builds come from GitHub's CI they were debug builds: debuggable, 48 MB of unoptimised code and no compile profile, which Compose suffers from most. The decision of 2026-11-27 had test APKs as release builds for this reason, but only the local builds followed it. CI now builds pull requests like releases (R8 included, so its problems show up while testing) and fails if a test APK is debuggable. Veneer's own code also got a baseline profile (`app/src/main/baseline-prof.txt`); before, only the libraries had one.
 - **2026-12-29 — The diagnostics log is written in the background and has a limit (issue #43).** Every line was a write to storage on the thread that logged it, often the one that draws the screen; lines logged by several threads at once could get lost or mixed; and the file grew until "Clear log". Now one background thread owns the file (`diagnostics/LogFile.kt`). Above 2 MB the oldest lines go and the newest 1 MB stays: the owner's log of 2026-12-14 was 1.7 MB, so a rare problem still has its history. A crash waits up to a second for its own lines to be written.
 - **2026-12-30 — Dead adapter code removed (issue #45).** Left over from the spike: the codec filter, the `meta` command, the consent switch, and what the page sent although nothing read it (audio and video format lists, the ad count, the names of the page's cookies, browser and window facts). `firstRequestCookies` stays: it shows in the log that a play starts without cookies from an earlier one. The adapter protocol stays 1, as older apps never read these either.
+- **2026-12-30 — Duplicate code merged, first part (issue #47).** One reader for YouTube addresses (`player/YouTubeUrl.kt`) instead of four with their own host lists: links opened, shared, typed into the search and in descriptions. A channel or playlist link is now also found when text or a full stop surrounds it, as a video link was before. The times of the last look at a channel's lists and Live tab share one class (`CheckTimes`; the stored text is unchanged).
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

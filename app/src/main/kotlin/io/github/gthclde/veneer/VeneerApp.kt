@@ -20,7 +20,6 @@ import io.github.gthclde.veneer.diagnostics.ProcessCpu
 import io.github.gthclde.veneer.playback.NetworkWatch
 import io.github.gthclde.veneer.feed.FeedRefreshWorker
 import io.github.gthclde.veneer.feed.CheckTimes
-import io.github.gthclde.veneer.feed.MissingLists
 import io.github.gthclde.veneer.feed.FeedRefresher
 import io.github.gthclde.veneer.feed.YouTubeHttp
 import io.github.gthclde.veneer.data.repo.WallClock
@@ -59,20 +58,17 @@ class VeneerApp : Application() {
 
     val feedRefresher: FeedRefresher by lazy {
         val prefs = getSharedPreferences("feed", MODE_PRIVATE)
-        val missingLists = MissingLists(
-            load = { MissingLists.decode(prefs.getString("missing_lists", null)) },
-            save = { prefs.edit { putString("missing_lists", MissingLists.encode(it)) } },
+        fun times(key: String) = CheckTimes(
+            load = { CheckTimes.decode(prefs.getString(key, null)) },
+            save = { prefs.edit { putString(key, CheckTimes.encode(it)) } },
         )
         FeedRefresher(
             subscriptions,
             youTubeHttp,
             includeShorts = { settings.showShorts },
-            missingLists = missingLists,
+            missingLists = times("missing_lists"),
             afterRefresh = { adapterUpdates.checkIfDue() },
-            liveTabChecks = CheckTimes(
-                load = { MissingLists.decode(prefs.getString("live_tab_checks", null)) },
-                save = { prefs.edit { putString("live_tab_checks", MissingLists.encode(it)) } },
-            ),
+            liveTabChecks = times("live_tab_checks"),
             runInBackground = { maxAgeMs -> FeedRefreshWorker.runNow(this, maxAgeMs) },
         )
     }

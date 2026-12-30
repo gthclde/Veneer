@@ -10,39 +10,25 @@ data class VideoLink(val videoId: String, val startSeconds: Long? = null)
  */
 object YouTubeLinks {
     private val idPattern = Regex("^[A-Za-z0-9_-]{11}$")
-    private val urlInText = Regex("""https?://\S+""")
-    private val hosts = setOf(
-        "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com",
-        "youtu.be", "www.youtu.be", "youtube-nocookie.com", "www.youtube-nocookie.com",
-    )
     private val pathPrefixes = listOf("/shorts/", "/live/", "/embed/", "/v/", "/e/")
 
     fun parse(text: String): VideoLink? {
         val trimmed = text.trim()
         if (idPattern.matches(trimmed)) return VideoLink(trimmed)
-        val candidates = urlInText.findAll(trimmed).map { it.value.trimEnd('.', ',', ')', ']', '"', '\'') }
-        return candidates.firstNotNullOfOrNull(::parseUrl)
+        return YouTubeUrl.findAll(trimmed).firstNotNullOfOrNull(::video)
     }
 
-    private fun parseUrl(url: String): VideoLink? {
-        val match = Regex("""^https?://([^/?#]+)([^?#]*)(\?[^#]*)?(#.*)?$""").find(url) ?: return null
-        val host = match.groupValues[1].lowercase().substringBefore(':')
-        if (host !in hosts) return null
-        val path = match.groupValues[2]
-        val query = parseQuery(match.groupValues[3].removePrefix("?"))
-        val fragment = parseQuery(match.groupValues[4].removePrefix("#"))
+    private fun video(url: YouTubeUrl): VideoLink? {
+        val path = url.path
         val id = when {
-            host.endsWith("youtu.be") -> path.trim('/').substringBefore('/')
-            path == "/watch" || path == "/watch/" -> query["v"]
+            url.short -> path.trim('/').substringBefore('/')
+            path == "/watch" || path == "/watch/" -> url.query["v"]
             else -> pathPrefixes.firstOrNull { path.startsWith(it) }?.let { path.removePrefix(it).substringBefore('/') }
         } ?: return null
         if (!idPattern.matches(id)) return null
-        val start = (query["t"] ?: query["start"] ?: fragment["t"])?.let(::parseTime)
+        val start = (url.query["t"] ?: url.query["start"] ?: url.fragment["t"])?.let(::parseTime)
         return VideoLink(id, start)
     }
-
-    private fun parseQuery(query: String): Map<String, String> =
-        query.split('&').filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') }
 
     /** "90", "90s", "1m30s", "1h2m3s" → seconds. */
     internal fun parseTime(value: String): Long? {

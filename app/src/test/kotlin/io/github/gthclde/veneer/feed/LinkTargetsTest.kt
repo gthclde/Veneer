@@ -50,4 +50,13 @@ class LinkTargetsTest {
         assertEquals(LinkTarget.Playlist(list), LinkTargets.parseAddress("www.youtube.com/playlist?list=$list"))
         assertEquals(LinkTarget.Channel(ChannelRef.Path("/@RickAstleyYT")), LinkTargets.parseAddress("m.youtube.com/@RickAstleyYT"))
     }
+
+    @Test
+    fun everyKindOfLinkIsFoundInSharedText() {
+        assertEquals(LinkTarget.Playlist(list), LinkTargets.parse("My list (https://www.youtube.com:443/playlist?list=$list)."))
+        assertEquals(LinkTarget.Channel(ChannelRef.Path("/@RickAstleyYT")), LinkTargets.parse("See https://example.com and https://youtube.com/@RickAstleyYT."))
+        // A youtu.be link is a video or nothing.
+        assertNull(LinkTargets.parse("https://youtu.be/@RickAstleyYT"))
+        assertNull(LinkTargets.parse("https://youtu.be/playlist?list=$list"))
+    }
 }

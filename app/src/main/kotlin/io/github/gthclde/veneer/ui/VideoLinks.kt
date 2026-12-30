@@ -4,10 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import io.github.gthclde.veneer.MainActivity
-
-/** The video's address on YouTube; [atSeconds] adds a start time ("&t=95s"). */
-fun videoLink(videoId: String, atSeconds: Long? = null): String =
-    "https://www.youtube.com/watch?v=$videoId" + (atSeconds?.takeIf { it > 0 }?.let { "&t=${it}s" } ?: "")
+import io.github.gthclde.veneer.player.videoLink
 
 /**
  * Android's share sheet with the video's link (it also offers "Copy"), starting at [atSeconds]

@@ -61,7 +61,7 @@ fun DiagnosticsScreen(
 
     Scaffold { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.diagnostics_back)) }
+            TextButton(onClick = onBack) { Text(stringResource(R.string.navigate_back)) }
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.diagnostics_title), style = MaterialTheme.typography.titleLarge)
                 Text(stringResource(R.string.diagnostics_versions, versionName, ublockVersion ?: "–"), style = MaterialTheme.typography.bodyMedium)

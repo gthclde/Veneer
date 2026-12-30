@@ -215,7 +215,7 @@ fun PlayerView(
                 Shield(onCompactTap)
             } else {
                 CenterMessage(R.string.player_offline) {
-                    FilledTonalButton(onClick = player::retry) { Text(stringResource(R.string.player_retry)) }
+                    FilledTonalButton(onClick = player::retry) { Text(stringResource(R.string.retry)) }
                 }
             }
             else -> if (!compact) Controls(player, state, fullscreen, onToggleFullscreen, onCollapse) else Shield(onCompactTap)
@@ -835,7 +835,7 @@ private fun BlockedNotice(player: PlayerController, state: PlayerState) {
         else -> R.string.blocked_unavailable to null
     }
     CenterMessage(message, reason) {
-        if (blocked == Playability.BotCheck) FilledTonalButton(onClick = player::retry) { Text(stringResource(R.string.player_retry)) }
+        if (blocked == Playability.BotCheck) FilledTonalButton(onClick = player::retry) { Text(stringResource(R.string.retry)) }
         if (state.queue.hasNext) Button(onClick = player::next) { Text(stringResource(R.string.player_skip)) }
     }
 }

@@ -1,6 +1,8 @@
 package io.github.gthclde.veneer.web
 
-import io.github.gthclde.veneer.player.YouTubeLinks
+import io.github.gthclde.veneer.feed.ChannelRef
+import io.github.gthclde.veneer.feed.LinkTarget
+import io.github.gthclde.veneer.feed.LinkTargets
 
 /**
  * The tappable parts of a plain-text description (issue #95): web addresses, and in a video's
@@ -10,8 +12,6 @@ import io.github.gthclde.veneer.player.YouTubeLinks
 object DescriptionLinks {
     private val url = Regex("""https?://[^\s<>"]+""")
     private val timestamp = Regex("""(?<![\w:.])(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?![\w:])""")
-    private val channelPath = Regex("""^https?://(?:www\.|m\.)?youtube\.com/channel/(UC[\w-]{22})(?:[/?#].*)?$""")
-    private val playlistPage = Regex("""^https?://(?:www\.|m\.|music\.)?youtube\.com/playlist\?(?:.*&)?list=([\w-]+).*$""")
 
     /** [videoId]: the video whose description this is, for its timestamps; null finds none. */
     fun find(text: String, videoId: String?): List<CommentLink> {
@@ -32,10 +32,14 @@ object DescriptionLinks {
         return (links + times).sortedBy { it.start }
     }
 
-    private fun target(address: String): CommentLink.Target {
-        YouTubeLinks.parse(address)?.let { return CommentLink.Target.Video(it.videoId, it.startSeconds) }
-        channelPath.matchEntire(address)?.let { return CommentLink.Target.Channel(it.groupValues[1]) }
-        playlistPage.matchEntire(address)?.let { return CommentLink.Target.Playlist(it.groupValues[1]) }
-        return CommentLink.Target.Web(address)
+    private fun target(address: String): CommentLink.Target = when (val target = LinkTargets.parse(address)) {
+        is LinkTarget.Video -> CommentLink.Target.Video(target.link.videoId, target.link.startSeconds)
+        is LinkTarget.Playlist -> CommentLink.Target.Playlist(target.playlistId)
+        is LinkTarget.Channel -> when (val channel = target.ref) {
+            is ChannelRef.Id -> CommentLink.Target.Channel(channel.channelId)
+            // An @name would have to be looked up first.
+            is ChannelRef.Path -> CommentLink.Target.Web(address)
+        }
+        null -> CommentLink.Target.Web(address)
     }
 }
