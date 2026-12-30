@@ -9,8 +9,8 @@ import java.io.File
 import java.time.Instant
 
 /**
- * Local diagnostics log: shown on the diagnostics screen and shareable as a file. Nothing
- * leaves the device unless the user shares it.
+ * Local diagnostics log: shown on the diagnostics page, where it can be copied or saved to a
+ * file. Nothing leaves the device by itself.
  */
 object DebugLog {
     private const val TAG = "Veneer"
@@ -44,14 +44,6 @@ object DebugLog {
         file?.flush(timeoutMs = 1_000)
     }
 
-    /** Copies the persisted log (the newest 1 to 2 MB since the last clear) to a file for sharing. */
-    fun exportFile(context: Context): File {
-        val target = File(context.cacheDir, "shared/veneer-debug-log.txt")
-        target.parentFile?.mkdirs()
-        target.writeText(fullText())
-        return target
-    }
-
     /**
      * The log since the app last started, at most [maxLines] lines, as plain text: short
      * enough to paste into a chat or an issue.
@@ -62,7 +54,7 @@ object DebugLog {
         return all.drop(start).takeLast(maxLines).joinToString("\n")
     }
 
-    /** The whole persisted log, for saving to a file the user picks. */
+    /** The whole persisted log (the newest 1 to 2 MB since the last clear), for saving to a file the user picks. */
     fun fullText(): String = file?.text().orEmpty()
 
     fun clear() {

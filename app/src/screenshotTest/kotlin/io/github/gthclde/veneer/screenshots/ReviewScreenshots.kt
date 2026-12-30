@@ -17,6 +17,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.longClick
 import io.github.gthclde.veneer.R
+import io.github.gthclde.veneer.diagnostics.DebugLog
 import io.github.gthclde.veneer.player.VideoQuality
 import io.github.gthclde.veneer.ui.toEntity
 import kotlinx.coroutines.runBlocking
@@ -430,6 +431,21 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         compose.onNodeWithText(text(R.string.settings_tab_order)).performClick()
         compose.mainClock.advanceTimeBy(1_000)
         capture(dir, "53_settings_tab_order")
+    }
+
+    /** Diagnostics, a page like the others: the mini player stays below it (issue #48). */
+    @Test fun diagnostics() {
+        val world = world()
+        play(world)
+        show(world)
+        back()
+        DebugLog.clear()
+        listOf("app start", "feed refresh: 8 channels, 3 new videos", "play smpl0000000", "quality: hd1080").forEach(DebugLog::add)
+        compose.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
+        settle()
+        compose.onNodeWithText(text(R.string.open_diagnostics)).performScrollTo().performClick()
+        settle()
+        capture(dir, "68_diagnostics")
     }
 
     /** Settings → Your data, a finished export, and the same file picked for import (issue #28). */

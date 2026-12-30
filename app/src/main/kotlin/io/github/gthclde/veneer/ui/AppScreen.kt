@@ -211,7 +211,8 @@ fun AppScreen(
     /** A queue row is being dragged: the screen does not turn to full screen meanwhile. */
     onReorderingChange: (Boolean) -> Unit,
     onPlayerBounds: (Rect) -> Unit,
-    onOpenDiagnostics: () -> Unit,
+    /** The diagnostics page; the activity fills it in, as copying and saving the log are its job. */
+    diagnosticsPage: @Composable (onBack: () -> Unit, modifier: Modifier) -> Unit,
     onImport: () -> Unit,
     onExport: () -> Unit,
 ) {
@@ -316,7 +317,7 @@ fun AppScreen(
             http = http,
             navigator = navigator,
             homeBack = back == BackAction.Home,
-            onOpenDiagnostics = onOpenDiagnostics,
+            diagnosticsPage = diagnosticsPage,
             onImport = onImport,
             onExport = onExport,
             // Covered by the open player: not there for a screen reader either (issue #62).
@@ -1125,7 +1126,7 @@ private fun MainContent(
     http: YouTubeHttp,
     navigator: Navigator,
     homeBack: Boolean,
-    onOpenDiagnostics: () -> Unit,
+    diagnosticsPage: @Composable (onBack: () -> Unit, modifier: Modifier) -> Unit,
     onImport: () -> Unit,
     onExport: () -> Unit,
     modifier: Modifier,
@@ -1159,7 +1160,8 @@ private fun MainContent(
                 modifier = modifier,
             )
             Route.Search -> SearchScreen(search, searchHistory, watchHistory, player, openChannel, onOpen = navigator::open, onBack = navigator::back, modifier = modifier)
-            Route.Settings -> SettingsScreen(settings, player, refresher, adapterUpdates, watchHistory, searchHistory, onOpenDiagnostics, onImport, onExport, onBack = navigator::back, modifier)
+            Route.Settings -> SettingsScreen(settings, player, refresher, adapterUpdates, watchHistory, searchHistory, onOpenDiagnostics = { navigator.open(Route.Diagnostics) }, onImport, onExport, onBack = navigator::back, modifier)
+            Route.Diagnostics -> diagnosticsPage(navigator::back, modifier)
             is Route.Channel -> ChannelScreen(route.channelId, route.name, http, subscriptions, refresher, watchHistory, player, settings, onOpen = navigator::open, onBack = navigator::back, modifier)
             is Route.Playlist -> PlaylistScreen(route.playlistId, playlists, watchHistory, player, openChannel, onBack = navigator::back, modifier)
             is Route.RemotePlaylist -> RemotePlaylistScreen(route.playlistId, route.title, http, playlists, watchHistory, player, openChannel, onOpen = navigator::open, onBack = navigator::back, modifier)

@@ -37,6 +37,7 @@ import io.github.gthclde.veneer.ui.LocalPlaylistPicker
 import io.github.gthclde.veneer.ui.Navigator
 import io.github.gthclde.veneer.ui.PlaylistPicker
 import io.github.gthclde.veneer.ui.PlaylistPickerDialog
+import io.github.gthclde.veneer.ui.DiagnosticsScreen
 import io.github.gthclde.veneer.ui.VeneerTheme
 import io.github.gthclde.veneer.web.CommentsEntry
 import io.github.gthclde.veneer.web.PageParsers
@@ -92,7 +93,9 @@ abstract class ScreenshotBase {
                     onPlayerExpandedChange = onPlayerExpandedChange,
                     onReorderingChange = {},
                     onPlayerBounds = {},
-                    onOpenDiagnostics = {},
+                    diagnosticsPage = { onBack, modifier ->
+                        DiagnosticsScreen(world.gecko, world.player, "1.2.3", onCopyLog = {}, onSaveLog = {}, onBack = onBack, modifier = modifier)
+                    },
                     onImport = {},
                     onExport = {},
                 )

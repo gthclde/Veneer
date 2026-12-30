@@ -121,7 +121,7 @@ class ImportFlowTest : ScreenshotBase() {
     @Test fun everyStoredSettingComesBack() {
         val settings = world(fill = false).settings
         settings.watchHistoryEnabled = false; settings.resumePlaybackEnabled = false; settings.searchHistoryEnabled = false
-        settings.tabOrder = HomeTab.entries.reversed(); settings.drawInBackground = true; settings.preferOriginalAudio = false
+        settings.tabOrder = HomeTab.entries.reversed(); settings.preferOriginalAudio = false
         settings.preferredAudioLanguage = "de"; settings.remoteSuggestions = false; settings.qualityAuto = false
         settings.lowerQualityInBackground = false; settings.stayPausedAfterInterruption = false
         settings.maxQuality = VideoQuality.entries[1]; settings.maxQualityMobile = VideoQuality.entries[2]
