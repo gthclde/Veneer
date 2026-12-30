@@ -4,7 +4,6 @@
 // "Reject all" consent, sent with every YouTube request that carries no consent cookie yet,
 // so the consent page is never served. Nothing is stored for it.
 const CONSENT_COOKIE = "SOCS=CAI";
-let presetConsent = true;
 
 // A saved light theme ("PREF" flag 174, f6=80000), set before the first page of a fresh cookie
 // store loads. Without a saved theme the page compares its theme with the browser's
@@ -47,12 +46,11 @@ browser.webRequest.onBeforeSendHeaders.addListener(
         storeId: details.cookieStoreId,
         incognito: details.incognito,
         names: cookie ? cookie.value.split(";").map((c) => c.split("=")[0].trim()) : [],
-        presetConsent,
         presetTheme,
       });
     }
     const add = [];
-    if (presetConsent && !(cookie && /(^|;\s*)SOCS=/.test(cookie.value))) add.push(CONSENT_COOKIE);
+    if (!(cookie && /(^|;\s*)SOCS=/.test(cookie.value))) add.push(CONSENT_COOKIE);
     if (presetTheme) add.push(`${THEME_COOKIE.name}=${THEME_COOKIE.value}`);
     if (add.length === 0) return {};
     if (cookie) {
@@ -126,9 +124,6 @@ function connect() {
       port.postMessage(clean({ type: "cookieCount", tag: msg.tag, ...(await countCookies()) }));
     } else if (msg.cmd === "useAdapter") {
       port.postMessage(clean({ type: "adapterRegistered", ...(await useAdapter(msg.code || null, msg.label)) }));
-    } else if (msg.cmd === "presetConsent") {
-      presetConsent = !!msg.on;
-      port.postMessage(clean({ type: "presetConsent", on: presetConsent }));
     }
   });
   port.onDisconnect.addListener(() => {

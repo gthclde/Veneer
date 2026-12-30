@@ -251,7 +251,7 @@ class AppSettings(context: Context) : PrivacySettings {
     }
 
     companion object {
-        const val AUDIO_ORIGINAL = "original"
+        private const val AUDIO_ORIGINAL = "original"
         private const val KEY_TAB_ORDER = "tab_order"
         private const val KEY_DRAW_IN_BACKGROUND = "draw_in_background"
         private const val KEY_REMOTE_ADAPTER = "remote_adapter_updates"

@@ -821,7 +821,7 @@ class PlayerController(
         if (source !== session) return
         when (event) {
             is PageEvent.Metadata -> onMetadata(source, event)
-            is PageEvent.Started -> onStarted(source)
+            PageEvent.Started -> onStarted(source)
             is PageEvent.Progress -> onProgress(source, event)
             PageEvent.Ended -> onEnded(source)
             is PageEvent.LeftVideo -> {
