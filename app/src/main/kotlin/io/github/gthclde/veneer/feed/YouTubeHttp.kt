@@ -1,6 +1,7 @@
 package io.github.gthclde.veneer.feed
 
 import io.github.gthclde.veneer.diagnostics.DebugLog
+import io.github.gthclde.veneer.player.videoLink
 import io.github.gthclde.veneer.web.ChannelPage
 import io.github.gthclde.veneer.web.CommentParsers
 import io.github.gthclde.veneer.web.CommentsPage
@@ -126,8 +127,7 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
 
     /** A video's title and channel, for a video link typed into the search. */
     suspend fun videoFromLink(videoId: String): RemoteVideo = withContext(Dispatchers.IO) {
-        val watch = "https://www.youtube.com/watch?v=$videoId"
-        get("https://www.youtube.com/oembed?format=json&url=${watch.urlEncoded()}", pageLanguage()) { body ->
+        get("https://www.youtube.com/oembed?format=json&url=${videoLink(videoId).urlEncoded()}", pageLanguage()) { body ->
             PageParsers.oembedVideo(YtJson.parser.parseToJsonElement(body.string()), videoId)
                 ?: throw IOException("oEmbed answer without a title")
         }
@@ -141,7 +141,7 @@ class YouTubeHttp(val client: OkHttpClient = defaultClient()) {
      * null when the page gave nothing usable.
      */
     suspend fun liveInfo(videoId: String): LiveInfo? = withContext(Dispatchers.IO) {
-        get("https://www.youtube.com/watch?v=$videoId", pageLanguage()) { body ->
+        get(videoLink(videoId), pageLanguage()) { body ->
             YtJson.assignedObject(body.string(), "ytInitialPlayerResponse")?.let(PageParsers::liveInfo)
         }
     }

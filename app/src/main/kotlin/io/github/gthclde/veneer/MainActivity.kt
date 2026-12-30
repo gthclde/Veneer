@@ -228,7 +228,7 @@ class MainActivity : ComponentActivity() {
                 is ChannelRef.Id -> openChannel(channel.channelId)
                 is ChannelRef.Path -> lifecycleScope.launch {
                     val id = runCatching { app.youTubeHttp.resolveChannelId(channel.path) }.getOrNull()
-                    if (id != null) openChannel(id) else Toast.makeText(this@MainActivity, R.string.subscriptions_resolve_failed, Toast.LENGTH_LONG).show()
+                    if (id != null) openChannel(id) else Toast.makeText(this@MainActivity, R.string.channel_resolve_failed, Toast.LENGTH_LONG).show()
                 }
             }
             null -> Toast.makeText(this, R.string.link_invalid, Toast.LENGTH_LONG).show()

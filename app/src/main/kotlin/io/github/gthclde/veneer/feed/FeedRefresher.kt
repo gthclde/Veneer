@@ -35,7 +35,7 @@ class FeedRefresher(
     private val subscriptions: SubscriptionRepository,
     private val http: YouTubeHttp,
     private val includeShorts: () -> Boolean,
-    private val missingLists: MissingLists = MissingLists.inMemory(),
+    private val missingLists: CheckTimes = CheckTimes.inMemory(),
     /** Runs after every refresh (the daily look for an adapter update rides along). */
     private val afterRefresh: suspend () -> Unit = {},
     /** When each channel's Live tab was last looked at. */
@@ -141,17 +141,17 @@ class FeedRefresher(
         val feed = http.fetchFeed(channelId)
         val suffix = channelId.removePrefix("UC")
         // The extra lists are a bonus: a channel without long videos has no UULF list, for one.
-        // A list that does not exist (404) is not asked for again for a week (MissingLists).
+        // A list that does not exist (404) is not asked for again for a week.
         suspend fun extra(playlistId: String): List<RssEntry>? {
             val now = System.currentTimeMillis()
-            if (missingLists.skip(playlistId, now)) return null
+            if (!missingLists.due(playlistId, now, MISSING_LIST_INTERVAL_MS)) return null
             return try {
-                http.fetchPlaylistFeed(playlistId).entries.also { missingLists.found(playlistId) }
+                http.fetchPlaylistFeed(playlistId).entries.also { missingLists.forget(playlistId) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: HttpStatusException) {
                 if (e.code == 404) {
-                    missingLists.missing(playlistId, now)
+                    missingLists.checked(playlistId, now)
                     DebugLog.add("feed $playlistId does not exist; asking again in a week")
                 } else {
                     DebugLog.add("feed $playlistId failed: $e")
@@ -304,6 +304,8 @@ class FeedRefresher(
         const val MAX_LIVE_TABS = 6
         val LIVE_TAB_INTERVAL_MS = TimeUnit.HOURS.toMillis(2)
         val LIVE_TAB_DISCOVERY_MS = TimeUnit.DAYS.toMillis(3)
+        /** A list YouTube does not have is asked for again after this long: fewer requests, fewer bot checks. */
+        val MISSING_LIST_INTERVAL_MS = TimeUnit.DAYS.toMillis(7)
         /** Channel video pages loaded per refresh for durations and pictures. */
         const val MAX_CHANNEL_PAGES = 25
     }

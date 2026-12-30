@@ -1,5 +1,7 @@
 package io.github.gthclde.veneer.feed
 
+import io.github.gthclde.veneer.player.YouTubeUrl
+
 /** A channel reference from a pasted link or text. */
 sealed interface ChannelRef {
     /** The stable channel ID (UC…), all the RSS feed needs. */
@@ -11,8 +13,6 @@ sealed interface ChannelRef {
 
 object ChannelLinks {
     private val channelId = Regex("UC[A-Za-z0-9_-]{22}")
-    private val hosts = setOf("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com")
-    private val urlPattern = Regex("""^https?://([^/?#]+)(/[^?#]*)?""")
 
     fun parse(text: String): ChannelRef? {
         val trimmed = text.trim()
@@ -20,10 +20,12 @@ object ChannelLinks {
         if (trimmed.startsWith("@") && trimmed.length > 1 && trimmed.none { it.isWhitespace() || it == '/' }) {
             return ChannelRef.Path("/$trimmed")
         }
-        val url = Regex("""https?://\S+""").find(trimmed)?.value ?: return null
-        val match = urlPattern.find(url) ?: return null
-        if (match.groupValues[1].lowercase() !in hosts) return null
-        val segments = match.groupValues[2].split('/').filter { it.isNotEmpty() }
+        return YouTubeUrl.findAll(trimmed).firstNotNullOfOrNull(::channel)
+    }
+
+    private fun channel(url: YouTubeUrl): ChannelRef? {
+        if (url.short) return null
+        val segments = url.segments
         val first = segments.firstOrNull() ?: return null
         return when {
             first == "channel" -> segments.getOrNull(1)?.takeIf(channelId::matches)?.let { ChannelRef.Id(it) }

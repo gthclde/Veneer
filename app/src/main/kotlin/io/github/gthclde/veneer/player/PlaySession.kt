@@ -312,8 +312,7 @@ class PlaySession(
 
 /** The watch page with the adapter's settings in the fragment (read by content.js, `launch`). */
 internal fun watchUrl(videoId: String, startSeconds: Long?, audio: String?, quality: QualityTarget?): String {
-    val start = startSeconds?.takeIf { it > 0 }?.let { "&t=${it}s" }.orEmpty()
     val options = listOfNotNull(audio?.let { "audio:$it" }, quality?.let { "quality:${it.max.youtubeName}" }, quality?.takeUnless { it.fixed }?.let { "qualitymin:${it.min.youtubeName}" })
     val fragment = if (options.isEmpty()) "" else "#veneer=" + options.joinToString(",")
-    return "https://www.youtube.com/watch?v=$videoId$start$fragment"
+    return videoLink(videoId, startSeconds) + fragment
 }

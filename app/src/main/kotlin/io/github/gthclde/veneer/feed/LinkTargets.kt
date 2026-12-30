@@ -2,6 +2,7 @@ package io.github.gthclde.veneer.feed
 
 import io.github.gthclde.veneer.player.VideoLink
 import io.github.gthclde.veneer.player.YouTubeLinks
+import io.github.gthclde.veneer.player.YouTubeUrl
 
 /** What a YouTube link points at. */
 sealed interface LinkTarget {
@@ -16,8 +17,6 @@ sealed interface LinkTarget {
  */
 object LinkTargets {
     private val playlistId = Regex("^[A-Za-z0-9_-]{2,64}$")
-    private val hosts = setOf("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com")
-    private val urlPattern = Regex("""^https?://([^/?#]+)([^?#]*)(\?[^#]*)?""")
 
     /**
      * Any link, including the short forms a share or a link may carry (a bare video ID, a
@@ -46,14 +45,7 @@ object LinkTargets {
     }
 
     /** `youtube.com/playlist?list=…`; a watch link with a list is the video, not the playlist. */
-    fun playlist(text: String): String? {
-        val url = Regex("""https?://\S+""").find(text.trim())?.value ?: return null
-        val match = urlPattern.find(url) ?: return null
-        if (match.groupValues[1].lowercase() !in hosts) return null
-        if (match.groupValues[2].trimEnd('/') != "/playlist") return null
-        return match.groupValues[3].removePrefix("?").split('&')
-            .firstOrNull { it.startsWith("list=") }
-            ?.removePrefix("list=")
-            ?.takeIf(playlistId::matches)
-    }
+    fun playlist(text: String): String? = YouTubeUrl.findAll(text.trim())
+        .filter { !it.short && it.path.trimEnd('/') == "/playlist" }
+        .firstNotNullOfOrNull { it.query["list"]?.takeIf(playlistId::matches) }
 }

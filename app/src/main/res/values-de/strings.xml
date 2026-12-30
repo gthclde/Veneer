@@ -31,7 +31,6 @@
     <string name="player_offline">Keine Verbindung. Das Video startet, sobald du wieder online bist.</string>
     <!-- In the mini player, where there is room for one word. -->
     <string name="player_offline_short">Offline</string>
-    <string name="player_retry">Erneut versuchen</string>
     <string name="player_skip">Zum nächsten</string>
     <string name="player_showing_page">Die YouTube-Seite wird angezeigt, weil das Video nicht gestartet ist.</string>
     <string name="player_back_to_player">Zurück zum Player</string>
@@ -94,7 +93,7 @@
     <string name="video_enqueue">Zur Warteschlange</string>
     <string name="subscribe">Abonnieren</string>
     <string name="subscribed">Abonniert</string>
-    <string name="subscriptions_resolve_failed">Der Kanal konnte nicht geöffnet werden. Prüfe den Link und deine Verbindung.</string>
+    <string name="channel_resolve_failed">Der Kanal konnte nicht geöffnet werden. Prüfe den Link und deine Verbindung.</string>
     <string name="subscriptions_empty">Noch keine Abos. Suche einen Kanal und tippe auf seiner Seite auf Abonnieren, oder importiere eine Sicherung aus Veneer oder NewPipe oder deine Abos aus Google Takeout.</string>
     <string name="unsubscribe">Abo beenden</string>
     <string name="unsubscribe_confirm">Abo von %1$s beenden?</string>
@@ -143,7 +142,6 @@
 
     <!-- Diagnose -->
     <string name="diagnostics_title">Diagnose</string>
-    <string name="diagnostics_back">Zurück</string>
     <string name="diagnostics_versions">Veneer %1$s · uBlock Origin %2$s</string>
     <string name="diagnostics_copy_log">Log kopieren</string>
     <string name="diagnostics_save_log">Log speichern …</string>

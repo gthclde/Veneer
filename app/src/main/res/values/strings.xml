@@ -33,7 +33,6 @@
     <string name="player_offline">No connection. The video starts when you\'re back online.</string>
     <!-- In the mini player, where there is room for one word. -->
     <string name="player_offline_short">Offline</string>
-    <string name="player_retry">Try again</string>
     <string name="player_skip">Skip to next</string>
     <string name="player_showing_page">The YouTube page is shown because the video did not start.</string>
     <string name="player_back_to_player">Back to player</string>
@@ -100,7 +99,7 @@
     <string name="video_short" translatable="false">Short</string>
     <string name="subscribe">Subscribe</string>
     <string name="subscribed">Subscribed</string>
-    <string name="subscriptions_resolve_failed">Could not open that channel. Check the link and your connection.</string>
+    <string name="channel_resolve_failed">Could not open that channel. Check the link and your connection.</string>
     <string name="subscriptions_empty">No subscriptions yet. Search for a channel and tap Subscribe on its page, or import a backup from Veneer or NewPipe, or your subscriptions from Google Takeout.</string>
     <string name="unsubscribe">Unsubscribe</string>
     <string name="unsubscribe_confirm">Unsubscribe from %1$s?</string>
@@ -150,7 +149,6 @@
 
     <!-- Diagnostics -->
     <string name="diagnostics_title">Diagnostics</string>
-    <string name="diagnostics_back">Back</string>
     <string name="diagnostics_versions">Veneer %1$s · uBlock Origin %2$s</string>
     <string name="diagnostics_copy_log">Copy log</string>
     <string name="diagnostics_save_log">Save log…</string>
