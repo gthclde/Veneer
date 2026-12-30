@@ -1,6 +1,9 @@
 package io.github.gthclde.veneer.data
 
+import io.github.gthclde.veneer.data.db.LiveStatus
+import io.github.gthclde.veneer.data.db.PlaybackPositionEntity
 import io.github.gthclde.veneer.data.repo.HistoryRepository
+import io.github.gthclde.veneer.data.repo.PlaylistRepository
 import io.github.gthclde.veneer.data.repo.SubscriptionRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -75,6 +78,47 @@ class SubscriptionRepositoryTest {
         assertEquals(SubscriptionRepository.KEEP_PER_CHANNEL, feed.size)
         assertEquals("v${many.size}", feed.first().video.id)
         assertNotNull(db.videos().get("v1"), "pruned feed entries keep their video rows")
+    }
+
+    @Test
+    fun onlyVideosNothingRefersToAreRemoved() = runTest {
+        val history = HistoryRepository(db, FakeSettings(), clock)
+        val playlists = PlaylistRepository(db, clock)
+        repo.subscribe("A", "Alpha")
+        repo.subscribe("B", "Beta")
+        repo.storeFeed("A", listOf(video("feed", "A", publishedAt = 10)))
+        repo.storeFeed("B", listOf("watched", "marked", "position", "listed", "hidden", "unused").map { video(it, "B", publishedAt = 10) })
+        history.onPlaybackStarted(video("watched", "B"))
+        history.markWatched(video("marked", "B"))
+        db.positions().upsert(listOf(PlaybackPositionEntity("position", 60_000, updatedAt = 1)))
+        val playlist = playlists.createWith("Mine", listOf(video("listed", "B")))
+        repo.hideFromFeed("hidden")
+        repo.unsubscribe("B")
+
+        assertEquals(1, repo.removeUnusedVideos())
+
+        val kept = listOf("feed", "watched", "marked", "position", "listed", "hidden")
+        assertEquals(kept.toSet(), db.videos().getAll(kept + "unused").map { it.id }.toSet())
+        assertEquals(listOf("feed"), repo.observeFeed().first().map { it.video.id })
+        assertEquals(setOf("watched", "marked"), history.observeHistory().first().map { it.video.id }.toSet())
+        assertEquals(1, db.playlists().items(playlist).size)
+        assertEquals(0, repo.removeUnusedVideos())
+    }
+
+    @Test
+    fun endedStreamsStayWhileTheChannelIsSubscribed() = runTest {
+        // They say that the channel streams, so its Live tab is looked at more often.
+        repo.subscribe("A", "Alpha")
+        repo.storeFeed("A", listOf(video("stream", "A", publishedAt = 1)))
+        repo.setLiveStatus("stream", LiveStatus.ENDED, startAt = 1)
+        repo.storeFeed("A", (1..SubscriptionRepository.KEEP_PER_CHANNEL).map { video("v$it", "A", publishedAt = 10L + it) })
+
+        assertEquals(0, repo.removeUnusedVideos())
+        assertTrue(repo.hasStreams("A"))
+
+        repo.unsubscribe("A")
+        assertEquals(SubscriptionRepository.KEEP_PER_CHANNEL + 1, repo.removeUnusedVideos())
+        assertFalse(repo.hasStreams("A"))
     }
 
     @Test

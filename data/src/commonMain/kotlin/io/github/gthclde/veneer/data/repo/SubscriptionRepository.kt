@@ -102,7 +102,7 @@ class SubscriptionRepository(
         db.subscriptions().upsert(listOf(subscription))
     }
 
-    /** Removes the subscription and its feed entries; the videos stay for history and playlists. */
+    /** Removes the subscription and its feed entries; videos in the history or a playlist stay. */
     suspend fun unsubscribe(channelId: String) {
         db.withWriteTransaction {
             db.subscriptions().delete(channelId)
@@ -127,6 +127,12 @@ class SubscriptionRepository(
             db.subscriptions().markRefreshed(channelId, now)
         }
     }
+
+    /**
+     * Forgets videos nothing refers to any more: those that dropped out of the feed, of channels
+     * no longer subscribed, or removed from the history and playlists. Returns how many.
+     */
+    suspend fun removeUnusedVideos(): Int = db.videos().deleteUnused()
 
     suspend fun markRefreshFailed(channelId: String) = db.subscriptions().markRefreshFailed(channelId)
 
