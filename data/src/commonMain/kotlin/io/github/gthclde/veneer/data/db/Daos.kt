@@ -39,6 +39,25 @@ interface VideoDao {
     /** Whether any stream of the channel is known (upcoming, live or ended). */
     @Query("SELECT EXISTS(SELECT 1 FROM videos WHERE channel_id = :channelId AND live_status IN ('upcoming', 'live', 'ended'))")
     suspend fun hasStreams(channelId: String): Boolean
+
+    /**
+     * Deletes the videos nothing refers to: not in the feed, the history, a playlist or the
+     * hidden ones, and without a resume position. The streams of subscribed channels stay, also
+     * ended ones: [hasStreams] goes by them. Returns how many were deleted.
+     */
+    @Query(
+        """
+        DELETE FROM videos WHERE
+        NOT EXISTS (SELECT 1 FROM feed_entries f WHERE f.video_id = videos.id)
+        AND NOT EXISTS (SELECT 1 FROM watch_history h WHERE h.video_id = videos.id)
+        AND NOT EXISTS (SELECT 1 FROM playback_positions p WHERE p.video_id = videos.id)
+        AND NOT EXISTS (SELECT 1 FROM playlist_items i WHERE i.video_id = videos.id)
+        AND NOT EXISTS (SELECT 1 FROM feed_hidden x WHERE x.video_id = videos.id)
+        AND NOT (COALESCE(live_status, '') IN ('upcoming', 'live', 'ended')
+            AND EXISTS (SELECT 1 FROM subscriptions s WHERE s.channel_id = videos.channel_id))
+        """,
+    )
+    suspend fun deleteUnused(): Int
 }
 
 @Dao

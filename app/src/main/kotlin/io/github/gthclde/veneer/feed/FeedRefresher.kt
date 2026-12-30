@@ -87,6 +87,9 @@ class FeedRefresher(
                 }.awaitAll()
             }
             DebugLog.add("feed refresh: ${_progress.value.done} channels, ${_progress.value.failed} failed")
+            runCatchingNotCancelled { subscriptions.removeUnusedVideos() }
+                .onSuccess { if (it > 0) DebugLog.add("feed refresh: removed $it videos nothing refers to") }
+                .onFailure { DebugLog.add("removing unused videos failed: $it") }
             runCatching { afterRefresh() }.onFailure { if (it is CancellationException) throw it }
             return due.size
         } finally {
