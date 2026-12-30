@@ -27,7 +27,7 @@ sealed interface PageEvent {
 
     /** [atLiveHead]: for live streams, whether playback is at the live edge; null for other videos. */
     data class Progress(val positionSec: Double?, val durationSec: Double?, val rate: Float, val paused: Boolean, val atLiveHead: Boolean? = null) : PageEvent
-    data class Started(val positionSec: Double?) : PageEvent
+    data object Started : PageEvent
     data object Ended : PageEvent
 
     /** YouTube moved to another video or page on its own; the app's queue takes over. */
@@ -189,7 +189,7 @@ class PlaySession(
             "video" -> when (msg.optString("ev")) {
                 "playing" -> {
                     logStallEnd(msg)
-                    PageEvent.Started(msg.finite("pos"))
+                    PageEvent.Started
                 }
                 "waiting" -> {
                     // The player ran out of data: the picture stops and the sound drops out

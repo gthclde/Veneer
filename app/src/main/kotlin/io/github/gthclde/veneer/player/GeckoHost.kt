@@ -207,18 +207,13 @@ class GeckoHost(
      * the last one has closed. Waits (briefly) until it is empty, so the next play really
      * starts as a new visitor.
      */
-    suspend fun awaitPrivateDataGone(): Boolean {
+    suspend fun awaitPrivateDataGone() {
         repeat(PURGE_POLLS) {
             val count = privateCookieCount()
-            if (count == 0) return true
+            if (count == 0) return
             delay(PURGE_POLL_MS)
         }
         DebugLog.add("private cookies still present after close; continuing")
-        return false
-    }
-
-    fun setPresetConsent(on: Boolean) {
-        backgroundPort?.postMessage(JSONObject().put("cmd", "presetConsent").put("on", on))
     }
 
     companion object {

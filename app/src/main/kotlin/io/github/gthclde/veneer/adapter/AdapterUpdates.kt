@@ -107,8 +107,8 @@ class AdapterUpdates(
         check()
     }
 
-    /** Looks for a newer adapter now (also from Settings, "Check now"); returns what happened. */
-    suspend fun check(): CheckResult = checking.withLock {
+    /** Looks for a newer adapter now (also from Settings, "Check now"); [status] says what happened. */
+    suspend fun check(): Unit = checking.withLock {
         val result = try {
             download()
         } catch (e: IOException) {
@@ -117,7 +117,6 @@ class AdapterUpdates(
         settings.adapterLastCheck = System.currentTimeMillis()
         DebugLog.add("adapter update: ${result.log}")
         _status.value = Status(current(), settings.adapterLastCheck, result)
-        result
     }
 
     private suspend fun download(): CheckResult = withContext(Dispatchers.IO) {

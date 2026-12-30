@@ -17,9 +17,8 @@ const pageJson = (value) => {
 };
 
 // Settings the app passes in the URL fragment, readable before any YouTube script runs:
-// #veneer=codecs:noav1 (or codecs:h264), audio:original+de, quality:hd720, qualitymin:tiny.
-// The fragment is
-// removed again straight away.
+// #veneer=audio:original+de,quality:hd720,qualitymin:tiny
+// The fragment is removed again straight away.
 const launch = (() => {
   const m = location.hash.match(/veneer=([^&]*)/);
   const opts = {};
@@ -127,28 +126,6 @@ if (launch.audio) {
     }, page, { cloneFunctions: true }));
   } catch (e) {
     send("error", { where: "audio preselect hook", error: String(e) });
-  }
-}
-
-// Codec filter: hide codecs from YouTube's capability checks so its player never picks them
-// (the same trick as the h264ify extension). Audio is never filtered.
-function codecBlocked(type) {
-  const t = String(type).toLowerCase();
-  if (!t.startsWith("video/")) return false;
-  if (launch.codecs === "noav1") return t.includes("av01");
-  if (launch.codecs === "h264") return t.includes("av01") || t.includes("vp9") || t.includes("vp09") || t.includes("vp8");
-  return false;
-}
-if (launch.codecs === "noav1" || launch.codecs === "h264") {
-  try {
-    const ms = page.MediaSource;
-    const original = ms.isTypeSupported;
-    exportFunction((type) => (codecBlocked(type) ? false : original.call(ms, type)), ms, { defineAs: "isTypeSupported" });
-    const proto = page.HTMLMediaElement.prototype;
-    const canPlay = proto.canPlayType;
-    exportFunction(function (type) { return codecBlocked(type) ? "" : canPlay.call(this, type); }, proto, { defineAs: "canPlayType" });
-  } catch (e) {
-    send("error", { where: "codec filter", error: String(e) });
   }
 }
 
@@ -374,7 +351,7 @@ const text = (node) => node?.simpleText ?? node?.runs?.map((r) => r.text).join("
 function readMeta() {
   const pr = pageJson(page.ytInitialPlayerResponse);
   const data = pageJson(page.ytInitialData);
-  const meta = { hasPlayerResponse: !!pr, hasInitialData: !!data };
+  const meta = { hasPlayerResponse: !!pr };
   if (pr) {
     const vd = pr.videoDetails || {};
     meta.videoId = vd.videoId;
@@ -391,16 +368,6 @@ function readMeta() {
     meta.playability = pr.playabilityStatus?.status;
     meta.playabilityReason = pr.playabilityStatus?.reason
       || text(pr.playabilityStatus?.errorScreen?.playerErrorMessageRenderer?.subreason);
-    const formats = pr.streamingData?.adaptiveFormats || [];
-    meta.audioFormats = formats.filter((f) => (f.mimeType || "").startsWith("audio/"))
-      .map((f) => ({
-        itag: f.itag, mime: f.mimeType, bitrate: f.bitrate, quality: f.audioQuality,
-        track: f.audioTrack ? { id: f.audioTrack.id, name: f.audioTrack.displayName, isDefault: f.audioTrack.audioIsDefault } : undefined,
-        content: audioContent(f.xtags),
-      }));
-    meta.audioTracks = [...new Map(meta.audioFormats.filter((f) => f.track).map((f) => [f.track.id, { ...f.track, content: f.content }])).values()];
-    meta.videoFormatCount = formats.filter((f) => (f.mimeType || "").startsWith("video/")).length;
-    meta.adPlacements = (pr.adPlacements || []).length + (pr.adSlots || []).length;
     // Subtitles: the tracks YouTube offers (kind "asr" = generated automatically).
     meta.captions = (pr.captions?.playerCaptionsTracklistRenderer?.captionTracks || []).map((t) => ({
       languageCode: t.languageCode, name: text(t.name), kind: t.kind || null, vssId: t.vssId || null,
@@ -435,7 +402,6 @@ function readMeta() {
       visitorData: client.visitorData || meta.visitorData, nameId: String(page.ytcfg?.get("INNERTUBE_CONTEXT_CLIENT_NAME") ?? ""),
     };
   } catch (e) { meta.client = null; }
-  meta.cookieNames = document.cookie.split(";").map((c) => c.split("=")[0].trim()).filter(Boolean);
   return meta;
 }
 
@@ -750,7 +716,6 @@ port.onMessage.addListener((msg) => {
     case "isolate": setIsolation(msg.on); break;
     case "viewport": keepInPlace(msg.reason || "app", true); break;
     case "stats": send("stats", { stats: readStats() }); break;
-    case "meta": send("meta", { meta: readMeta() }); break;
     case "captions": wantCaptions(msg.lang || null, msg.kind || null); break;
   }
 });
@@ -870,7 +835,7 @@ function checkCaptions() {
 }
 
 // webauthn: whether the page can reach WebAuthn; the app switches it off (see GeckoHost).
-send("hello", { url: location.href, ua: navigator.userAgent, w: window.innerWidth, h: window.innerHeight, launch, webauthn: typeof page.PublicKeyCredential !== "undefined" });
+send("hello", { webauthn: typeof page.PublicKeyCredential !== "undefined" });
 if (location.hostname.startsWith("consent.")) send("consent", { kind: "redirect", url: location.href });
 
 let hookedVideo = null;
@@ -882,7 +847,7 @@ function reportEnded(source) {
   if (endReported) return;
   endReported = true;
   const v = video();
-  send("video", { ev: "ended", source, pos: v?.currentTime, dur: v?.duration, rate: v?.playbackRate, paused: true, ad: adShowing });
+  send("video", { ev: "ended", source, pos: v?.currentTime, dur: v?.duration, rate: v?.playbackRate, paused: true });
 }
 let adShowing = false;
 let consentDialogSeen = false;
@@ -891,7 +856,7 @@ let lastTimeSent = 0;
 function hookVideo(v) {
   if (hookedVideo === v) return;
   hookedVideo = v;
-  const sendSize = () => send("resize", { w: v.videoWidth, h: v.videoHeight, pos: v.currentTime });
+  const sendSize = () => send("resize", { w: v.videoWidth, h: v.videoHeight });
   v.addEventListener("resize", sendSize);
   // YouTube's own choice (Auto) changes the stream without asking: each new size is reported
   // with the quality now playing, so the app's label follows (it stayed on the quality read
@@ -915,7 +880,7 @@ function hookVideo(v) {
   });
   for (const ev of ["playing", "pause", "waiting", "ratechange", "error", "loadedmetadata", "seeked"]) {
     v.addEventListener(ev, () => send("video", {
-      ev, pos: v.currentTime, dur: v.duration, rate: v.playbackRate, paused: v.paused, ad: adShowing,
+      ev, pos: v.currentTime, dur: v.duration, rate: v.playbackRate, paused: v.paused,
       // For the log: what the browser says went wrong (MediaError).
       ...(ev === "error" ? { code: v.error?.code, message: v.error?.message } : {}),
     }));
@@ -924,7 +889,7 @@ function hookVideo(v) {
     const now = Date.now();
     if (now - lastTimeSent < 1000) return;
     lastTimeSent = now;
-    send("time", { pos: v.currentTime, dur: v.duration, rate: v.playbackRate, paused: v.paused, ad: adShowing, head: liveStream ? api("isAtLiveHead") === true : undefined });
+    send("time", { pos: v.currentTime, dur: v.duration, rate: v.playbackRate, paused: v.paused, head: liveStream ? api("isAtLiveHead") === true : undefined });
   });
 }
 
