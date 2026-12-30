@@ -18,7 +18,7 @@ class HistoryRepository(
 ) {
     fun observeHistory(): Flow<List<HistoryItem>> = db.history().observeAll()
 
-    /** Playback of [video] started: that counts as watched (brainstorm Q14). */
+    /** Playback of [video] started: it goes into the history, not yet as fully watched ([onPlaybackFinished]). */
     suspend fun onPlaybackStarted(video: VideoEntity) {
         if (!settings.recordsWatchHistory) return
         db.withWriteTransaction {
@@ -46,7 +46,7 @@ class HistoryRepository(
         return position
     }
 
-    /** The video was watched to the end: next time it starts from the beginning. */
+    /** Drops the resume position, for a live stream: it has no place to come back to. */
     suspend fun forgetPosition(videoId: String) = db.positions().delete(videoId)
 
     /** Playback reached the end: the video counts as fully watched (if history is recorded). */

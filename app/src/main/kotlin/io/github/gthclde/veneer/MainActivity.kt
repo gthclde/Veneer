@@ -255,13 +255,13 @@ class MainActivity : ComponentActivity() {
             .setSeamlessResizeEnabled(true)
             .build()
 
-    /** Shares the log as a file: as plain text it is far too large for an intent. */
     /** "Copy log": this app start's log as text, ready to paste into a chat. */
     private fun copyLog() {
         val clipboard = getSystemService(ClipboardManager::class.java)
         clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.diagnostics_log_subject), DebugLog.currentSessionText()))
     }
 
+    /** Shares the log as a file: as plain text it is far too large for an intent. */
     private fun shareLog() {
         val file = DebugLog.exportFile(this)
         val uri = FileProvider.getUriForFile(this, "$packageName.files", file)

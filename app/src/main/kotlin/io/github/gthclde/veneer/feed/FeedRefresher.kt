@@ -100,7 +100,7 @@ class FeedRefresher(
     /** Videos whose duration was already looked for on their channel page (this app run). */
     private val triedDurations: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
-    /** Starts [refresh] in the app's own scope and returns at once. */
+    /** Starts [refresh] in the background ([runInBackground], else [scope]) and returns at once. */
     fun start(maxAgeMs: Long = 0) {
         runInBackground?.invoke(maxAgeMs) ?: scope.launch { refresh(maxAgeMs) }
     }

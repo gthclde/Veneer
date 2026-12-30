@@ -28,7 +28,7 @@ enum class HomeTab {
 /**
  * The app's settings, stored on the device. Defaults follow the brainstorm (Q14: history,
  * resume and search history on, incognito off) and the owner's audio requirement (original
- * audio track preferred). The settings screen arrives with Phase 2 step 6.
+ * audio track preferred).
  */
 class AppSettings(context: Context) : PrivacySettings {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)

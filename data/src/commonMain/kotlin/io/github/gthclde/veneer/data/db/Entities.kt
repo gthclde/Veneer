@@ -89,7 +89,7 @@ data class FeedEntryEntity(
     @ColumnInfo(name = "fetched_at") val fetchedAt: Long,
 )
 
-/** Watch history: one row per video, "watched" means playback started. */
+/** Watch history: one row per video whose playback started; fully watched is [finishedAt]. */
 @Entity(
     tableName = "watch_history",
     foreignKeys = [

@@ -76,7 +76,7 @@ import io.github.gthclde.veneer.player.AppSettings
 import io.github.gthclde.veneer.player.ThemeMode
 import androidx.compose.runtime.collectAsState
 
-/** The app's settings (Phase 2 step 6). */
+/** The app's settings. */
 @Composable
 fun SettingsScreen(
     settings: AppSettings,

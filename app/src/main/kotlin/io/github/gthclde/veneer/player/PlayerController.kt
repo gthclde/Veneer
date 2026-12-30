@@ -118,7 +118,6 @@ class PlayerController(
     /** The Media3 view of the player, for the MediaSession. */
     val player: Player get() = bridge
 
-    /** Asked for every play (true) or pause from the system controls; false: not followed. */
     /** Who sent a command from the system's side, for the log ([PlaybackService] sets it). */
     var commandSender: (() -> String)?
         get() = bridge.sender
@@ -126,6 +125,7 @@ class PlayerController(
             bridge.sender = value
         }
 
+    /** Asked for every play (true) or pause from the system controls; false: not followed. */
     var followOutside: ((play: Boolean) -> Boolean)?
         get() = bridge.followOutside
         set(value) {
@@ -830,7 +830,6 @@ class PlayerController(
             }
             is PageEvent.AdShowing -> _state.update { it.copy(adShowing = event.showing) }
             is PageEvent.ConsentShown -> if (_state.value.phase == Phase.Loading) showPage("consent ${event.kind}")
-            // Playing: come back right away. Paused: the next play reloads (see play()).
             is PageEvent.QualityPlaying -> {
                 _state.update {
                     it.copy(
@@ -843,6 +842,7 @@ class PlayerController(
             }
             is PageEvent.CaptionsShowing -> onCaptionsShowing(event)
             is PageEvent.VideoSize -> _state.update { it.copy(verticalVideo = event.height > event.width) }
+            // Playing: come back right away. Paused: the next play reloads (see play()).
             is PageEvent.Died -> if (_state.value.phase.revivesWhenPageDies) onRecovery(Recovery.Event.PageGone, event.reason)
         }
     }

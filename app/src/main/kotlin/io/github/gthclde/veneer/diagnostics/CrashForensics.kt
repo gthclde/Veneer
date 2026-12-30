@@ -9,7 +9,7 @@ import java.io.StringWriter
 
 /**
  * Records why the app died, entirely on the device.
- * Java crashes are written to the spike log before the process dies; on the next start,
+ * Java crashes are written to the diagnostics log before the process dies; on the next start,
  * Android's own exit records (which also cover native crashes) are added to the log.
  */
 object CrashForensics {

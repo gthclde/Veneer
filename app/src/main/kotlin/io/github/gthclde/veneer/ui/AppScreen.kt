@@ -229,7 +229,7 @@ fun AppScreen(
             sheet.animateTo(Sheet.Expanded)
         }
     }
-    // The keyboard belongs to the link field, which the expanded player covers.
+    // The keyboard belongs to the search, which the expanded player covers.
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     // Only once the player has settled at the top after the finger is lifted: a drag that
@@ -690,7 +690,6 @@ private fun ExpandedPage(
     }
 }
 
-/** "1,234,567 views · 12 Nov 2026" */
 /**
  * Share the playing video: the plain link, or the link with the current position ("&t=95s").
  * The position is read when the menu opens, so the offered time does not run on while the
