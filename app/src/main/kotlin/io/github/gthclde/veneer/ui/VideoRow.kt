@@ -278,8 +278,7 @@ fun compactNumber(count: Long): String =
 fun compactViews(count: Long): String =
     pluralStringResource(R.plurals.video_views, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), compactNumber(count))
 
-/** Video titles: a step smaller than body text and a little heavier, so long titles fit. */
-/** Video titles in lists (video rows, the queue). */
+/** Video titles in lists (video rows, the queue): a step smaller than body text and a little heavier, so long titles fit. */
 internal val ListTitleStyle = TextStyle(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium)
 
 /**

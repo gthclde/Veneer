@@ -56,6 +56,9 @@ class PlaybackService : MediaSessionService() {
         DebugLog.add("service: created")
     }
 
+    /** The package of the controller whose command is being handled: system UI, a car, a watch. */
+    private fun sender(): String = mediaSession?.controllerForCurrentRequest?.packageName ?: "unknown"
+
     /**
      * Every play or pause from outside the app says in the log who sent it. After voice typing
      * or a call, a car or headset sends "play" even to a video the user had paused before:
@@ -67,9 +70,6 @@ class PlaybackService : MediaSessionService() {
      * io.github.gthclde.veneer"). The app's own buttons never come this way, so its package is
      * no sign of a finger; only the system's notification and the one Media3 draws are.
      */
-    /** The package of the controller whose command is being handled: system UI, a car, a watch. */
-    private fun sender(): String = mediaSession?.controllerForCurrentRequest?.packageName ?: "unknown"
-
     private fun followOutside(play: Boolean): Boolean {
         val session = mediaSession
         val controller = session?.controllerForCurrentRequest
