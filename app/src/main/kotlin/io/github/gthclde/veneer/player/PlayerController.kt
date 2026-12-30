@@ -607,7 +607,7 @@ class PlayerController(
             // down (owner's report); full screen and back fixed it. Reset it and log where it was.
             session?.resetViewport("back in the foreground")
         } else {
-            if (!settings.drawInBackground) takeSessionOffView()
+            takeSessionOffView()
             startCpuLog()
         }
     }
@@ -640,7 +640,7 @@ class PlayerController(
     private fun showSessionOnView() {
         val target = view ?: return
         val current = session ?: return
-        if (inBackground && !settings.drawInBackground) return
+        if (inBackground) return
         if (target.session !== current.gecko) target.setSession(current.gecko)
     }
 
@@ -669,8 +669,7 @@ class PlayerController(
                 delay(interval)
                 val now = withContext(Dispatchers.IO) { cpu.snapshot() }
                 if (session != null) {
-                    val drawn = if (settings.drawInBackground) "drawn" else "not drawn"
-                    DebugLog.add("background cpu, last ${interval / 1000} s, video $drawn: ${ProcessCpu.difference(before, now)}")
+                    DebugLog.add("background cpu, last ${interval / 1000} s: ${ProcessCpu.difference(before, now)}")
                 }
                 before = now
                 interval = CPU_LOG_INTERVAL_MS

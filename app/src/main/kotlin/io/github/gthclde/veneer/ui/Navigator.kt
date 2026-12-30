@@ -7,6 +7,7 @@ sealed interface Route {
     data object Home : Route
     data object Search : Route
     data object Settings : Route
+    data object Diagnostics : Route
     data class Channel(val channelId: String, val name: String?) : Route
     data class Playlist(val playlistId: Long) : Route
     /** A playlist on YouTube (not one of Veneer's own). */
@@ -31,7 +32,7 @@ class Navigator {
     fun open(route: Route) {
         if (stack.last() == route) return
         // Opening the search again returns to the open search instead of stacking another one.
-        if (route == Route.Search || route == Route.Settings) stack.remove(route)
+        if (route == Route.Search || route == Route.Settings || route == Route.Diagnostics) stack.remove(route)
         stack.add(route)
     }
 

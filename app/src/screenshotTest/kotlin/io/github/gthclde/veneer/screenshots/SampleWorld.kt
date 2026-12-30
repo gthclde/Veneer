@@ -63,8 +63,9 @@ class SampleWorld(context: Context, fixtures: Boolean = false) {
     /** Mobile data or not, for the quality menu. */
     val metered = MutableStateFlow(false)
     val refresher = FeedRefresher(subscriptions, http, includeShorts = { false })
+    val gecko = GeckoHost(context, adapterScript = { error("no adapter in screenshots") }, start = false)
     val player = PlayerController(
-        GeckoHost(context, adapterScript = { error("no adapter in screenshots") }, start = false),
+        gecko,
         history,
         settings,
         metered = metered,

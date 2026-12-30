@@ -154,7 +154,6 @@
     <string name="diagnostics_save_log">Save log…</string>
     <string name="diagnostics_log_saved">Log saved.</string>
     <string name="diagnostics_log_save_failed">Could not save the log.</string>
-    <string name="diagnostics_share_log">Share log</string>
     <string name="diagnostics_clear_log">Clear log</string>
     <string name="diagnostics_stats">Log player stats</string>
     <string name="diagnostics_ublock">uBlock Origin filter lists</string>
@@ -429,8 +428,6 @@
     <string name="settings_adapter_confirm_title">Turn on adapter updates?</string>
     <string name="settings_adapter_confirm_text">Veneer will look for a newer YouTube adapter once a day, in the releases of github.com/gthclde/Veneer, and use it for the next videos. The adapter is the script that finds and controls YouTube\'s player in the page. It is signed by Veneer\'s developer, checked before use, and only used with an app version it fits. It is code that F-Droid or the app store you installed Veneer from has not checked. You can switch this off at any time; the built-in adapter is then used again.</string>
     <string name="settings_adapter_confirm_on">Turn on</string>
-    <string name="diagnostics_draw_in_background">Keep drawing the video in the background</string>
-    <string name="diagnostics_draw_in_background_hint">The behaviour before 0.20.1, to compare: the log shows the CPU time used every minute in the background. Applies from the next time the app leaves the screen.</string>
     <string name="player_go_live">Go to the live edge</string>
     <string name="settings_links">Links</string>
     <string name="settings_open_links">Open YouTube links with Veneer</string>
