@@ -1,13 +1,11 @@
 package io.github.gthclde.veneer.ui
 
-import androidx.compose.ui.semantics.heading
 import io.github.gthclde.veneer.data.db.FeedItem
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyItemScope
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,7 +56,6 @@ import io.github.gthclde.veneer.data.repo.SubscriptionRepository
 import io.github.gthclde.veneer.feed.FeedRefresher
 import io.github.gthclde.veneer.player.AppSettings
 import io.github.gthclde.veneer.player.PlayerController
-import io.github.gthclde.veneer.player.QueueItem
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 import android.widget.Toast
@@ -297,7 +294,7 @@ fun FeedScreen(
                     }
                     if (upcoming.isNotEmpty()) {
                         if (live.isNotEmpty()) item(key = "streams-divider") { HorizontalDivider() }
-                        item(key = "upcoming-header") { SectionHeader(stringResource(R.string.video_upcoming)) }
+                        item(key = "upcoming-header") { SectionTitle(stringResource(R.string.video_upcoming), Modifier.padding(horizontal = LIST_MARGIN, vertical = 8.dp), NeonText) }
                         items(upcoming, key = { "upcoming:" + it.video.id }, contentType = { "video" }) { entry ->
                             rowFor(entry, startsLine(entry.video))
                         }
@@ -340,15 +337,6 @@ private fun FeedMenu(switches: List<MenuSwitch>) {
             }
         }
     }
-}
-
-fun PlayerController.queueItem(video: VideoEntity): QueueItem =
-    newItem(video.id, title = video.title, channelName = video.channelName, durationSeconds = video.durationSeconds)
-
-/** The tabs above the feed. */
-@Composable
-private fun SectionHeader(title: String) {
-    Text(title, style = MaterialTheme.typography.titleSmall, color = NeonText, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() })
 }
 
 /** "4.9M views · 2 days ago", leaving out what is not known. */

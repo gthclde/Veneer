@@ -39,12 +39,7 @@ import io.github.gthclde.veneer.web.ViewerCount
 fun LiveNowHeader(order: LiveOrder, onOrder: (LiveOrder) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            stringResource(R.string.feed_live_now),
-            style = MaterialTheme.typography.titleSmall,
-            color = NeonText,
-            modifier = Modifier.weight(1f).padding(vertical = 8.dp),
-        )
+        SectionTitle(stringResource(R.string.feed_live_now), Modifier.weight(1f).padding(vertical = 8.dp), NeonText)
         Box {
             TextButton(onClick = { open = true }) {
                 Icon(painterResource(R.drawable.ic_sort), contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -1,8 +1,6 @@
 package io.github.gthclde.veneer.ui
 
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +21,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -85,12 +82,7 @@ fun PlaylistsScreen(
         // With no playlist yet, the button is part of the empty state below.
         if (!nothing) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (items.isEmpty()) Spacer(Modifier.weight(1f)) else Text(
-                    stringResource(R.string.playlists_own),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f).semantics { heading() },
-                )
+                if (items.isEmpty()) Spacer(Modifier.weight(1f)) else SectionTitle(stringResource(R.string.playlists_own), Modifier.weight(1f), MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedButton(onClick = { naming = true }) { Text(stringResource(R.string.playlist_new)) }
             }
         }
@@ -125,11 +117,10 @@ fun PlaylistsScreen(
             }
             if (saved.isNotEmpty()) {
                 item(key = "saved-header") {
-                    Text(
+                    SectionTitle(
                         stringResource(R.string.playlists_saved),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = LIST_MARGIN, end = LIST_MARGIN, top = 20.dp, bottom = 4.dp).semantics { heading() },
+                        Modifier.padding(start = LIST_MARGIN, end = LIST_MARGIN, top = 20.dp, bottom = 4.dp),
+                        MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 items(saved, key = { "saved:" + it.id }) { playlist ->
@@ -195,11 +186,7 @@ fun PlaylistScreen(
     LaunchedEffect(page.gone) { if (page.gone) onBack() }
 
     Column(modifier) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.navigate_back), tint = MaterialTheme.colorScheme.onSurface)
-            }
-            Text(playlist?.name.orEmpty(), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        PageHeader(playlist?.name.orEmpty(), onBack) {
             Box {
                 IconButton(onClick = { on(PlaylistPage.Event.MenuTapped) }) {
                     Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.video_more), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -210,7 +197,6 @@ fun PlaylistScreen(
                 }
             }
         }
-        HorizontalDivider()
         val queue = entries.map { player.queueItem(it.video) }
         if (loaded != null) Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
