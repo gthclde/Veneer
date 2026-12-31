@@ -437,7 +437,8 @@ private fun <T> ChoiceRow(
             onDismissRequest = { open = false },
             title = { Text(label) },
             text = {
-                Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
+                val scroll = rememberScrollState()
+                Column(Modifier.selectableGroup().scrollHints(scroll).verticalScroll(scroll)) {
                     options.forEach { option ->
                         Row(
                             Modifier.fillMaxWidth()

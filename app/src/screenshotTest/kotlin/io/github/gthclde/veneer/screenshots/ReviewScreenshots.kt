@@ -245,6 +245,30 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         capture(dir, "16_add_to_playlist")
     }
 
+    /** More playlists than fit: the list shows that it goes on, at the top and in the middle. */
+    @Test fun addToPlaylistMany() {
+        val world = world()
+        runBlocking { (1..12).forEach { world.playlists.createWith("Playlist $it", listOf(world.playing)) } }
+        play(world)
+        show(world)
+        compose.onNodeWithContentDescription(text(R.string.playlist_add_to)).performClick()
+        settle()
+        capture(dir, "69_add_to_playlist_many")
+        compose.onNodeWithText("Playlist 11").performTouchInput { swipeUp(startY = 0f, endY = -400f) }
+        settle()
+        capture(dir, "70_add_to_playlist_scrolled")
+    }
+
+    /** A choice in the settings with more options than fit. */
+    @Test fun settingsLanguages() {
+        home()
+        compose.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
+        settle()
+        compose.onNodeWithText(text(R.string.settings_audio_language)).performScrollTo().performClick()
+        settle()
+        capture(dir, "71_settings_languages")
+    }
+
     @Test fun remotePlaylist() {
         home(fixtures = true)
         compose.onNodeWithText(text(R.string.tab_playlists)).performClick()
