@@ -35,7 +35,7 @@
     <string name="player_showing_page">Die YouTube-Seite wird angezeigt, weil das Video nicht gestartet ist.</string>
     <string name="player_back_to_player">Zurück zum Player</string>
     <string name="blocked_age">Dieses Video hat eine Altersbeschränkung. YouTube spielt es nur mit einem angemeldeten Konto mit bestätigtem Alter ab. Eine Anmeldung ist in Veneer nicht möglich.</string>
-    <string name="blocked_bot">YouTube verlangt eine Bestätigung, dass du kein Bot bist. Dies ist nur mit einer Anmeldung möglich. Bitte versuche es später erneut.</string>
+    <string name="blocked_bot">YouTube verlangt eine Bestätigung, dass Sie kein Bot sind. Dies ist nur mit einer Anmeldung möglich. Bitte versuchen Sie es später erneut.</string>
     <string name="blocked_sign_in">YouTube spielt dieses Video nur mit einem angemeldeten Konto ab.</string>
     <string name="blocked_unavailable">Dieses Video kann nicht abgespielt werden.</string>
     <string name="blocked_reason">YouTube meldet: %1$s</string>
@@ -44,7 +44,7 @@
     <string name="player_subtitles_off">Aus</string>
     <string name="player_quality_auto">Auto</string>
     <string name="player_quality_auto_note">YouTube wählt die Qualität automatisch, höchstens jedoch die hier ausgewählte.</string>
-    <string name="player_quality_mobile_note">Du verwendest mobile Daten. Die Auswahl gilt nur für mobile Daten.</string>
+    <string name="player_quality_mobile_note">Sie verwenden mobile Daten. Die Auswahl gilt nur für mobile Daten.</string>
     <string name="player_quality_lowered">Aktuelle Qualität: %1$s. YouTube reduziert die Qualität automatisch, zum Beispiel wenn Bilder ausgelassen werden.</string>
     <string name="player_fullscreen">Vollbild</string>
     <string name="player_exit_fullscreen">Vollbild beenden</string>
@@ -83,7 +83,7 @@
 
     <!-- Tabs, Feed und Abos -->
     <string name="tab_subscriptions">Abos</string>
-    <string name="feed_empty_no_subscriptions">Dein Feed zeigt die neuesten Videos der Kanäle, die du abonniert hast. Suche einen Kanal und tippe auf Abonnieren, oder importiere eine Sicherung aus Veneer oder NewPipe oder deine Abos aus Google Takeout.</string>
+    <string name="feed_empty_no_subscriptions">Ihr Feed zeigt die neuesten Videos der Kanäle, die Sie abonniert haben. Suchen Sie einen Kanal und tippen Sie auf „Abonnieren“, oder importieren Sie eine Sicherung aus Veneer oder NewPipe oder Ihre Abos aus Google Takeout.</string>
     <string name="feed_show_shorts">Shorts anzeigen</string>
     <string name="feed_up_to_date">Der Feed wurde vor weniger als einer Minute aktualisiert</string>
     <string name="feed_shorts_empty">Noch keine Shorts. Zum Aktualisieren nach unten ziehen.</string>
@@ -93,8 +93,8 @@
     <string name="video_enqueue">Zur Warteschlange hinzufügen</string>
     <string name="subscribe">Abonnieren</string>
     <string name="subscribed">Abonniert</string>
-    <string name="channel_resolve_failed">Der Kanal konnte nicht geöffnet werden. Prüfe den Link und deine Internetverbindung.</string>
-    <string name="subscriptions_empty">Noch keine Abos. Suche einen Kanal und tippe auf seiner Seite auf Abonnieren, oder importiere eine Sicherung aus Veneer oder NewPipe oder deine Abos aus Google Takeout.</string>
+    <string name="channel_resolve_failed">Der Kanal konnte nicht geöffnet werden. Prüfen Sie den Link und Ihre Internetverbindung.</string>
+    <string name="subscriptions_empty">Noch keine Abos. Suchen Sie einen Kanal und tippen Sie auf dessen Seite auf „Abonnieren“, oder importieren Sie eine Sicherung aus Veneer oder NewPipe oder Ihre Abos aus Google Takeout.</string>
     <string name="unsubscribe">Abo beenden</string>
     <string name="unsubscribe_confirm">Abo von %1$s beenden?</string>
     <string name="unsubscribe_confirm_unnamed">Abo dieses Kanals beenden?</string>
@@ -113,7 +113,7 @@
     <string name="search_remove_history">Aus dem Suchverlauf entfernen</string>
     <string name="search_hide_shorts">Shorts ausblenden</string>
     <string name="search_no_results">Keine Ergebnisse.</string>
-    <string name="load_failed">Die Seite konnte nicht geladen werden. Prüfe deine Internetverbindung.</string>
+    <string name="load_failed">Die Seite konnte nicht geladen werden. Prüfen Sie Ihre Internetverbindung.</string>
     <string name="retry">Erneut versuchen</string>
     <string name="video_open_channel">Kanal öffnen</string>
     <string name="video_share">Teilen</string>
@@ -200,7 +200,7 @@
     <string name="history_off">Der Wiedergabeverlauf ist ausgeschaltet. Abgespielte Videos werden nicht gespeichert.</string>
     <string name="history_turn_on">Einschalten</string>
     <string name="history_incognito">Der Inkognitomodus ist eingeschaltet. Es wird nichts gespeichert.</string>
-    <string name="history_empty">Hier erscheinen Videos, die du abspielst.</string>
+    <string name="history_empty">Hier erscheinen Videos, die Sie abspielen.</string>
     <string name="age_just_now">gerade eben</string>
     <string name="history_watched_ago">Gesehen %1$s</string>
     <string name="history_remove">Aus dem Verlauf entfernen</string>
@@ -221,8 +221,8 @@
     <string name="playlist_delete_confirm">Die Playlist „%1$s“ löschen?</string>
     <string name="playlist_play_all">Alle abspielen</string>
     <string name="playlist_shuffle">Zufällig</string>
-    <string name="playlist_empty">Diese Playlist ist leer. Füge Videos über „Zu\u00A0einer Playlist hinzufügen“ im Menü eines Videos hinzu.</string>
-    <string name="playlists_empty">Noch keine Playlists. Erstelle hier eine oder nutze „Zu\u00A0einer Playlist hinzufügen“ im Menü eines Videos.</string>
+    <string name="playlist_empty">Diese Playlist ist leer. Fügen Sie Videos über „Zu\u00A0einer Playlist hinzufügen“ im Menü eines Videos hinzu.</string>
+    <string name="playlists_empty">Noch keine Playlists. Erstellen Sie hier eine oder verwenden Sie „Zu\u00A0einer Playlist hinzufügen“ im Menü eines Videos.</string>
     <string name="playlist_move_up">Nach oben</string>
     <string name="playlist_move_down">Nach unten</string>
     <string name="playlist_drag">Ziehen zum Verschieben</string>
@@ -253,7 +253,7 @@
     <!-- Privacy -->
     <string name="settings_privacy">Verlauf und Datenschutz</string>
     <string name="settings_incognito">Inkognito</string>
-    <string name="settings_incognito_hint">Verlauf, Wiedergabepositionen und Suchen werden nicht gespeichert, bis du die Funktion ausschaltest oder die App neu startest.</string>
+    <string name="settings_incognito_hint">Verlauf, Wiedergabepositionen und Suchen werden nicht gespeichert, bis Sie die Funktion ausschalten oder die App neu starten.</string>
     <string name="settings_watch_history">Wiedergabeverlauf</string>
     <string name="settings_resume">An letzter Position fortsetzen</string>
     <string name="settings_search_history">Suchverlauf</string>
@@ -266,7 +266,7 @@
 
     <!-- Settings: playback, search, language -->
     <string name="settings_tab_order">Start-Tab und Reihenfolge der Tabs</string>
-    <string name="settings_tab_order_hint">Die App startet mit dem ersten Tab. Um die Reihenfolge zu ändern, ziehe einen Tab hier am Griff oder halte ihn auf der Startseite gedrückt und verschiebe ihn.</string>
+    <string name="settings_tab_order_hint">Die App startet mit dem ersten Tab. Um die Reihenfolge zu ändern, ziehen Sie einen Tab hier am Griff oder halten Sie ihn auf der Startseite gedrückt und verschieben Sie ihn.</string>
     <string name="settings_start_tab">Start-Tab</string>
     <string name="settings_app_language">App-Sprache</string>
     <string name="settings_playback">Wiedergabe</string>
@@ -287,16 +287,16 @@
     <string name="settings_mobile_quality">Höchste Videoqualität bei mobilen Daten</string>
     <string name="settings_quality_background">Videoqualität im Hintergrund reduzieren</string>
     <string name="settings_stay_paused">Nach Spracheingabe und Anrufen pausiert bleiben</string>
-    <string name="settings_stay_paused_hint">Einige Autos und Headsets senden einen Wiedergabebefehl, wenn eine Spracheingabe oder ein Anruf endet, auch wenn du das Video zuvor pausiert hattest. Ist diese Einstellung eingeschaltet, werden solche Befehle während der Unterbrechung und 10 Sekunden danach ignoriert, sofern das Video bereits pausiert war. Die Steuerung in der App, in der Benachrichtigung und auf dem Sperrbildschirm ist davon nicht betroffen.</string>
+    <string name="settings_stay_paused_hint">Einige Autos und Headsets senden einen Wiedergabebefehl, wenn eine Spracheingabe oder ein Anruf endet, auch wenn Sie das Video zuvor pausiert hatten. Ist diese Einstellung eingeschaltet, werden solche Befehle während der Unterbrechung und 10 Sekunden danach ignoriert, sofern das Video bereits pausiert war. Die Steuerung in der App, in der Benachrichtigung und auf dem Sperrbildschirm ist davon nicht betroffen.</string>
     <string name="settings_quality_background_hint">Gilt, sobald die App 30 Sekunden im Hintergrund ist. Spart Daten und Akkuleistung. Die Tonqualität bleibt unverändert.</string>
     <string name="settings_mobile_quality_hint">Gilt für kostenpflichtige Verbindungen und spart Daten.</string>
     <string name="settings_search">Suche</string>
     <string name="settings_remote_suggestions">Vorschläge von YouTube</string>
-    <string name="settings_remote_suggestions_hint">Deine Eingabe wird während des Tippens an YouTube gesendet. Vorschläge aus deinem Suchverlauf werden immer angezeigt.</string>
+    <string name="settings_remote_suggestions_hint">Ihre Eingabe wird während des Tippens an YouTube gesendet. Vorschläge aus Ihrem Suchverlauf werden immer angezeigt.</string>
 
     <!-- Import -->
     <!-- Settings section with Import and Export (issue #28). -->
-    <string name="settings_your_data">Deine Daten</string>
+    <string name="settings_your_data">Ihre Daten</string>
     <!-- Settings row, and button on the empty start pages; the hint lists the files it can read. -->
     <string name="settings_import">Importieren</string>
     <string name="settings_import_hint">Veneer-Sicherung (ZIP), NewPipe-Sicherung (ZIP), NewPipe-Abos (JSON) oder Google-Takeout-Abos (CSV oder ZIP).</string>
@@ -304,22 +304,22 @@
     <string name="settings_export_hint">Abos, Playlists, Verlauf und Einstellungen in einer ZIP-Datei.</string>
     <string name="export_writing">Wird exportiert …</string>
     <string name="export_done">Export abgeschlossen</string>
-    <string name="export_note">Die Datei enthält auch deine Einstellungen. Sie ist nicht verschlüsselt: Jede Person mit Zugriff auf die Datei kann deinen Wiedergabe- und Suchverlauf lesen.</string>
+    <string name="export_note">Die Datei enthält auch Ihre Einstellungen. Sie ist nicht verschlüsselt: Jede Person mit Zugriff auf die Datei kann Ihren Wiedergabe- und Suchverlauf lesen.</string>
     <string name="export_failed">Export fehlgeschlagen. Es wurde keine Sicherung gespeichert.</string>
     <string name="import_reading">Datei wird gelesen …</string>
     <string name="import_writing">Wird importiert …</string>
     <string name="import_found_backup">NewPipe-Sicherung</string>
     <string name="import_found_newpipe_subscriptions">NewPipe-Abos</string>
     <string name="import_found_takeout">Google-Takeout-Abos</string>
-    <string name="import_merge_note">Die Daten werden mit deinen vorhandenen Daten zusammengeführt. Es wird nichts ersetzt oder entfernt, und ein erneuter Import derselben Datei erzeugt keine Duplikate.</string>
+    <string name="import_merge_note">Die Daten werden mit Ihren vorhandenen Daten zusammengeführt. Es wird nichts ersetzt oder entfernt, und ein erneuter Import derselben Datei erzeugt keine Duplikate.</string>
     <string name="import_do">Importieren</string>
     <string name="import_done">Import abgeschlossen</string>
     <string name="import_close">Schließen</string>
-    <string name="import_unreadable">Diese Datei konnte nicht gelesen werden. Wähle eine Veneer- oder NewPipe-Sicherung (ZIP), einen NewPipe-Abo-Export (JSON) oder Google-Takeout-Abos (CSV oder ZIP).</string>
-    <string name="import_newer_version">Diese Sicherung stammt von einer neueren Version von Veneer. Aktualisiere die App und importiere sie dann erneut.</string>
+    <string name="import_unreadable">Diese Datei konnte nicht gelesen werden. Wählen Sie eine Veneer- oder NewPipe-Sicherung (ZIP), einen NewPipe-Abo-Export (JSON) oder Google-Takeout-Abos (CSV oder ZIP).</string>
+    <string name="import_newer_version">Diese Sicherung stammt von einer neueren Version von Veneer. Aktualisieren Sie die App und importieren Sie die Sicherung dann erneut.</string>
     <string name="import_found_veneer">Veneer-Sicherung</string>
     <string name="import_use_settings">Einstellungen aus der Sicherung übernehmen</string>
-    <string name="import_use_settings_hint">Ersetzt deine aktuellen Einstellungen, ausgenommen die Kompatibilitäts-Updates.</string>
+    <string name="import_use_settings_hint">Ersetzt Ihre aktuellen Einstellungen, ausgenommen die Kompatibilitäts-Updates.</string>
     <plurals name="import_unreadable_entries">
         <item quantity="one">%1$d Eintrag konnte nicht gelesen werden und wird übersprungen.</item>
         <item quantity="other">%1$d Einträge konnten nicht gelesen werden und werden übersprungen.</item>
@@ -393,7 +393,7 @@
     <string name="channel_tab_empty">Keine Inhalte verfügbar.</string>
     <string name="feed_live_now">Jetzt live</string>
     <string name="feed_streams_tab">Streams</string>
-    <string name="feed_streams_empty">Keine laufenden oder geplanten Streams deiner Abos.</string>
+    <string name="feed_streams_empty">Keine laufenden oder geplanten Streams Ihrer Abos.</string>
     <string name="feed_show_streams">Streams-Tab anzeigen</string>
     <string name="video_upcoming">Geplant</string>
     <string name="stream_starts">Beginnt %1$s</string>
@@ -418,17 +418,17 @@
     <string name="settings_adapter_result_installed">neue Version installiert</string>
     <string name="settings_adapter_result_none">kein Update veröffentlicht</string>
     <string name="settings_adapter_result_rejected">Update abgelehnt (Sicherheitsprüfung nicht bestanden)</string>
-    <string name="settings_adapter_result_failed">fehlgeschlagen. Überprüfe deine Internetverbindung.</string>
+    <string name="settings_adapter_result_failed">fehlgeschlagen. Überprüfen Sie Ihre Internetverbindung.</string>
     <string name="settings_adapter_check_now">Jetzt prüfen</string>
     <string name="settings_adapter_confirm_title">Kompatibilitäts-Updates einschalten?</string>
-    <string name="settings_adapter_confirm_text">Veneer prüft einmal täglich die Releases von github.com/gthclde/Veneer auf einen neueren YouTube-Adapter und verwendet ihn für die nächsten Videos. Der Adapter ist das Skript, das den Player von YouTube auf der Seite erkennt und steuert. Er ist vom Entwickler von Veneer signiert, wird vor der Verwendung geprüft und nur mit kompatiblen App-Versionen verwendet. Dieser Code wurde nicht von F-Droid oder dem App-Store geprüft, aus dem du Veneer installiert hast. Du kannst die Funktion jederzeit ausschalten. Danach wird wieder der eingebaute Adapter verwendet.</string>
+    <string name="settings_adapter_confirm_text">Veneer prüft einmal täglich die Releases von github.com/gthclde/Veneer auf einen neueren YouTube-Adapter und verwendet ihn für die nächsten Videos. Der Adapter ist das Skript, das den Player von YouTube auf der Seite erkennt und steuert. Er ist vom Entwickler von Veneer signiert, wird vor der Verwendung geprüft und nur mit kompatiblen App-Versionen verwendet. Dieser Code wurde nicht von F-Droid oder dem App-Store geprüft, aus dem Sie Veneer installiert haben. Sie können die Funktion jederzeit ausschalten. Danach wird wieder der eingebaute Adapter verwendet.</string>
     <string name="settings_adapter_confirm_on">Einschalten</string>
     <string name="player_go_live">Zur Live-Position springen</string>
     <string name="settings_links">Links</string>
     <string name="settings_open_links">YouTube-Links mit Veneer öffnen</string>
     <string name="settings_open_links_all">Für alle YouTube-Adressen eingeschaltet.</string>
-    <string name="settings_open_links_some">Für %1$d von %2$d YouTube-Adressen eingeschaltet. Um die übrigen hinzuzufügen, tippe hier und wähle „Link hinzufügen“.</string>
-    <string name="settings_open_links_off">Ausgeschaltet. Tippe zum Einschalten hier, wähle „Link hinzufügen“ und dann die YouTube-Adressen aus. Öffnet bereits eine andere App, zum Beispiel NewPipe, eine Adresse, schalte sie zuerst dort aus.</string>
+    <string name="settings_open_links_some">Für %1$d von %2$d YouTube-Adressen eingeschaltet. Um die übrigen hinzuzufügen, tippen Sie hier und wählen Sie „Link hinzufügen“.</string>
+    <string name="settings_open_links_off">Ausgeschaltet. Tippen Sie zum Einschalten hier, wählen Sie „Link hinzufügen“ und dann die YouTube-Adressen aus. Wenn bereits eine andere App, zum Beispiel NewPipe, eine Adresse öffnet, schalten Sie die Adresse zuerst dort aus.</string>
     <string name="playlists_own">Eigene Playlists</string>
     <string name="playlists_saved">Gemerkte YouTube-Playlists</string>
     <string name="playlist_save">Playlist merken</string>
