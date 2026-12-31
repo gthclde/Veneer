@@ -1,5 +1,8 @@
 package io.github.gthclde.veneer.ui
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -82,7 +85,12 @@ fun PlaylistsScreen(
         // With no playlist yet, the button is part of the empty state below.
         if (!nothing) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f))
+                if (items.isEmpty()) Spacer(Modifier.weight(1f)) else Text(
+                    stringResource(R.string.playlists_own),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
                 OutlinedButton(onClick = { naming = true }) { Text(stringResource(R.string.playlist_new)) }
             }
         }
@@ -97,7 +105,7 @@ fun PlaylistsScreen(
         LazyColumn(Modifier.weight(1f).fadingTop(homeListState), state = homeListState) {
             items(items, key = { it.id }) { playlist ->
                 Row(
-                    Modifier.fillMaxWidth().clickable { onOpen(playlist.id) }.padding(horizontal = 12.dp, vertical = 6.dp),
+                    Modifier.fillMaxWidth().clickable { onOpen(playlist.id) }.padding(horizontal = LIST_MARGIN, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.width(160.dp).aspectRatio(16f / 9f).background(Color.Black)) {
@@ -106,7 +114,7 @@ fun PlaylistsScreen(
                         }
                     }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(playlist.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(playlist.name, style = ListTitleStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
                             pluralStringResource(R.plurals.playlist_count, playlist.itemCount, playlist.itemCount),
                             style = MaterialTheme.typography.bodySmall,
@@ -121,12 +129,12 @@ fun PlaylistsScreen(
                         stringResource(R.string.playlists_saved),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp),
+                        modifier = Modifier.padding(start = LIST_MARGIN, end = LIST_MARGIN, top = 20.dp, bottom = 4.dp).semantics { heading() },
                     )
                 }
                 items(saved, key = { "saved:" + it.id }) { playlist ->
                     Row(
-                        Modifier.fillMaxWidth().clickable { onOpenRemote(playlist.id, playlist.name) }.padding(horizontal = 12.dp, vertical = 6.dp),
+                        Modifier.fillMaxWidth().clickable { onOpenRemote(playlist.id, playlist.name) }.padding(horizontal = LIST_MARGIN, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(Modifier.width(160.dp).aspectRatio(16f / 9f).background(Color.Black)) {
@@ -135,7 +143,7 @@ fun PlaylistsScreen(
                             }
                         }
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text(playlist.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(playlist.name, style = ListTitleStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             val count = playlist.itemCount?.let { pluralStringResource(R.plurals.playlist_count, it, it) }
                             val details = listOfNotNull(playlist.channelName, count).joinToString(" · ")
                             if (details.isNotEmpty()) {
@@ -266,7 +274,7 @@ fun PlaylistScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
-                        Modifier.width(36.dp).height(72.dp)
+                        Modifier.width(48.dp).height(72.dp)
                             .pointerInput(entry.itemId) {
                                 detectDragGestures(
                                     onDragStart = {
@@ -307,6 +315,8 @@ fun PlaylistScreen(
                                 .takeIf { entry.position < last },
                             RowAction(stringResource(R.string.playlist_remove)) { scope.launch { playlists.removeItem(playlistId, entry.itemId) } },
                         ),
+                        metaLine = feedFacts(video),
+                        startMargin = 0.dp,
                         modifier = Modifier.weight(1f),
                     )
                 }

@@ -252,7 +252,7 @@ private fun ChannelContent(
         }
         if (tabs.size > 1) {
             item(key = "tabs") {
-                Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 8.dp)) {
+                Row(Modifier.fillMaxWidth().padding(start = LIST_MARGIN, top = 8.dp)) {
                     tabs.forEachIndexed { i, t ->
                         FilterChip(
                             selected = t == tab,

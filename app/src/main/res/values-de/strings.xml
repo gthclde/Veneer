@@ -228,6 +228,10 @@
     <string name="playlist_drag">Ziehen zum Verschieben</string>
     <string name="playlist_remove">Aus der Playlist entfernen</string>
     <string name="queue_save">Als Playlist speichern</string>
+    <plurals name="channel_subscribers">
+        <item quantity="one">%1$s Abonnent</item>
+        <item quantity="other">%1$s Abonnenten</item>
+    </plurals>
     <plurals name="video_views">
         <item quantity="one">%1$s Aufruf</item>
         <item quantity="other">%1$s Aufrufe</item>
@@ -425,6 +429,7 @@
     <string name="settings_open_links_all">An für alle YouTube-Adressen.</string>
     <string name="settings_open_links_some">An für %1$d von %2$d YouTube-Adressen. Tippen, dann „Link hinzufügen“, um die übrigen hinzuzufügen.</string>
     <string name="settings_open_links_off">Aus. Tippen, dann „Link hinzufügen“ und die YouTube-Adressen auswählen. Eine Adresse, die schon eine andere App (etwa NewPipe) öffnet, muss dort zuerst ausgeschaltet werden.</string>
+    <string name="playlists_own">Eigene Playlists</string>
     <string name="playlists_saved">Von YouTube gemerkt</string>
     <string name="playlist_save">Playlist merken</string>
     <string name="playlist_unsave">Nicht mehr merken</string>

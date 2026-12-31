@@ -125,7 +125,7 @@ fun PlaylistPickerDialog(picker: PlaylistPicker, playlists: PlaylistRepository) 
                                 }.padding(vertical = 12.dp),
                             ) {
                                 // The dialog's own text colour is the dimmed one: choices looked switched off (issue #60).
-                                Text(playlist.name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                                Text(playlist.name, style = ListTitleStyle, color = MaterialTheme.colorScheme.onSurface)
                                 Text(
                                     pluralStringResource(R.plurals.playlist_count, playlist.itemCount, playlist.itemCount),
                                     style = MaterialTheme.typography.bodySmall,

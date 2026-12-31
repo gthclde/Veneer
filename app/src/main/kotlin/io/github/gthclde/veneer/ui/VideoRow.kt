@@ -46,6 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -83,6 +84,8 @@ fun VideoRow(
     watched: Boolean = false,
     dimmed: Boolean = false,
     actions: List<RowAction> = emptyList(),
+    /** Less where something stands before the picture, such as a playlist's handles. */
+    startMargin: Dp = LIST_MARGIN,
 ) {
     var menu by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -142,7 +145,7 @@ fun VideoRow(
                 onClickLabel = playLabel,
                 onClick = onPlay,
             )
-            .padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
+            .padding(start = startMargin, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.Top,
     ) {
         // A hidden video: only the picture is dimmed, and a label says why. Dimming the whole
@@ -250,6 +253,13 @@ fun RemoteVideo.metaLine(): String? =
 @Composable
 private fun views(text: String?): String? = text?.let { ViewerCount.parse(it)?.let { count -> compactViews(count) } ?: it }
 
+/** "25.8 million subscribers" as "25.8M subscribers", like on the channel's page; else YouTube's text. */
+@Composable
+internal fun subscribers(text: String?): String? = text?.let {
+    val count = ViewerCount.parse(it) ?: return@let it
+    pluralStringResource(R.plurals.channel_subscribers, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), compactNumber(count, oneDecimal = true))
+}
+
 /**
  * The locale numbers are written in: the language the app's texts are shown in, without the
  * device's region. With English texts and a German region, Android would write "4,9M views";
@@ -268,18 +278,27 @@ fun spokenDuration(seconds: Long): String {
     return MeasureFormat.getInstance(textLocale(), MeasureFormat.FormatWidth.WIDE).formatMeasures(*parts.toTypedArray())
 }
 
-/** "4.9M" ("4,9 Mio."): a short number, for lists. */
+/** "4.9M" ("4,9 Mio."): a short number, for lists; "26M", or "25.8M" with [oneDecimal]. */
 @Composable
-fun compactNumber(count: Long): String =
-    CompactDecimalFormat.getInstance(textLocale(), CompactDecimalFormat.CompactStyle.SHORT).format(count)
+fun compactNumber(count: Long, oneDecimal: Boolean = false): String =
+    CompactDecimalFormat.getInstance(textLocale(), CompactDecimalFormat.CompactStyle.SHORT)
+        .apply { if (oneDecimal) maximumFractionDigits = 1 }
+        .format(count)
 
 /** "4.9M views" ("4,9 Mio. Aufrufe"). */
 @Composable
 fun compactViews(count: Long): String =
     pluralStringResource(R.plurals.video_views, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), compactNumber(count))
 
-/** Video titles in lists (video rows, the queue): a step smaller than body text and a little heavier, so long titles fit. */
-internal val ListTitleStyle = TextStyle(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium)
+/** The left edge of every list and of what stands above it (issue #60). */
+internal val LIST_MARGIN = 16.dp
+
+/**
+ * The name of anything in a list: videos, playlists, channels, the queue (issue #60: channel
+ * and playlist names were larger than video titles). A step smaller than body text and a
+ * little heavier, so long titles fit.
+ */
+internal val ListTitleStyle = TextStyle(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
 
 /**
  * "184K views · 2 hours ago" on one line. When it does not fit, the parts before the last
