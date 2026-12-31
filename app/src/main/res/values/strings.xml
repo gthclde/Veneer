@@ -30,7 +30,7 @@
     <string name="player_ad">Ad</string>
     <string name="player_loading">Loading…</string>
     <string name="player_ended">End of queue</string>
-    <string name="player_offline">No connection. The video starts when you\'re back online.</string>
+    <string name="player_offline">No connection. The video starts when you’re back online.</string>
     <!-- In the mini player, where there is room for one word. -->
     <string name="player_offline_short">Offline</string>
     <string name="player_skip">Skip to next</string>
@@ -189,7 +189,7 @@
     <!-- Settings -->
     <string name="settings_title">Settings</string>
     <string name="settings_appearance">Appearance</string>
-    <string name="theme_system">As in the system</string>
+    <string name="theme_system">System default</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="settings_feed">Feed</string>
@@ -198,7 +198,7 @@
     <!-- Watched, hidden, history -->
     <string name="video_mark_watched">Mark as watched</string>
     <string name="video_mark_unwatched">Mark as unwatched</string>
-    <string name="video_hide">Hide from feed</string>
+    <string name="video_hide">Not interested</string>
     <string name="video_unhide">Show in feed again</string>
     <string name="feed_hide_watched">Hide watched videos</string>
     <string name="feed_show_hidden">Show hidden videos</string>
@@ -214,7 +214,7 @@
     <string name="history_clear">Clear watch history</string>
     <string name="history_clear_confirm">Remove all videos from the watch history? Resume positions are kept.</string>
     <string name="history_clear_do">Clear</string>
-    <string name="swipe_hide">Hide</string>
+    <string name="swipe_hide">Not interested</string>
     <string name="swipe_watched">Watched</string>
 
     <!-- Playlists -->
@@ -254,8 +254,8 @@
         <item quantity="other">%1$d videos</item>
     </plurals>
     <plurals name="playlist_added">
-        <item quantity="one">Added to %2$s.</item>
-        <item quantity="other">%1$d videos added to %2$s.</item>
+        <item quantity="one">Added to “%2$s”.</item>
+        <item quantity="other">%1$d videos added to “%2$s”.</item>
     </plurals>
 
     <!-- Privacy -->
@@ -263,7 +263,7 @@
     <string name="settings_incognito">Incognito</string>
     <string name="settings_incognito_hint">Records no history, resume positions or searches until you turn it off or restart the app.</string>
     <string name="settings_watch_history">Watch history</string>
-    <string name="settings_resume">Resume where I left off</string>
+    <string name="settings_resume">Resume where you left off</string>
     <string name="settings_search_history">Search history</string>
     <string name="settings_clear_positions">Clear resume positions</string>
     <string name="settings_clear_positions_confirm">Forget where you stopped in every video? The watch history is kept.</string>
@@ -283,12 +283,12 @@
     <string name="settings_prefer_original_hint">When a video has several audio tracks (dubs), play the one it was made in.</string>
     <string name="settings_audio_language">Preferred audio language</string>
     <string name="settings_audio_language_hint">Plays this track when a video has it.</string>
-    <string name="settings_audio_language_hint_after_original">Used when the original track cannot be told apart.</string>
+    <string name="settings_audio_language_hint_after_original">Used when Veneer can’t tell which track is the original.</string>
     <string name="settings_none">None</string>
     <string name="settings_subtitles">Subtitles</string>
     <string name="settings_subtitles_hint">Turned on for every video that has them in this language. The CC button in the player changes them for one video.</string>
     <string name="settings_subtitles_auto">Also generated subtitles</string>
-    <string name="settings_subtitles_auto_hint">Use YouTube\'s automatic subtitles when no others exist in this language.</string>
+    <string name="settings_subtitles_auto_hint">Use YouTube’s automatic subtitles when no others exist in this language.</string>
     <string name="settings_quality_auto">Automatic video quality</string>
     <string name="settings_quality_auto_hint">YouTube chooses the quality by itself, up to the highest quality set below. Off: the highest quality is always played.</string>
     <string name="settings_video_quality">Highest video quality</string>
@@ -328,7 +328,7 @@
     <string name="import_newer_version">This backup was made by a newer version of Veneer. Update the app, then import it again.</string>
     <string name="import_found_veneer">Veneer backup</string>
     <string name="import_use_settings">Use the settings from the backup</string>
-    <string name="import_use_settings_hint">Replaces your settings here, except for adapter updates.</string>
+    <string name="import_use_settings_hint">Replaces your settings here, except for YouTube compatibility updates.</string>
     <plurals name="import_unreadable_entries">
         <item quantity="one">%1$d entry could not be read and is left out.</item>
         <item quantity="other">%1$d entries could not be read and are left out.</item>
@@ -348,8 +348,8 @@
         <item quantity="other">%1$d new subscriptions</item>
     </plurals>
     <plurals name="import_subscriptions_known">
-        <item quantity="one">%1$d subscription already here</item>
-        <item quantity="other">%1$d subscriptions already here</item>
+        <item quantity="one">%1$d already subscribed</item>
+        <item quantity="other">%1$d already subscribed</item>
     </plurals>
     <plurals name="import_history">
         <item quantity="one">%1$d watch history entry</item>
@@ -399,7 +399,7 @@
     <string name="live_sort_newest">Newest</string>
     <string name="live_sort_fewest">Fewest viewers</string>
     <string name="live_sort_oldest">Oldest</string>
-    <string name="channel_tab_empty">Nothing here.</string>
+    <string name="channel_tab_empty">Nothing here yet.</string>
     <string name="feed_live_now">Live now</string>
     <string name="feed_streams_tab">Streams</string>
     <string name="feed_streams_empty">No live or scheduled streams from your subscriptions.</string>
@@ -415,10 +415,10 @@
         <item quantity="other">Streams (%1$d)</item>
     </plurals>
     <string name="settings_updates">Updates</string>
-    <string name="settings_adapter_updates">Adapter updates</string>
-    <string name="settings_adapter_updates_hint">Download fixes for the part of Veneer that works with YouTube\'s pages, without waiting for an app update. Off by default.</string>
-    <string name="settings_adapter_built_in">In use: the adapter built into the app (%1$s)</string>
-    <string name="settings_adapter_downloaded">In use: a downloaded adapter (from %1$s)</string>
+    <string name="settings_adapter_updates">YouTube compatibility updates</string>
+    <string name="settings_adapter_updates_hint">Download fixes for the part of Veneer that works with YouTube’s pages, without waiting for an app update. Off by default.</string>
+    <string name="settings_adapter_built_in">In use: built-in version (%1$s)</string>
+    <string name="settings_adapter_downloaded">In use: downloaded version (from %1$s)</string>
     <string name="settings_adapter_never_checked">Not checked yet</string>
     <string name="settings_adapter_last_check">Last checked %1$s: %2$s</string>
     <string name="settings_adapter_last_check_only">Last checked %1$s</string>
@@ -429,20 +429,20 @@
     <string name="settings_adapter_result_rejected">update rejected (failed the security check)</string>
     <string name="settings_adapter_result_failed">check failed (no connection?)</string>
     <string name="settings_adapter_check_now">Check now</string>
-    <string name="settings_adapter_confirm_title">Turn on adapter updates?</string>
-    <string name="settings_adapter_confirm_text">Veneer will look for a newer YouTube adapter once a day, in the releases of github.com/gthclde/Veneer, and use it for the next videos. The adapter is the script that finds and controls YouTube\'s player in the page. It is signed by Veneer\'s developer, checked before use, and only used with an app version it fits. It is code that F-Droid or the app store you installed Veneer from has not checked. You can switch this off at any time; the built-in adapter is then used again.</string>
+    <string name="settings_adapter_confirm_title">Turn on YouTube compatibility updates?</string>
+    <string name="settings_adapter_confirm_text">Veneer will look for a newer YouTube adapter once a day, in the releases of github.com/gthclde/Veneer, and use it for the next videos. The adapter is the script that finds and controls YouTube’s player in the page. It is signed by Veneer’s developer, checked before use, and only used with an app version it fits. It is code that F-Droid or the app store you installed Veneer from has not checked. You can switch this off at any time; the built-in adapter is then used again.</string>
     <string name="settings_adapter_confirm_on">Turn on</string>
-    <string name="player_go_live">Go to the live edge</string>
+    <string name="player_go_live">Jump to live</string>
     <string name="settings_links">Links</string>
     <string name="settings_open_links">Open YouTube links with Veneer</string>
     <string name="settings_open_links_all">On for all YouTube addresses.</string>
     <string name="settings_open_links_some">On for %1$d of %2$d YouTube addresses. Tap, then “Add link” to add the others.</string>
     <string name="settings_open_links_off">Off. Tap, then “Add link” and select the YouTube addresses. An address another app (such as NewPipe) already opens must be turned off there first.</string>
     <string name="playlists_own">Your playlists</string>
-    <string name="playlists_saved">Saved from YouTube</string>
+    <string name="playlists_saved">Saved YouTube playlists</string>
     <string name="playlist_save">Save playlist</string>
     <string name="playlist_unsave">Remove from saved playlists</string>
     <string name="playlist_saved">Saved in Playlists</string>
-    <string name="playlist_loading_all">Loading the whole playlist …</string>
+    <string name="playlist_loading_all">Loading the whole playlist…</string>
     <string name="playlist_remote_empty">This playlist has no videos that can be played.</string>
 </resources>
