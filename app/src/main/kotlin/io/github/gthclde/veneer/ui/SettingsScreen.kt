@@ -1,7 +1,6 @@
 package io.github.gthclde.veneer.ui
 
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.offset
 import io.github.gthclde.veneer.player.HomeTab
 import androidx.compose.ui.input.pointer.pointerInput
@@ -50,9 +49,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
@@ -140,15 +137,9 @@ fun SettingsScreen(
     }
     val adapterUpdatesOn = page.adapterUpdatesOn
     Column(modifier) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.navigate_back), tint = MaterialTheme.colorScheme.onSurface)
-            }
-            Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.titleMedium)
-        }
-        HorizontalDivider()
+        PageHeader(stringResource(R.string.settings_title), onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            SectionTitle(R.string.settings_appearance)
+            SettingsSection(R.string.settings_appearance)
             Column(Modifier.selectableGroup()) {
                 ThemeMode.entries.forEach { mode ->
                     Row(
@@ -172,7 +163,7 @@ fun SettingsScreen(
             }
             TabOrderRow(settings)
 
-            SectionTitle(R.string.settings_playback)
+            SettingsSection(R.string.settings_playback)
             SwitchRow(stringResource(R.string.settings_prefer_original), preferOriginal, stringResource(R.string.settings_prefer_original_hint)) {
                 preferOriginal = it
                 settings.preferOriginalAudio = it
@@ -238,7 +229,7 @@ fun SettingsScreen(
                 settings.stayPausedAfterInterruption = it
             }
 
-            SectionTitle(R.string.settings_feed)
+            SettingsSection(R.string.settings_feed)
             SwitchRow(stringResource(R.string.feed_show_shorts), showShorts) {
                 showShorts = it
                 settings.showShorts = it
@@ -254,7 +245,7 @@ fun SettingsScreen(
                 settings.showStreams = it
             }
 
-            SectionTitle(R.string.settings_privacy)
+            SettingsSection(R.string.settings_privacy)
             SwitchRow(stringResource(R.string.settings_incognito), settings.incognito, stringResource(R.string.settings_incognito_hint)) {
                 settings.incognito = it
             }
@@ -277,20 +268,20 @@ fun SettingsScreen(
                 )
             }
 
-            SectionTitle(R.string.settings_your_data)
+            SettingsSection(R.string.settings_your_data)
             ClickRow(stringResource(R.string.settings_import), stringResource(R.string.settings_import_hint), onClick = onImport)
             ClickRow(stringResource(R.string.settings_export), stringResource(R.string.settings_export_hint), onClick = onExport)
 
-            SectionTitle(R.string.settings_links)
+            SettingsSection(R.string.settings_links)
             OpenLinksRow()
 
-            SectionTitle(R.string.settings_search)
+            SettingsSection(R.string.settings_search)
             SwitchRow(stringResource(R.string.settings_remote_suggestions), remoteSuggestions, stringResource(R.string.settings_remote_suggestions_hint)) {
                 remoteSuggestions = it
                 settings.remoteSuggestions = it
             }
 
-            SectionTitle(R.string.settings_updates)
+            SettingsSection(R.string.settings_updates)
             SwitchRow(stringResource(R.string.settings_adapter_updates), adapterUpdatesOn, stringResource(R.string.settings_adapter_updates_hint)) {
                 on(SettingsPage.Event.AdapterSwitch(it))
             }
@@ -322,7 +313,7 @@ fun SettingsScreen(
                 ) { Text(stringResource(R.string.settings_adapter_check_now)) }
             }
 
-            SectionTitle(R.string.settings_about)
+            SettingsSection(R.string.settings_about)
             Text(
                 stringResource(R.string.open_diagnostics),
                 modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenDiagnostics).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -372,16 +363,7 @@ private val ThemeMode.label: Int
     }
 
 @Composable
-private fun SectionTitle(text: Int) {
-    Text(
-        stringResource(text),
-        style = MaterialTheme.typography.titleSmall,
-        // Quieter than the neon, which stays for the switches (issue #61).
-        color = SectionText,
-        // A heading, so a screen reader can jump from section to section (issue #63).
-        modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp).semantics { heading() },
-    )
-}
+private fun SettingsSection(text: Int) = SectionTitle(stringResource(text), Modifier.padding(start = LIST_MARGIN, top = 20.dp, bottom = 4.dp))
 
 /** A setting that is on or off; the whole row switches it, and TalkBack hears its state (issue #62). */
 @Composable

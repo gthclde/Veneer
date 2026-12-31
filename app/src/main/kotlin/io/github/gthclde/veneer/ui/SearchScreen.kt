@@ -1,26 +1,21 @@
 package io.github.gthclde.veneer.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -40,19 +35,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import io.github.gthclde.veneer.R
 import io.github.gthclde.veneer.data.repo.HistoryRepository
 import io.github.gthclde.veneer.data.repo.SearchHistoryRepository
@@ -73,14 +65,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-
-/** Loading state of something fetched from YouTube. */
-sealed interface Load<out T> {
-    data object Idle : Load<Nothing>
-    data object Loading : Load<Nothing>
-    data class Done<T>(val value: T) : Load<T>
-    data object Failed : Load<Nothing>
-}
 
 /**
  * The search page's state. Kept outside the page so that opening a channel from the results
@@ -253,9 +237,7 @@ fun SearchScreen(
 
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.navigate_back), tint = MaterialTheme.colorScheme.onSurface)
-            }
+            BackButton(onBack)
             TextField(
                 state = model.field,
                 placeholder = { Text(stringResource(R.string.search_hint)) },
@@ -412,51 +394,5 @@ private fun ChannelRow(channel: RemoteChannel, onClick: () -> Unit) {
                 Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
             }
         }
-    }
-}
-
-/**
- * The end of a list that continues: shown means "load the next part". A spinner while it
- * loads, a retry button when it failed.
- */
-@Composable
-fun LoadMoreFooter(state: Load<Unit>, next: String?, onLoad: () -> Unit) {
-    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-        if (state == Load.Failed) {
-            Button(onClick = onLoad) { Text(stringResource(R.string.retry)) }
-        } else {
-            // Keyed on the next-page token: each loaded part brings a new one, so the footer
-            // asks again even when it stays in view (a part with only known items, for one).
-            LaunchedEffect(next) { onLoad() }
-            CircularProgressIndicator(color = Neon)
-        }
-    }
-}
-
-@Composable
-fun Avatar(url: String?, size: Int) {
-    AsyncImage(
-        model = url,
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        modifier = Modifier.size(size.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
-    )
-}
-
-@Composable
-fun Centered(modifier: Modifier, content: @Composable () -> Unit) {
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }
-}
-
-@Composable
-fun LoadFailed(modifier: Modifier, onRetry: () -> Unit, message: String = stringResource(R.string.load_failed)) {
-    Column(
-        modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(message, style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.size(12.dp))
-        Button(onClick = onRetry) { Text(stringResource(R.string.retry)) }
     }
 }

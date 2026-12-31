@@ -4,7 +4,6 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -36,7 +35,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.github.gthclde.veneer.R
@@ -114,12 +112,7 @@ fun RemotePlaylistScreen(
     }
 
     Column(modifier) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.navigate_back), tint = MaterialTheme.colorScheme.onSurface)
-            }
-            val title = loaded?.playlist?.title ?: savedEntry?.name ?: knownTitle.orEmpty()
-            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        PageHeader(loaded?.playlist?.title ?: savedEntry?.name ?: knownTitle.orEmpty(), onBack) {
             if (loaded != null && saved != null) {
                 val isSaved = savedEntry != null
                 IconButton(onClick = {
@@ -140,7 +133,6 @@ fun RemotePlaylistScreen(
                 }
             }
         }
-        HorizontalDivider()
         when {
             state.page == Load.Failed -> LoadFailed(Modifier.weight(1f), onRetry = { on(RemotePlaylistState.Event.Retry) })
             loaded == null -> Centered(Modifier.weight(1f)) { CircularProgressIndicator(color = Neon) }

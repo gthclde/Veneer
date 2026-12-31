@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -119,14 +118,7 @@ fun ChannelScreen(
     val header = state.header
 
     Column(modifier) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.navigate_back), tint = MaterialTheme.colorScheme.onSurface)
-            }
-            val title = header?.channel?.name ?: knownName.orEmpty()
-            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        }
-        HorizontalDivider()
+        PageHeader(header?.channel?.name ?: knownName.orEmpty(), onBack)
         if (header == null) {
             if (state.pages[tab] == Load.Failed) {
                 LoadFailed(Modifier.weight(1f), onRetry = { on(ChannelPageState.Event.Retry) })

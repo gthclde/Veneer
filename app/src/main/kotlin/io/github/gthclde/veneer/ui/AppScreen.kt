@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -49,12 +48,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.clearText
-import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -62,8 +55,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
@@ -153,7 +144,6 @@ import io.github.gthclde.veneer.player.PlayerState
 import io.github.gthclde.veneer.player.QueueItem
 import io.github.gthclde.veneer.player.RepeatMode
 import io.github.gthclde.veneer.player.VideoDetails
-import io.github.gthclde.veneer.player.YouTubeLinks
 import java.text.NumberFormat
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.collectLatest
@@ -1057,59 +1047,6 @@ private fun MiniBar(player: PlayerController, state: PlayerState, videoWidth: Dp
             }
         }
     }
-}
-
-@Composable
-fun SubscribeButton(
-    channelId: String,
-    channelName: String?,
-    subscriptions: SubscriptionRepository,
-    refresher: FeedRefresher,
-    avatarUrl: String? = null,
-) {
-    val subscribed by remember(channelId) { subscriptions.observeIsSubscribed(channelId) }.collectAsState(initial = false)
-    val scope = rememberCoroutineScope()
-    // Both wordings take part in the width, so the button, and what stands next to it, keeps
-    // its place when the word changes (issue #58).
-    val label: @Composable (Int) -> Unit = { shown ->
-        Box(contentAlignment = Alignment.Center) {
-            for (word in listOf(R.string.subscribe, R.string.subscribed)) {
-                if (word == shown) Text(stringResource(word), maxLines = 1)
-                else Text(stringResource(word), maxLines = 1, modifier = Modifier.alpha(0f).clearAndSetSemantics { })
-            }
-        }
-    }
-    // Ending a subscription asks first, here as in the Subscriptions list (issue #59).
-    var confirm by remember { mutableStateOf(false) }
-    if (confirm) {
-        UnsubscribeDialog(channelName, onConfirm = { scope.launch { subscriptions.unsubscribe(channelId) } }, onDismiss = { confirm = false })
-    }
-    if (subscribed) {
-        OutlinedButton(onClick = { confirm = true }) { label(R.string.subscribed) }
-    } else {
-        Button(onClick = {
-            scope.launch {
-                subscriptions.subscribe(channelId, channelName ?: channelId, avatarUrl)
-                refresher.startChannel(channelId)
-            }
-        }) { label(R.string.subscribe) }
-    }
-}
-
-/** Asks before a subscription ends; [channelName] is null where only the id is known. */
-@Composable
-fun UnsubscribeDialog(channelName: String?, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        text = {
-            Text(
-                if (channelName != null) stringResource(R.string.unsubscribe_confirm, channelName)
-                else stringResource(R.string.unsubscribe_confirm_unnamed),
-            )
-        },
-        confirmButton = { TextButton(onClick = { onConfirm(); onDismiss() }) { Text(stringResource(R.string.unsubscribe)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
 }
 
 /** The pages under the player: home (feed, subscriptions), search and channels. */
