@@ -1,6 +1,8 @@
 package io.github.gthclde.veneer.ui
 
 import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.CheckboxColors
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.SwitchColors
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.LocalContentColor
@@ -58,6 +60,10 @@ val NeonText: Color
 val MetaText: Color
     @Composable @ReadOnlyComposable
     get() = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = LocalBrand.current.metaAlpha)
+
+/** Checkboxes in the brand colour. */
+@Composable
+fun veneerCheckboxColors(): CheckboxColors = CheckboxDefaults.colors(checkedColor = Neon, checkmarkColor = Color.Black)
 
 /**
  * Switches in the brand colour. Off, the outline and the knob take the grey of secondary

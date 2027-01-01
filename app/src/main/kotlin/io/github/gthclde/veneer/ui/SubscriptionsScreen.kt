@@ -1,6 +1,5 @@
 package io.github.gthclde.veneer.ui
 
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.fadeOut
@@ -154,7 +153,7 @@ fun SubscriptionsScreen(
                     Checkbox(
                         checked = isSelected,
                         onCheckedChange = null,
-                        colors = CheckboxDefaults.colors(checkedColor = Neon, checkmarkColor = Color.Black),
+                        colors = veneerCheckboxColors(),
                         modifier = Modifier.padding(end = 16.dp),
                     )
                 }

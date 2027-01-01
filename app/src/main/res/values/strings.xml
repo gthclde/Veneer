@@ -210,12 +210,16 @@
     <string name="history_empty">Videos you play appear here.</string>
     <string name="age_just_now">just now</string>
     <string name="history_watched_ago">Watched %1$s</string>
+    <string name="history_watched_now">Watched just now</string>
     <string name="history_remove">Remove from history</string>
     <string name="history_clear">Clear watch history</string>
     <string name="history_clear_confirm">Remove all videos from the watch history? Resume positions are kept.</string>
     <string name="history_clear_do">Clear</string>
     <string name="swipe_hide">Not interested</string>
     <string name="swipe_watched">Watched</string>
+    <!-- Short: a swipe shows about a third of the row. -->
+    <string name="swipe_unhide">Show again</string>
+    <string name="swipe_unwatched">Not watched</string>
 
     <!-- Playlists -->
     <string name="tab_playlists" translatable="false">Playlists</string>
@@ -380,8 +384,8 @@
         <item quantity="other">%1$d playlist entries added</item>
     </plurals>
     <plurals name="import_saved_playlists">
-        <item quantity="one">%1$d bookmarked YouTube playlist</item>
-        <item quantity="other">%1$d bookmarked YouTube playlists</item>
+        <item quantity="one">%1$d saved YouTube playlist</item>
+        <item quantity="other">%1$d saved YouTube playlists</item>
     </plurals>
     <plurals name="import_searches">
         <item quantity="one">%1$d earlier search</item>

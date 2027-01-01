@@ -16,6 +16,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.gthclde.veneer.R
+import io.github.gthclde.veneer.data.backup.BackupWriter
 import io.github.gthclde.veneer.exporter.ExportController
 import io.github.gthclde.veneer.exporter.ExportState
 
@@ -66,6 +67,7 @@ private val EXPORT_LINES = listOf(
     "subscriptions" to R.plurals.import_subscriptions,
     "watch_history" to R.plurals.import_history,
     "playback_positions" to R.plurals.import_positions,
+    BackupWriter.WATCHED to R.plurals.import_watched,
     "playlists" to R.plurals.import_playlists,
     "saved_playlists" to R.plurals.import_saved_playlists,
     "search_history" to R.plurals.import_searches,

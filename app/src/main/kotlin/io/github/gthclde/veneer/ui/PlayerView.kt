@@ -71,6 +71,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -709,10 +710,12 @@ private fun QualityButton(
                 level?.takeIf { !auto && chosen != null && it != chosen }?.let { stringResource(R.string.player_quality_lowered, it.label) },
             )
             notes.forEach { note ->
-                DropdownMenuItem(
-                    text = { Text(note, style = MaterialTheme.typography.bodySmall) },
-                    onClick = {},
-                    enabled = false,
+                // Plain text: a disabled menu item was too faint to read (3.2:1, issue #171).
+                Text(
+                    note,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.widthIn(max = 280.dp).padding(horizontal = 12.dp, vertical = 8.dp),
                 )
             }
             ChoiceItem(autoLabel, selected = auto) { player.setQualityAuto(!auto); onOpenChange(false) }
