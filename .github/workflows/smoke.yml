@@ -1,9 +1,11 @@
 name: Nightly smoke test
 
 # Does YouTube still serve what Veneer reads? Runs the app's own request and parsing code
-# against live YouTube (app/src/test/.../smoke). A failure opens (or updates) an issue
-# labelled "smoke-test"; a run where YouTube refused GitHub's machine (bot check) is marked
-# with a warning, since it says nothing about Veneer.
+# against live YouTube (app/src/test/.../smoke). When a check fails, everything runs once more
+# on another machine: YouTube refuses single machines now and then (403, "Video unavailable"),
+# which says nothing about Veneer (issue #113). Only a second failure fails the run and opens
+# (or updates) an issue labelled "smoke-test". A run where YouTube refused GitHub's machine
+# (bot check) is marked with a warning, since it says nothing about Veneer.
 on:
   schedule:
     - cron: '17 3 * * *' # 03:17 UTC every night
@@ -28,12 +30,9 @@ jobs:
   smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    permissions:
-      contents: read
-      issues: write # open or update the smoke-test issue on failure
-    env:
-      GH_TOKEN: ${{ github.token }}
-    steps:
+    outputs:
+      result: ${{ steps.smoke.outcome }}
+    steps: &steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -52,6 +51,7 @@ jobs:
 
       - name: Smoke tests against live YouTube
         id: smoke
+        continue-on-error: ${{ github.job == 'smoke' }} # the second machine decides
         run: ./gradlew :app:testDebugUnitTest --tests 'io.github.gthclde.veneer.smoke.*' -Pveneer.smoke=true --rerun --console=plain
 
       - name: Summary
@@ -82,13 +82,30 @@ jobs:
             echo "::warning::Some smoke checks were skipped: YouTube refused GitHub's machine (bot check)."
           fi
 
+  second-machine:
+    needs: smoke
+    if: needs.smoke.outputs.result == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps: *steps
+
+  report:
+    needs: second-machine
+    if: failure() && needs.second-machine.result == 'failure' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write # open or update the smoke-test issue
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }} # no checkout here
+    steps:
       - name: Open or update the smoke-test issue
-        if: failure() && steps.smoke.outcome == 'failure' && github.event_name != 'pull_request'
         run: |
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           gh label create smoke-test --color B60205 --description "Nightly check against live YouTube failed" 2>/dev/null || true
           existing="$(gh issue list --label smoke-test --state open --json number --jq '.[0].number')"
-          body="The nightly smoke test failed on $(date -u +%Y-%m-%d): $run_url
+          body="The nightly smoke test failed on $(date -u +%Y-%m-%d), on two machines: $run_url
 
           Something YouTube serves no longer matches what Veneer reads. The run's summary lists the failed checks."
           if [[ -n "$existing" ]]; then
