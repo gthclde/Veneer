@@ -1338,6 +1338,11 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   plain text, not disabled items. The export summary counts fully watched videos like the
   import does. Playlists kept from YouTube are "saved" everywhere in English. Checkboxes share
   one colour (`veneerCheckboxColors`).
+- **2027-01-01 — The nightly smoke test asks a second machine before it reports (issue #113).**
+  Of its two nightly failures in December one was YouTube refusing a single GitHub machine. A
+  failed run now repeats on a fresh machine; only a second failure fails the run and opens an
+  issue. Nothing is hidden: a real change fails on both. Comments may have no text, as YouTube
+  lets people post a picture or GIF alone.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen
