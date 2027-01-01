@@ -4,6 +4,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -188,9 +189,29 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         play(world, withComments = true)
         show(world)
         compose.onNodeWithText(text(R.string.comments_title)).performClick()
-        compose.waitUntil(5_000) { compose.onAllNodes(hasText(text(R.string.comments_sort_newest))).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("@SanDiegoZoo")).fetchSemanticsNodes().isNotEmpty() }
         compose.mainClock.advanceTimeBy(1_000)
         capture(dir, "09_comments")
+    }
+
+    /** GIFs below and instead of a comment's text, and one shown large (issue #174). */
+    @Test fun commentGifs() {
+        SampleAnswers.gifComments = true
+        try {
+            val world = world(fixtures = true)
+            play(world, withComments = true)
+            show(world)
+            compose.onNodeWithText(text(R.string.comments_title)).performClick()
+            val gif = hasContentDescription(text(R.string.comments_gif), substring = true)
+            compose.waitUntil(5_000) { compose.onAllNodes(gif, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            compose.mainClock.advanceTimeBy(1_000)
+            capture(dir, "72_comment_gifs")
+            compose.onAllNodes(gif).onFirst().performClick()
+            compose.mainClock.advanceTimeBy(1_000)
+            capture(dir, "73_comment_gif_large")
+        } finally {
+            SampleAnswers.gifComments = false
+        }
     }
 
     @Test @Config(qualifiers = "+land") fun landscape() {

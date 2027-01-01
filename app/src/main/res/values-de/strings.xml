@@ -127,6 +127,9 @@
     <string name="comments_sort_top">Top</string>
     <string name="comments_sort_newest">Neueste</string>
     <string name="comments_copy">Kommentar kopieren</string>
+    <string name="comments_gif_enlarge">Vergrößern</string>
+    <string name="comments_gif_close">Schließen</string>
+    <string name="comments_gif_failed">GIF nicht verfügbar</string>
     <string name="comments_pinned">Angepinnt</string>
     <string name="comments_hearted">Vom Kanal mit einem Herz markiert</string>
     <string name="comments_hide_replies">Antworten ausblenden</string>

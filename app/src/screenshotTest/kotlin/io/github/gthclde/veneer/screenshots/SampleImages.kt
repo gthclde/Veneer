@@ -36,8 +36,8 @@ object SampleImages {
         // Spread out: similar addresses get far-apart colours.
         val seed = abs((url.hashCode().toLong() * 2_654_435_761L).toInt() ushr 3)
         val hue = (seed % 12) * 30f + 8f
-        val w = 640
-        val h = 360
+        // A GIF in a comment says its size, as it need not be 16:9.
+        val (w, h) = Regex("""/(\d+)x(\d+)_""").find(url)?.destructured?.let { (w, h) -> w.toInt() to h.toInt() } ?: (640 to 360)
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)

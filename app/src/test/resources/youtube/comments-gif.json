@@ -1,0 +1,276 @@
+{
+ "onResponseReceivedEndpoints": [
+  {
+   "reloadContinuationItemsCommand": {
+    "targetId": "comments-section",
+    "continuationItems": [
+     {
+      "commentThreadRenderer": {
+       "commentViewModel": {
+        "commentViewModel": {
+         "commentId": "g1",
+         "commentKey": "c-g1",
+         "commentSurfaceKey": "s-g1",
+         "toolbarStateKey": "t-g1"
+        }
+       }
+      }
+     },
+     {
+      "commentThreadRenderer": {
+       "commentViewModel": {
+        "commentViewModel": {
+         "commentId": "g2",
+         "commentKey": "c-g2",
+         "commentSurfaceKey": "s-g2",
+         "toolbarStateKey": "t-g2"
+        }
+       }
+      }
+     },
+     {
+      "commentThreadRenderer": {
+       "commentViewModel": {
+        "commentViewModel": {
+         "commentId": "g3",
+         "commentKey": "c-g3",
+         "commentSurfaceKey": "s-g3",
+         "toolbarStateKey": "t-g3"
+        }
+       }
+      }
+     },
+     {
+      "commentThreadRenderer": {
+       "commentViewModel": {
+        "commentViewModel": {
+         "commentId": "g4",
+         "commentKey": "c-g4",
+         "commentSurfaceKey": "s-g4",
+         "toolbarStateKey": "t-g4"
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "frameworkUpdates": {
+  "entityBatchUpdate": {
+   "mutations": [
+    {
+     "entityKey": "c-g1",
+     "payload": {
+      "commentEntityPayload": {
+       "key": "c-g1",
+       "properties": {
+        "commentId": "g1",
+        "content": {
+         "content": ""
+        },
+        "publishedTime": "2 days ago"
+       },
+       "author": {
+        "channelId": "UCsampleg1",
+        "displayName": "@trailmix",
+        "avatarThumbnailUrl": "https://yt3.ggpht.com/sample-g1",
+        "isVerified": false,
+        "isCreator": false
+       },
+       "toolbar": {
+        "likeCountNotliked": "140",
+        "replyCount": "0"
+       }
+      }
+     }
+    },
+    {
+     "entityKey": "s-g1",
+     "payload": {
+      "commentSurfaceEntityPayload": {
+       "key": "s-g1",
+       "imageAttachmentViewModel": {
+        "commentImageAttachmentViewModel": {
+         "width": 498,
+         "height": 279,
+         "aspectRatio": 1.784946,
+         "image": {
+          "sources": [
+           {
+            "url": "https://i.ytimg.com/c_exp/g1/498x279_webp_animated_original_aspect_ratio.webp",
+            "width": 498,
+            "height": 279
+           }
+          ],
+          "contentMode": "CONTENT_MODE_SCALE_ASPECT_FIT",
+          "imageFormatHint": "IMAGE_FORMAT_ANIMATED_WEBP"
+         },
+         "externalImageId": "sampleg1",
+         "unavailableText": "GIF unavailable",
+         "rendererContext": {
+          "accessibilityContext": {
+           "label": "Comment image attachment"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    {
+     "entityKey": "c-g2",
+     "payload": {
+      "commentEntityPayload": {
+       "key": "c-g2",
+       "properties": {
+        "commentId": "g2",
+        "content": {
+         "content": "This is exactly how I felt at the end."
+        },
+        "publishedTime": "3 days ago"
+       },
+       "author": {
+        "channelId": "UCsampleg2",
+        "displayName": "@lena.codes",
+        "avatarThumbnailUrl": "https://yt3.ggpht.com/sample-g2",
+        "isVerified": false,
+        "isCreator": false
+       },
+       "toolbar": {
+        "likeCountNotliked": "110",
+        "replyCount": "0"
+       }
+      }
+     }
+    },
+    {
+     "entityKey": "s-g2",
+     "payload": {
+      "commentSurfaceEntityPayload": {
+       "key": "s-g2",
+       "imageAttachmentViewModel": {
+        "commentImageAttachmentViewModel": {
+         "width": 220,
+         "height": 220,
+         "aspectRatio": 1.0,
+         "image": {
+          "sources": [
+           {
+            "url": "https://i.ytimg.com/c_exp/g2/220x220_webp_animated_original_aspect_ratio.webp",
+            "width": 220,
+            "height": 220
+           }
+          ],
+          "contentMode": "CONTENT_MODE_SCALE_ASPECT_FIT",
+          "imageFormatHint": "IMAGE_FORMAT_ANIMATED_WEBP"
+         },
+         "externalImageId": "sampleg2",
+         "unavailableText": "GIF unavailable",
+         "rendererContext": {
+          "accessibilityContext": {
+           "label": "Comment image attachment"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    {
+     "entityKey": "c-g3",
+     "payload": {
+      "commentEntityPayload": {
+       "key": "c-g3",
+       "properties": {
+        "commentId": "g3",
+        "content": {
+         "content": "Came back after ten years and it is still great."
+        },
+        "publishedTime": "4 days ago"
+       },
+       "author": {
+        "channelId": "UCsampleg3",
+        "displayName": "@old_radio",
+        "avatarThumbnailUrl": "https://yt3.ggpht.com/sample-g3",
+        "isVerified": false,
+        "isCreator": false
+       },
+       "toolbar": {
+        "likeCountNotliked": "80",
+        "replyCount": "0"
+       }
+      }
+     }
+    },
+    {
+     "entityKey": "s-g3",
+     "payload": {
+      "commentSurfaceEntityPayload": {
+       "key": "s-g3"
+      }
+     }
+    },
+    {
+     "entityKey": "c-g4",
+     "payload": {
+      "commentEntityPayload": {
+       "key": "c-g4",
+       "properties": {
+        "commentId": "g4",
+        "content": {
+         "content": "Every single time."
+        },
+        "publishedTime": "5 days ago"
+       },
+       "author": {
+        "channelId": "UCsampleg4",
+        "displayName": "@northbound",
+        "avatarThumbnailUrl": "https://yt3.ggpht.com/sample-g4",
+        "isVerified": false,
+        "isCreator": false
+       },
+       "toolbar": {
+        "likeCountNotliked": "50",
+        "replyCount": "0"
+       }
+      }
+     }
+    },
+    {
+     "entityKey": "s-g4",
+     "payload": {
+      "commentSurfaceEntityPayload": {
+       "key": "s-g4",
+       "imageAttachmentViewModel": {
+        "commentImageAttachmentViewModel": {
+         "width": 254,
+         "height": 498,
+         "aspectRatio": 0.51004,
+         "image": {
+          "sources": [
+           {
+            "url": "https://i.ytimg.com/c_exp/g4/254x498_webp_animated_original_aspect_ratio.webp",
+            "width": 254,
+            "height": 498
+           }
+          ],
+          "contentMode": "CONTENT_MODE_SCALE_ASPECT_FIT",
+          "imageFormatHint": "IMAGE_FORMAT_ANIMATED_WEBP"
+         },
+         "externalImageId": "sampleg4",
+         "unavailableText": "GIF unavailable",
+         "rendererContext": {
+          "accessibilityContext": {
+           "label": "Comment image attachment"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   ]
+  }
+ }
+}

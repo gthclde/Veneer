@@ -33,6 +33,9 @@ data class CommentLink(val start: Int, val end: Int, val target: Target) {
     }
 }
 
+/** A GIF below a comment's text (YouTube sends animated WebP). */
+data class CommentGif(val url: String, val width: Int, val height: Int)
+
 data class Comment(
     val id: String,
     val author: String,
@@ -53,6 +56,8 @@ data class Comment(
     val pinned: Boolean,
     /** The channel owner gave it a heart. */
     val hearted: Boolean,
+    /** A comment with one may have no text. */
+    val gif: CommentGif? = null,
 )
 
 /** One answer to a comments request: comments or replies, and the token for the next part. */
@@ -129,8 +134,20 @@ object CommentParsers {
             repliesToken = null,
             pinned = vm["pinnedText"].string != null,
             hearted = heart == "TOOLBAR_HEART_STATE_HEARTED",
+            gif = vm["commentSurfaceKey"].string?.let { entities[it] }
+                ?.at("commentSurfaceEntityPayload", "imageAttachmentViewModel", "commentImageAttachmentViewModel", "image")
+                ?.let(::gif),
         )
     }
+
+    /** The largest version; none without a size, which the list needs before it is loaded. */
+    private fun gif(image: JsonElement): CommentGif? = image["sources"].array.mapNotNull { source ->
+        CommentGif(
+            url = source["url"].string?.takeIf { it.startsWith("https://") } ?: return@mapNotNull null,
+            width = source["width"].long?.toInt()?.takeIf { it > 0 } ?: return@mapNotNull null,
+            height = source["height"].long?.toInt()?.takeIf { it > 0 } ?: return@mapNotNull null,
+        )
+    }.maxByOrNull { it.width }
 
     /** The older shape, `commentRenderer`, with its text as runs that carry their own links. */
     private fun renderer(r: JsonElement): Comment? {
