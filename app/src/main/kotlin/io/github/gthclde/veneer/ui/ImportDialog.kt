@@ -151,7 +151,7 @@ private fun UseSettings(checked: Boolean, onChange: (Boolean) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Checkbox(checked = checked, onCheckedChange = null)
+        Checkbox(checked = checked, onCheckedChange = null, colors = veneerCheckboxColors())
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.import_use_settings))
             Text(

@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -46,7 +47,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -301,8 +305,9 @@ internal val LIST_MARGIN = 16.dp
 internal val ListTitleStyle = TextStyle(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
 
 /**
- * "184K views · 2 hours ago" on one line. When it does not fit, the parts before the last
- * one are shortened and the last one (the date, the more useful half) is never cut (#53).
+ * "184K views · 2 hours ago" on one line. The last part (the date, the more useful half) is
+ * never cut (#53); when the line does not fit, the parts before it are left out: a count cut
+ * to "18…" would mislead (#171).
  */
 @Composable
 private fun MetaLine(text: String, modifier: Modifier = Modifier) {
@@ -313,16 +318,22 @@ private fun MetaLine(text: String, modifier: Modifier = Modifier) {
         Text(text, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
         return
     }
-    Row(modifier) {
-        Text(
-            text.substring(0, split),
-            style = style,
-            color = color,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        Text(text.substring(split), style = style, color = color, maxLines = 1, softWrap = false)
+    val last = split + META_SEPARATOR.length
+    Layout(
+        content = {
+            Text(text.substring(0, last), style = style, color = color, maxLines = 1, softWrap = false)
+            Text(text.substring(last), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        },
+        modifier = modifier,
+    ) { (first, second), constraints ->
+        val start = first.measure(Constraints())
+        val end = second.measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val fits = start.width + second.maxIntrinsicWidth(constraints.maxHeight) <= constraints.maxWidth
+        val offset = if (fits) start.width else 0
+        layout(constraints.constrainWidth(offset + end.width), constraints.constrainHeight(maxOf(start.height, end.height))) {
+            if (fits) start.placeRelative(0, 0)
+            end.placeRelative(offset, 0)
+        }
     }
 }
 

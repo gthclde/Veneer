@@ -203,12 +203,15 @@
     <string name="history_empty">Hier erscheinen Videos, die Sie abspielen.</string>
     <string name="age_just_now">gerade eben</string>
     <string name="history_watched_ago">Gesehen %1$s</string>
+    <string name="history_watched_now">Gerade eben gesehen</string>
     <string name="history_remove">Aus dem Verlauf entfernen</string>
     <string name="history_clear">Wiedergabeverlauf löschen</string>
     <string name="history_clear_confirm">Alle Videos aus dem Wiedergabeverlauf entfernen? Wiedergabepositionen bleiben erhalten.</string>
     <string name="history_clear_do">Löschen</string>
     <string name="swipe_hide">Kein Interesse</string>
     <string name="swipe_watched">Gesehen</string>
+    <string name="swipe_unhide">Wieder anzeigen</string>
+    <string name="swipe_unwatched">Nicht gesehen</string>
 
     <!-- Playlists -->
     <string name="playlist_add_to">Zu einer Playlist hinzufügen</string>

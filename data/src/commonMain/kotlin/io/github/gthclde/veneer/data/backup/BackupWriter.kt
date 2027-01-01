@@ -20,7 +20,7 @@ import kotlinx.serialization.json.JsonPrimitive
  */
 class BackupWriter(private val db: VeneerDatabase) {
 
-    /** Returns the number of rows per table. [settings] values: Boolean, number, String or null. */
+    /** Returns the number of rows per table, and of videos watched to the end as [WATCHED]. [settings] values: Boolean, number, String or null. */
     suspend fun write(out: Appendable, appVersion: String, createdAt: Long, settings: Map<String, Any?>): Map<String, Int> {
         val counts = LinkedHashMap<String, Int>()
         db.withReadTransaction {
@@ -43,6 +43,10 @@ class BackupWriter(private val db: VeneerDatabase) {
                 out.append(']')
             }
             out.append("}}\n")
+            counts[WATCHED] = usePrepared("SELECT COUNT(*) FROM watch_history WHERE finished_at IS NOT NULL") { row ->
+                row.step()
+                row.getLong(0).toInt()
+            }
         }
         return counts
     }
@@ -82,6 +86,9 @@ class BackupWriter(private val db: VeneerDatabase) {
 
         /** Raised only when an older reader could no longer make sense of the file. */
         const val VERSION = 1
+
+        /** Beside the tables in the counts [write] returns: part of watch_history. */
+        const val WATCHED = "watched"
 
         /** Every table, in an order in which rows only refer to tables before them. */
         val TABLES = listOf(

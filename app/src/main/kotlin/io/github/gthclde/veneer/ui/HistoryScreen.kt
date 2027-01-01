@@ -105,12 +105,11 @@ fun HistoryScreen(
             items(items, key = { it.video.id }) { entry ->
                 val watched = entry.finishedAt != null
                 val video = entry.video
-                val ago = relativeAge(entry.lastWatchedAt)
                 VideoRow(
                     video = video,
                     positionMs = entry.positionMs,
                     watched = watched,
-                    metaLine = stringResource(R.string.history_watched_ago, ago),
+                    metaLine = watchedText(entry.lastWatchedAt),
                     // Opened directly, so it continues where it was left (playNow marks it).
                     onPlay = { player.playNow(listOf(player.queueItem(video))) },
                     onPlayNext = { player.playNext(listOf(player.queueItem(video))) },
@@ -153,3 +152,12 @@ private fun NotRecording(@StringRes text: Int, @StringRes action: Int, alone: Bo
         }
     }
 }
+
+/** "Watched 2 hr. ago". "Just now" has its own text: German puts it first ("Gerade eben gesehen"). */
+@Composable
+private fun watchedText(epochMillis: Long): String =
+    if (ageOf(epochMillis, System.currentTimeMillis()).unit == AgeUnit.NOW) {
+        stringResource(R.string.history_watched_now)
+    } else {
+        stringResource(R.string.history_watched_ago, relativeAge(epochMillis))
+    }

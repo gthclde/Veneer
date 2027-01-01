@@ -79,6 +79,7 @@ class BackupWriterTest {
             rows.forEach { assertEquals(columns, it.keys, table) }
             assertEquals(rows.size, counts[table], table)
         }
+        assertEquals(1, counts[BackupWriter.WATCHED])
         val video = root.rows("videos").first()
         assertEquals(JsonPrimitive("Quotes \" \\ and\nnew line, 🎬 ünï"), video["title"])
         assertEquals(JsonPrimitive(6_000_000_000), video["view_count"])

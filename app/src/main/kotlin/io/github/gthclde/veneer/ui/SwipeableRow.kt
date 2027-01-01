@@ -72,9 +72,9 @@ fun SwipeableRow(
         if (drag != 0f) {
             val toEnd = drag > 0
             val label = if (toEnd) {
-                stringResource(if (watched) R.string.video_mark_unwatched else R.string.swipe_watched)
+                stringResource(if (watched) R.string.swipe_unwatched else R.string.swipe_watched)
             } else {
-                stringResource(if (hidden) R.string.video_unhide else R.string.swipe_hide)
+                stringResource(if (hidden) R.string.swipe_unhide else R.string.swipe_hide)
             }
             Box(
                 Modifier.matchParentSize()
