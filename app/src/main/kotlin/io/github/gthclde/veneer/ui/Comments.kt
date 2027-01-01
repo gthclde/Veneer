@@ -323,7 +323,10 @@ private fun CommentItem(
                     Text(" · $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
             }
-            LinkedText(comment, onLink, full = model.fullTexts[comment.id] == true, onFullChange = { model.fullTexts[comment.id] = it })
+            if (comment.text.isNotBlank()) {
+                LinkedText(comment, onLink, full = model.fullTexts[comment.id] == true, onFullChange = { model.fullTexts[comment.id] = it })
+            }
+            comment.gif?.let { CommentGifView(it) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val likes = stringResource(R.string.comments_likes_count, comment.likesText ?: "0")
                 Icon(

@@ -23,7 +23,7 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
 | androidx.sqlite (bundled driver) | 2.7.1 | Google Maven | Latest stable; JVM variant used by the tests. |
 | Kotlin Multiplatform plugin / Android KMP library plugin | 2.4.21 / 9.5.2 | Same versions as Kotlin and AGP | developer.android.com/kotlin/multiplatform/plugin |
 | OkHttp | 5.5.1 | Maven Central metadata (`com.squareup.okhttp3:okhttp`) | Apache-2.0. Feed and channel requests; no cookie jar. |
-| Coil 3 (`coil-compose`, `coil-network-okhttp`) | 3.6.3 | Maven Central metadata, git tags of github.com/coil-kt/coil | Apache-2.0. Thumbnails. |
+| Coil 3 (`coil-compose`, `coil-gif`, `coil-network-okhttp`) | 3.6.3 | Maven Central metadata, git tags of github.com/coil-kt/coil | Apache-2.0. Thumbnails, and the GIFs in comments (`coil-gif`, played by Android's own decoder). |
 | kotlinx-serialization-json | 1.13.0 | Maven Central metadata (`org.jetbrains.kotlinx:kotlinx-serialization-json`, released 2026-11-11), checked 2026-11-26 | Apache-2.0. Reads YouTube's page data; only the `JsonElement` tree API, no compiler plugin. |
 | WorkManager (`work-runtime`) | 2.12.0 | developer.android.com/jetpack/androidx/releases/work, Google Maven | Background feed refresh. |
 | compileSdk | 37.2 | SDK repository (dl.google.com/android/repository) | **Deviation:** brainstorm says 37 unless a 37.1-only API is needed. GeckoView 160 requires compiling against 37.2 and Compose UI 1.13 against 37.1, so the build fails on 37.0. |
@@ -1343,6 +1343,12 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   failed run now repeats on a fresh machine; only a second failure fails the run and opens an
   issue. Nothing is hidden: a real change fails on both. Comments may have no text, as YouTube
   lets people post a picture or GIF alone.
+- **2027-01-01 — GIFs in comments (issue #174, owner's OK).** YouTube's comments can carry a
+  GIF (all 162 seen were animated WebP from `i.ytimg.com`, none a still picture), with or
+  without text. Shown below the text, at most 240 x 160 dp, in their own shape from the start
+  so the list does not jump; a tap shows one large, another tap or Back closes it. They load
+  only when scrolled to, like thumbnails. With Android's animations switched off they stand
+  still. Only `https` addresses are loaded.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

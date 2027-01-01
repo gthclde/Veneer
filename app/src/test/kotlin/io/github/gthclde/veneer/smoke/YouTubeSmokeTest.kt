@@ -135,8 +135,8 @@ class YouTubeSmokeTest {
         val page = live { http.comments(token!!, client!!) }
         assertTrue("comments: ${page.comments.size}", page.comments.size >= 10)
         assertTrue("authors", page.comments.all { it.author.isNotBlank() })
-        // Not all: a comment can be a picture alone (issue #113).
-        assertTrue("texts", page.comments.count { it.text.isNotBlank() } >= page.comments.size / 2)
+        // A comment can be a GIF alone (issue #174).
+        assertTrue("text or GIF", page.comments.all { it.text.isNotBlank() || it.gif != null })
         assertTrue("times", page.comments.count { !it.publishedText.isNullOrBlank() } >= page.comments.size / 2)
         assertTrue("avatars", page.comments.count { it.avatarUrl?.startsWith("https://") == true } >= page.comments.size / 2)
         assertNotNull("next part", page.continuation)

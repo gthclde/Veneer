@@ -45,6 +45,18 @@ class CommentParsersTest {
         assertFalse(page.comments[1].pinned)
     }
 
+    /** Invented comments in the shape of real answers from 2027-01-01 (issue #174). */
+    @Test
+    fun `a GIF is read with its size, with or without text`() {
+        val comments = CommentParsers.page(fixture("comments-gif")).comments
+        assertEquals(listOf("g1", "g2", "g3", "g4"), comments.map { it.id })
+        assertEquals("", comments[0].text)
+        assertEquals(CommentGif("https://i.ytimg.com/c_exp/g1/498x279_webp_animated_original_aspect_ratio.webp", 498, 279), comments[0].gif)
+        assertTrue(comments[1].text.isNotBlank())
+        assertEquals(220, comments[1].gif?.width)
+        assertNull(comments[2].gif)
+    }
+
     @Test
     fun `the next part is appended without a header`() {
         val page = CommentParsers.page(fixture("comments-more"))
