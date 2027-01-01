@@ -16,6 +16,9 @@ object KnownLayoutFindings {
         // Links inside a text (LinkAnnotation, issue #95) are clickable nodes that carry no
         // text of their own in Compose's semantics tree; screen reader check pending in #63.
         Regex(".*/4[12]_player_description_.* \\| clickable without a label \\| .*") to 63,
+        Regex(".*/7[67]_about_.* \\| clickable without a label \\| .*") to 63,
+        // By design: a web address longer than the line, which ends in a revision's hash.
+        Regex(".*/76_about_notice \\| word broken \\| [a-f]+/[a-f]+") to 34,
     )
 
     fun covers(finding: LayoutFinding): Boolean = known.any { (pattern, _) -> pattern.matches(finding.key) }

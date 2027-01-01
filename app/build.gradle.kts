@@ -148,8 +148,27 @@ val fetchUblock = tasks.register<FetchUblock>("fetchUblock") {
     outputDir = layout.buildDirectory.dir("generated/ublock")
 }
 
+/** Puts the app's own licence and the list of included software into the app, for its About page. */
+abstract class CopyLicences : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY) abstract val texts: ConfigurableFileCollection
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val target = outputDir.get().asFile.resolve("licences")
+        target.deleteRecursively()
+        texts.forEach { it.copyTo(target.resolve(it.name)) }
+    }
+}
+
+val copyLicences = tasks.register<CopyLicences>("copyLicences") {
+    texts.from(rootProject.file("LICENSE"), rootProject.file("NOTICE"))
+    outputDir = layout.buildDirectory.dir("generated/licences")
+}
+
 androidComponents {
     onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(copyLicences, CopyLicences::outputDir)
         variant.sources.assets?.addGeneratedSourceDirectory(fetchUblock, FetchUblock::outputDir)
         // Gecko's native libraries are compressed in every build: the arm64 release APK is
         // 105 MB to download instead of 207 MB, and every Gecko update is a full download.

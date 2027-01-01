@@ -1349,6 +1349,18 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
   so the list does not jump; a tap shows one large, another tap or Back closes it. They load
   only when scrolled to, like thumbnails. With Android's animations switched off they stand
   still. Only `https` addresses are loaded.
+- **2027-01-01 — An About page (issue #34).** Settings → About Veneer: version, adapter in use,
+  source link, the licences and Diagnostics (which was a row of its own in the settings).
+  - The texts are the repository's own `LICENSE` and `NOTICE`, copied into the assets by the
+    build, and uBlock Origin's `LICENSE.txt`; there is no second copy to keep in step.
+  - GeckoView's licences are the engine's own page, `about:license`, which Mozilla builds in
+    with the licences of everything inside it. Links on it open in the browser.
+  - `NOTICE` names the exact versions of uBlock Origin and GeckoView and links their exact
+    source. A test compares them with `libs.versions.toml`, so a version bump has to update
+    `NOTICE`. GeckoView's revision is `SOURCE_REVISION_URL` in `modules/AppConstants.sys.mjs`
+    of the AAR's `assets/omni.ja`.
+  - Added to `NOTICE`: Okio, Accompanist, Guava, JSpecify, Compose Multiplatform, SQLite and
+    the Public Suffix List that OkHttp contains (MPL 2.0).
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

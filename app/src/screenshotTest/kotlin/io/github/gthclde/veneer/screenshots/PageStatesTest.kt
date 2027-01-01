@@ -53,6 +53,8 @@ class PageStatesTest : ScreenshotBase() {
     @Test fun diagnosticsIsAPageThatBackAndLinksLeave() {
         val navigator = Navigator().apply { open(Route.Settings) }
         show(world(fixtures = true), navigator = navigator)
+        compose.onNodeWithText(text(R.string.about_title)).performScrollTo().performClick()
+        settle()
         compose.onNodeWithText(text(R.string.open_diagnostics)).performScrollTo().performClick()
         settle()
         assertEquals(Route.Diagnostics, navigator.current)
@@ -66,6 +68,9 @@ class PageStatesTest : ScreenshotBase() {
         back()
         settle()
         assertEquals(Route.Diagnostics, navigator.current)
+        back()
+        settle()
+        assertEquals(Route.About, navigator.current)
         back()
         settle()
         assertEquals(Route.Settings, navigator.current)
