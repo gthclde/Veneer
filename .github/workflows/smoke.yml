@@ -52,7 +52,7 @@ jobs:
       - name: Smoke tests against live YouTube
         id: smoke
         continue-on-error: ${{ github.job == 'smoke' }} # the second machine decides
-        run: ./gradlew :app:testDebugUnitTest --tests 'io.github.gthclde.veneer.smoke.*' -Pveneer.smoke=true --rerun --console=plain
+        run: test "$GITHUB_JOB" != smoke && ./gradlew :app:testDebugUnitTest --tests 'io.github.gthclde.veneer.smoke.*' -Pveneer.smoke=true --rerun --console=plain
 
       - name: Summary
         if: always()
