@@ -14,7 +14,7 @@
     <string name="queue_shuffle_on">Shuffle: on</string>
     <string name="queue_shuffle_off">Shuffle: off</string>
     <string name="queue_repeat_off">Repeat: off</string>
-    <string name="queue_repeat_all">Repeat: whole queue</string>
+    <string name="queue_repeat_all">Repeat: entire queue</string>
     <string name="queue_repeat_one">Repeat: this video</string>
     <string name="queue_more">More queue options</string>
     <string name="open_diagnostics">Diagnostics</string>
@@ -30,24 +30,24 @@
     <string name="player_ad">Ad</string>
     <string name="player_loading">Loading…</string>
     <string name="player_ended">End of queue</string>
-    <string name="player_offline">No connection. The video starts when you\'re back online.</string>
+    <string name="player_offline">No internet connection. Playback starts when the connection is restored.</string>
     <!-- In the mini player, where there is room for one word. -->
     <string name="player_offline_short">Offline</string>
-    <string name="player_skip">Skip to next</string>
+    <string name="player_skip">Skip to next video</string>
     <string name="player_showing_page">The YouTube page is shown because the video did not start.</string>
     <string name="player_back_to_player">Back to player</string>
-    <string name="blocked_age">This video is age-restricted. YouTube only plays it for a signed-in, age-verified account, and Veneer has no sign-in.</string>
-    <string name="blocked_bot">YouTube asks to confirm that you are not a bot. That needs a sign-in; trying again later often works.</string>
-    <string name="blocked_sign_in">YouTube only plays this video for a signed-in account.</string>
+    <string name="blocked_age">This video is age-restricted. YouTube requires a signed-in, age-verified account to play it. Veneer does not support signing in.</string>
+    <string name="blocked_bot">YouTube requires confirmation that you are not a bot. This is only possible when signed in. Please try again later.</string>
+    <string name="blocked_sign_in">YouTube requires a signed-in account to play this video.</string>
     <string name="blocked_unavailable">This video cannot be played.</string>
     <string name="blocked_reason">YouTube says: %1$s</string>
 
     <string name="player_subtitles">Subtitles</string>
     <string name="player_subtitles_off">Off</string>
     <string name="player_quality_auto">Auto</string>
-    <string name="player_quality_auto_note">YouTube chooses the quality by itself, up to the one picked here.</string>
-    <string name="player_quality_mobile_note">Mobile data: this is the highest quality for mobile data.</string>
-    <string name="player_quality_lowered">YouTube plays %1$s. It lowers the quality by itself, for example when frames are dropped.</string>
+    <string name="player_quality_auto_note">YouTube selects the quality automatically, up to the quality selected here.</string>
+    <string name="player_quality_mobile_note">You are using mobile data. The selection applies to mobile data only.</string>
+    <string name="player_quality_lowered">Current quality: %1$s. YouTube reduces the quality automatically, for example when frames are dropped.</string>
     <string name="player_fullscreen">Full screen</string>
     <string name="player_exit_fullscreen">Exit full screen</string>
     <string name="player_collapse">Minimise player</string>
@@ -99,7 +99,7 @@
     <string name="video_short" translatable="false">Short</string>
     <string name="subscribe">Subscribe</string>
     <string name="subscribed">Subscribed</string>
-    <string name="channel_resolve_failed">Could not open that channel. Check the link and your connection.</string>
+    <string name="channel_resolve_failed">The channel could not be opened. Check the link and your internet connection.</string>
     <string name="subscriptions_empty">No subscriptions yet. Search for a channel and tap Subscribe on its page, or import a backup from Veneer or NewPipe, or your subscriptions from Google Takeout.</string>
     <string name="unsubscribe">Unsubscribe</string>
     <string name="unsubscribe_confirm">Unsubscribe from %1$s?</string>
@@ -115,11 +115,11 @@
     <string name="search_open">Search</string>
     <string name="search_hint">Search or paste a link</string>
     <string name="search_clear">Clear</string>
-    <string name="search_use_suggestion">Put in search field</string>
+    <string name="search_use_suggestion">Insert into search field</string>
     <string name="search_remove_history">Remove from search history</string>
     <string name="search_hide_shorts">Hide Shorts</string>
     <string name="search_no_results">No results.</string>
-    <string name="load_failed">Could not load this page. Check your connection.</string>
+    <string name="load_failed">The page could not be loaded. Check your internet connection.</string>
     <string name="retry">Try again</string>
     <string name="video_open_channel">Open channel</string>
     <string name="video_share">Share</string>
@@ -140,7 +140,7 @@
     <string name="comments_more_replies">Show more replies</string>
     <string name="comments_off">Comments are turned off.</string>
     <string name="comments_empty">No comments yet.</string>
-    <string name="comments_failed">Could not load the comments.</string>
+    <string name="comments_failed">The comments could not be loaded.</string>
     <string name="comments_close">Close comments</string>
     <plurals name="comments_replies">
         <item quantity="one">%s reply</item>
@@ -153,7 +153,7 @@
     <string name="diagnostics_copy_log">Copy log</string>
     <string name="diagnostics_save_log">Save log…</string>
     <string name="diagnostics_log_saved">Log saved.</string>
-    <string name="diagnostics_log_save_failed">Could not save the log.</string>
+    <string name="diagnostics_log_save_failed">The log could not be saved.</string>
     <string name="diagnostics_clear_log">Clear log</string>
     <string name="diagnostics_stats">Log player stats</string>
     <string name="diagnostics_ublock">uBlock Origin filter lists</string>
@@ -189,7 +189,7 @@
     <!-- Settings -->
     <string name="settings_title">Settings</string>
     <string name="settings_appearance">Appearance</string>
-    <string name="theme_system">As in the system</string>
+    <string name="theme_system">System default</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="settings_feed">Feed</string>
@@ -198,15 +198,15 @@
     <!-- Watched, hidden, history -->
     <string name="video_mark_watched">Mark as watched</string>
     <string name="video_mark_unwatched">Mark as unwatched</string>
-    <string name="video_hide">Hide from feed</string>
+    <string name="video_hide">Not interested</string>
     <string name="video_unhide">Show in feed again</string>
     <string name="feed_hide_watched">Hide watched videos</string>
     <string name="feed_show_hidden">Show hidden videos</string>
     <string name="tab_history">History</string>
     <string name="empty_search_channels">Search for channels</string>
-    <string name="history_off">Watch history is off: videos you play are not recorded.</string>
+    <string name="history_off">Watch history is turned off. Played videos are not recorded.</string>
     <string name="history_turn_on">Turn on</string>
-    <string name="history_incognito">Incognito: nothing is recorded.</string>
+    <string name="history_incognito">Incognito mode is turned on. Nothing is recorded.</string>
     <string name="history_empty">Videos you play appear here.</string>
     <string name="age_just_now">just now</string>
     <string name="history_watched_ago">Watched %1$s</string>
@@ -214,7 +214,7 @@
     <string name="history_clear">Clear watch history</string>
     <string name="history_clear_confirm">Remove all videos from the watch history? Resume positions are kept.</string>
     <string name="history_clear_do">Clear</string>
-    <string name="swipe_hide">Hide</string>
+    <string name="swipe_hide">Not interested</string>
     <string name="swipe_watched">Watched</string>
 
     <!-- Playlists -->
@@ -233,7 +233,7 @@
     <string name="playlists_empty">No playlists yet. Create one here, or use “Add to playlist” in a video’s menu.</string>
     <string name="playlist_move_up">Move up</string>
     <string name="playlist_move_down">Move down</string>
-    <string name="playlist_drag">Drag to move</string>
+    <string name="playlist_drag">Drag to reorder</string>
     <string name="playlist_remove">Remove from playlist</string>
     <string name="queue_save">Save as playlist</string>
     <plurals name="channel_subscribers">
@@ -254,54 +254,54 @@
         <item quantity="other">%1$d videos</item>
     </plurals>
     <plurals name="playlist_added">
-        <item quantity="one">Added to %2$s.</item>
-        <item quantity="other">%1$d videos added to %2$s.</item>
+        <item quantity="one">Added to “%2$s”.</item>
+        <item quantity="other">%1$d videos added to “%2$s”.</item>
     </plurals>
 
     <!-- Privacy -->
     <string name="settings_privacy">History and privacy</string>
     <string name="settings_incognito">Incognito</string>
-    <string name="settings_incognito_hint">Records no history, resume positions or searches until you turn it off or restart the app.</string>
+    <string name="settings_incognito_hint">History, resume positions and searches are not recorded until you turn this off or restart the app.</string>
     <string name="settings_watch_history">Watch history</string>
-    <string name="settings_resume">Resume where I left off</string>
+    <string name="settings_resume">Resume from last position</string>
     <string name="settings_search_history">Search history</string>
     <string name="settings_clear_positions">Clear resume positions</string>
-    <string name="settings_clear_positions_confirm">Forget where you stopped in every video? The watch history is kept.</string>
+    <string name="settings_clear_positions_confirm">Clear the resume positions of all videos? The watch history is kept.</string>
     <string name="settings_clear_searches">Clear search history</string>
-    <string name="settings_clear_searches_confirm">Remove all earlier searches?</string>
+    <string name="settings_clear_searches_confirm">Clear the entire search history?</string>
     <string name="incognito_chip">Incognito</string>
     <string name="incognito_off">Turn off incognito</string>
 
     <!-- Settings: playback, search, language -->
     <string name="settings_tab_order">Start tab and tab order</string>
-    <string name="settings_tab_order_hint">The first tab is the one the app starts on. Drag a tab by its handle here, or hold a tab on the start page and drag it.</string>
+    <string name="settings_tab_order_hint">The app opens with the first tab. To change the order, drag a tab by its handle here, or touch and hold a tab on the start page and drag it.</string>
     <string name="settings_tab_order_separator" translatable="false">\u0020·\u0020</string>
     <string name="settings_start_tab">Start tab</string>
     <string name="settings_app_language">App language</string>
     <string name="settings_playback">Playback</string>
     <string name="settings_prefer_original">Prefer original audio</string>
-    <string name="settings_prefer_original_hint">When a video has several audio tracks (dubs), play the one it was made in.</string>
+    <string name="settings_prefer_original_hint">If a video has several audio tracks, such as dubbed versions, the original audio is played.</string>
     <string name="settings_audio_language">Preferred audio language</string>
-    <string name="settings_audio_language_hint">Plays this track when a video has it.</string>
-    <string name="settings_audio_language_hint_after_original">Used when the original track cannot be told apart.</string>
+    <string name="settings_audio_language_hint">Used when a video has an audio track in this language.</string>
+    <string name="settings_audio_language_hint_after_original">Used when the original audio track cannot be identified.</string>
     <string name="settings_none">None</string>
     <string name="settings_subtitles">Subtitles</string>
-    <string name="settings_subtitles_hint">Turned on for every video that has them in this language. The CC button in the player changes them for one video.</string>
-    <string name="settings_subtitles_auto">Also generated subtitles</string>
-    <string name="settings_subtitles_auto_hint">Use YouTube\'s automatic subtitles when no others exist in this language.</string>
+    <string name="settings_subtitles_hint">Subtitles are turned on for every video that has them in this language. Use the CC button in the player to change them for the current video.</string>
+    <string name="settings_subtitles_auto">Include automatic subtitles</string>
+    <string name="settings_subtitles_auto_hint">Uses YouTube’s automatically generated subtitles when no others are available in this language.</string>
     <string name="settings_quality_auto">Automatic video quality</string>
-    <string name="settings_quality_auto_hint">YouTube chooses the quality by itself, up to the highest quality set below. Off: the highest quality is always played.</string>
+    <string name="settings_quality_auto_hint">YouTube selects the quality automatically, up to the highest quality set below. When turned off, the highest quality is always used.</string>
     <string name="settings_video_quality">Highest video quality</string>
-    <string name="settings_video_quality_hint">On Wi-Fi and other networks without a data limit. Also set from the player. Audio quality is never lowered.</string>
+    <string name="settings_video_quality_hint">Applies to Wi-Fi and other networks without a data limit. Can also be changed in the player. The audio quality is never reduced.</string>
     <string name="settings_mobile_quality">Highest video quality on mobile data</string>
-    <string name="settings_quality_background">Lower video quality in the background</string>
+    <string name="settings_quality_background">Reduce video quality in the background</string>
     <string name="settings_stay_paused">Stay paused after voice typing and calls</string>
-    <string name="settings_stay_paused_hint">A workaround for cars and headsets that send “play” when voice typing or a call ends, even if you had paused the video yourself. While this is on, a play from the car or headset is ignored during such an interruption and for 10 seconds after it, if the video was paused before. The app, the notification and the lock screen always work.</string>
-    <string name="settings_quality_background_hint">After 30 seconds with the app out of sight. Saves data and battery; the sound stays the same.</string>
-    <string name="settings_mobile_quality_hint">Data saver: used on metered connections.</string>
+    <string name="settings_stay_paused_hint">Some cars and headsets send a play command when voice typing or a call ends, even if you had paused the video. When this setting is on, such commands are ignored during the interruption and for 10 seconds afterwards if the video was already paused. The controls in the app, in the notification and on the lock screen are not affected.</string>
+    <string name="settings_quality_background_hint">Applies after the app has been in the background for 30 seconds. Saves data and battery power. The audio quality is not affected.</string>
+    <string name="settings_mobile_quality_hint">Applies to metered connections and saves data.</string>
     <string name="settings_search">Search</string>
     <string name="settings_remote_suggestions">Suggestions from YouTube</string>
-    <string name="settings_remote_suggestions_hint">Sends what you type to YouTube while you type. Earlier searches are always suggested.</string>
+    <string name="settings_remote_suggestions_hint">Your input is sent to YouTube as you type. Suggestions from your search history are always shown.</string>
 
     <!-- Import -->
     <!-- Settings section with Import and Export (issue #28). -->
@@ -313,14 +313,14 @@
     <string name="settings_export_hint">Subscriptions, playlists, history and settings in one ZIP file.</string>
     <string name="export_writing">Exporting…</string>
     <string name="export_done">Export finished</string>
-    <string name="export_note">The file also holds your settings. It is not encrypted: anyone who has it can read your watch and search history.</string>
-    <string name="export_failed">Exporting failed. No backup was saved.</string>
+    <string name="export_note">The file also contains your settings. It is not encrypted: anyone with access to it can read your watch and search history.</string>
+    <string name="export_failed">Export failed. No backup was saved.</string>
     <string name="import_reading">Reading the file…</string>
     <string name="import_writing">Importing…</string>
     <string name="import_found_backup">NewPipe backup</string>
     <string name="import_found_newpipe_subscriptions">NewPipe subscriptions</string>
     <string name="import_found_takeout">Google Takeout subscriptions</string>
-    <string name="import_merge_note">Merged with what is already here: nothing is replaced or removed, and importing the same file again adds nothing twice.</string>
+    <string name="import_merge_note">The data is merged with your existing data. Nothing is replaced or removed, and importing the same file again does not create duplicates.</string>
     <string name="import_do">Import</string>
     <string name="import_done">Import finished</string>
     <string name="import_close">Close</string>
@@ -328,13 +328,13 @@
     <string name="import_newer_version">This backup was made by a newer version of Veneer. Update the app, then import it again.</string>
     <string name="import_found_veneer">Veneer backup</string>
     <string name="import_use_settings">Use the settings from the backup</string>
-    <string name="import_use_settings_hint">Replaces your settings here, except for adapter updates.</string>
+    <string name="import_use_settings_hint">Replaces your current settings, except for YouTube compatibility updates.</string>
     <plurals name="import_unreadable_entries">
-        <item quantity="one">%1$d entry could not be read and is left out.</item>
-        <item quantity="other">%1$d entries could not be read and are left out.</item>
+        <item quantity="one">%1$d entry could not be read and will be skipped.</item>
+        <item quantity="other">%1$d entries could not be read and will be skipped.</item>
     </plurals>
-    <string name="import_write_failed">Importing failed. Nothing was changed.</string>
-    <string name="import_nothing">Nothing to import was found in this file.</string>
+    <string name="import_write_failed">Import failed. No changes were made.</string>
+    <string name="import_nothing">This file contains no data that can be imported.</string>
     <plurals name="playlist_add_title">
         <item quantity="one">Add to playlist</item>
         <item quantity="other">Add %1$d videos to playlist</item>
@@ -348,8 +348,8 @@
         <item quantity="other">%1$d new subscriptions</item>
     </plurals>
     <plurals name="import_subscriptions_known">
-        <item quantity="one">%1$d subscription already here</item>
-        <item quantity="other">%1$d subscriptions already here</item>
+        <item quantity="one">%1$d already subscribed</item>
+        <item quantity="other">%1$d already subscribed</item>
     </plurals>
     <plurals name="import_history">
         <item quantity="one">%1$d watch history entry</item>
@@ -399,7 +399,7 @@
     <string name="live_sort_newest">Newest</string>
     <string name="live_sort_fewest">Fewest viewers</string>
     <string name="live_sort_oldest">Oldest</string>
-    <string name="channel_tab_empty">Nothing here.</string>
+    <string name="channel_tab_empty">No content available.</string>
     <string name="feed_live_now">Live now</string>
     <string name="feed_streams_tab">Streams</string>
     <string name="feed_streams_empty">No live or scheduled streams from your subscriptions.</string>
@@ -407,18 +407,18 @@
     <string name="video_upcoming">Upcoming</string>
     <string name="stream_starts">Starts %1$s</string>
     <plurals name="import_skipped">
-        <item quantity="one">%1$d entry from other services (SoundCloud, PeerTube, …) left out.</item>
-        <item quantity="other">%1$d entries from other services (SoundCloud, PeerTube, …) left out.</item>
+        <item quantity="one">%1$d entry from other services (SoundCloud, PeerTube, …) skipped.</item>
+        <item quantity="other">%1$d entries from other services (SoundCloud, PeerTube, …) skipped.</item>
     </plurals>
     <plurals name="feed_streams">
         <item quantity="one">Streams (%1$d)</item>
         <item quantity="other">Streams (%1$d)</item>
     </plurals>
     <string name="settings_updates">Updates</string>
-    <string name="settings_adapter_updates">Adapter updates</string>
-    <string name="settings_adapter_updates_hint">Download fixes for the part of Veneer that works with YouTube\'s pages, without waiting for an app update. Off by default.</string>
-    <string name="settings_adapter_built_in">In use: the adapter built into the app (%1$s)</string>
-    <string name="settings_adapter_downloaded">In use: a downloaded adapter (from %1$s)</string>
+    <string name="settings_adapter_updates">YouTube compatibility updates</string>
+    <string name="settings_adapter_updates_hint">Downloads fixes for the component that works with YouTube’s pages, without requiring an app update. Off by default.</string>
+    <string name="settings_adapter_built_in">In use: built-in version (%1$s)</string>
+    <string name="settings_adapter_downloaded">In use: downloaded version (from %1$s)</string>
     <string name="settings_adapter_never_checked">Not checked yet</string>
     <string name="settings_adapter_last_check">Last checked %1$s: %2$s</string>
     <string name="settings_adapter_last_check_only">Last checked %1$s</string>
@@ -427,22 +427,22 @@
     <string name="settings_adapter_result_installed">new version installed</string>
     <string name="settings_adapter_result_none">no update published</string>
     <string name="settings_adapter_result_rejected">update rejected (failed the security check)</string>
-    <string name="settings_adapter_result_failed">check failed (no connection?)</string>
+    <string name="settings_adapter_result_failed">failed. Check your internet connection.</string>
     <string name="settings_adapter_check_now">Check now</string>
-    <string name="settings_adapter_confirm_title">Turn on adapter updates?</string>
-    <string name="settings_adapter_confirm_text">Veneer will look for a newer YouTube adapter once a day, in the releases of github.com/gthclde/Veneer, and use it for the next videos. The adapter is the script that finds and controls YouTube\'s player in the page. It is signed by Veneer\'s developer, checked before use, and only used with an app version it fits. It is code that F-Droid or the app store you installed Veneer from has not checked. You can switch this off at any time; the built-in adapter is then used again.</string>
+    <string name="settings_adapter_confirm_title">Turn on YouTube compatibility updates?</string>
+    <string name="settings_adapter_confirm_text">Once a day, Veneer checks the releases of github.com/gthclde/Veneer for a newer YouTube adapter and uses it for subsequent videos. The adapter is the script that locates and controls YouTube’s player on the page. It is signed by the developer of Veneer, verified before use, and only used with compatible app versions. This code has not been reviewed by F-Droid or the app store from which you installed Veneer. You can turn this off at any time. The built-in adapter is then used again.</string>
     <string name="settings_adapter_confirm_on">Turn on</string>
-    <string name="player_go_live">Go to the live edge</string>
+    <string name="player_go_live">Jump to live</string>
     <string name="settings_links">Links</string>
     <string name="settings_open_links">Open YouTube links with Veneer</string>
-    <string name="settings_open_links_all">On for all YouTube addresses.</string>
-    <string name="settings_open_links_some">On for %1$d of %2$d YouTube addresses. Tap, then “Add link” to add the others.</string>
-    <string name="settings_open_links_off">Off. Tap, then “Add link” and select the YouTube addresses. An address another app (such as NewPipe) already opens must be turned off there first.</string>
+    <string name="settings_open_links_all">Turned on for all YouTube addresses.</string>
+    <string name="settings_open_links_some">Turned on for %1$d of %2$d YouTube addresses. To add the others, tap here and select “Add link”.</string>
+    <string name="settings_open_links_off">Turned off. To turn it on, tap here, select “Add link” and choose the YouTube addresses. If another app, such as NewPipe, already opens an address, turn it off in that app first.</string>
     <string name="playlists_own">Your playlists</string>
-    <string name="playlists_saved">Saved from YouTube</string>
+    <string name="playlists_saved">Saved YouTube playlists</string>
     <string name="playlist_save">Save playlist</string>
     <string name="playlist_unsave">Remove from saved playlists</string>
     <string name="playlist_saved">Saved in Playlists</string>
-    <string name="playlist_loading_all">Loading the whole playlist …</string>
-    <string name="playlist_remote_empty">This playlist has no videos that can be played.</string>
+    <string name="playlist_loading_all">Loading the entire playlist…</string>
+    <string name="playlist_remote_empty">This playlist contains no playable videos.</string>
 </resources>
