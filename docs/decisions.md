@@ -17,8 +17,8 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
 | Compose BOM | 2026.11.01 | developer.android.com/develop/ui/compose/bom/bom-mapping, Google Maven | |
 | Room | 3.0.3 (`androidx.room3`) | developer.android.com/jetpack/androidx/releases/room3 | 3.1.0 is alpha. With `androidx.sqlite:sqlite-bundled` 2.7.1 and the Room Gradle plugin (schemas in `app/schemas`). |
 | Media3 | 1.11.1 | developer.android.com/jetpack/androidx/releases/media3 | 1.12.0 is beta. |
-| GeckoView | 161.0.20261118180411 | maven.mozilla.org (`org.mozilla.geckoview:geckoview`, `maven-metadata.xml`: latest and release, updated 2026-11-24), checked 2026-11-30 | Matches the brainstorm (161.x). Its POM declares `play-services-fido`, which is excluded (see 2026-11-30). |
-| uBlock Origin | 1.77.0 | git tags of github.com/gorhill/uBlock | Official Firefox build from the GitHub release, fetched at build time and pinned by SHA-256. |
+| GeckoView | 162.0.20261218144139 | maven.mozilla.org (`org.mozilla.geckoview:geckoview`, `maven-metadata.xml`: latest and release, updated 2026-12-21), checked 2027-01-01 | The brainstorm says 161.x; security fixes come only with the current version. Its POM declares `play-services-fido`, which is excluded (see 2026-11-30). |
+| uBlock Origin | 1.78.2 | git tags of github.com/gorhill/uBlock | Official Firefox build from the GitHub release, fetched at build time and pinned by SHA-256. |
 | kotlinx-coroutines / lifecycle-runtime-ktx | 1.11.0 / 2.11.1 | Maven Central, Google Maven | Latest stable. |
 | androidx.sqlite (bundled driver) | 2.7.1 | Google Maven | Latest stable; JVM variant used by the tests. |
 | Kotlin Multiplatform plugin / Android KMP library plugin | 2.4.21 / 9.5.2 | Same versions as Kotlin and AGP | developer.android.com/kotlin/multiplatform/plugin |
@@ -1361,6 +1361,16 @@ Checked 2026-11-23. Re-check before every release, on the vendor's site, not fro
     of the AAR's `assets/omni.ja`.
   - Added to `NOTICE`: Okio, Accompanist, Guava, JSpecify, Compose Multiplatform, SQLite and
     the Public Suffix List that OkHttp contains (MPL 2.0).
+- **2027-01-01 — GeckoView 162 and uBlock Origin 1.78.2 (issue #39).** From 161.0.20261118180411
+  and 1.77.0. Engine updates carry Mozilla's security fixes; the older 161 build the issue named
+  was superseded by then.
+  - Compared with 161: same manifest and permissions, same dependencies (play-services-fido stays
+    excluded), no change to an engine setting that matters here (WebRTC and form autofill only).
+    No change to Veneer's code was needed.
+  - uBO 1.78 needs Gecko 128 or newer, no longer uses WebAssembly, and contains one security fix
+    (an untainted `postMessage` in its scriptlets). 1.78.3 is still a release candidate.
+  - GeckoView's exact source revision for `NOTICE` is also the `<tag>` in its POM, which is
+    easier to read than `omni.ja`.
 - **2026-11-28 — Player controls (owner: "not very pretty"; grabbing the seek bar at its start
   went "back").** The Material slider is replaced by a slim seek bar: a thin neon line that
   thickens while dragged, a small dot as thumb, tap or drag anywhere; set in from the screen

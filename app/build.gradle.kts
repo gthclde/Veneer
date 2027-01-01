@@ -144,7 +144,7 @@ abstract class FetchUblock : DefaultTask() {
 val ublockVersion = libs.versions.ublock.get()
 val fetchUblock = tasks.register<FetchUblock>("fetchUblock") {
     url = "https://github.com/gorhill/uBlock/releases/download/$ublockVersion/uBlock0_$ublockVersion.firefox.signed.xpi"
-    sha256 = "894ea48dedd26a637ab98ba627ae70b7ed94798eabfd4b089f5e5e73524a24eb"
+    sha256 = "8e2ab7a53250b3543318fe5bf98c5017333296b5d24d6070add67142818d10fe"
     outputDir = layout.buildDirectory.dir("generated/ublock")
 }
 
