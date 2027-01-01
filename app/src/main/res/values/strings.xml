@@ -198,6 +198,16 @@
     <string name="theme_dark">Dark</string>
     <string name="settings_feed">Feed</string>
     <string name="settings_about">About</string>
+    <string name="about_title">About Veneer</string>
+    <string name="about_hint">Version, licences and diagnostics</string>
+    <string name="about_version">Version</string>
+    <string name="about_adapter">YouTube adapter</string>
+    <string name="about_source">Source code</string>
+    <string name="about_diagnostics_hint">Log and player information for reporting a problem</string>
+    <string name="about_licences">Licences</string>
+    <string name="about_engine_hint">Mozilla Public License 2.0, and the licences of the software it contains</string>
+    <string name="about_notice">All included software</string>
+    <string name="about_notice_hint">Authors, licences and source code</string>
 
     <!-- Watched, hidden, history -->
     <string name="video_mark_watched">Mark as watched</string>

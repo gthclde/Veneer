@@ -93,6 +93,9 @@ abstract class ScreenshotBase {
                     onPlayerExpandedChange = onPlayerExpandedChange,
                     onReorderingChange = {},
                     onPlayerBounds = {},
+                    versionName = "1.2.3",
+                    // The engine draws this page itself; there is no engine in a test.
+                    engineLicencesPage = { _, _ -> },
                     diagnosticsPage = { onBack, modifier ->
                         DiagnosticsScreen(world.gecko, world.player, "1.2.3", onCopyLog = {}, onSaveLog = {}, onBack = onBack, modifier = modifier)
                     },

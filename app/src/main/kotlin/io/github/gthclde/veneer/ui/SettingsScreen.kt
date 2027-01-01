@@ -82,7 +82,7 @@ fun SettingsScreen(
     adapterUpdates: AdapterUpdates,
     watchHistory: HistoryRepository,
     searchHistory: SearchHistoryRepository,
-    onOpenDiagnostics: () -> Unit,
+    onOpenAbout: () -> Unit,
     onImport: () -> Unit,
     onExport: () -> Unit,
     onBack: () -> Unit,
@@ -314,10 +314,7 @@ fun SettingsScreen(
             }
 
             SettingsSection(R.string.settings_about)
-            Text(
-                stringResource(R.string.open_diagnostics),
-                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenDiagnostics).padding(horizontal = 16.dp, vertical = 12.dp),
-            )
+            ClickRow(stringResource(R.string.about_title), stringResource(R.string.about_hint), onClick = onOpenAbout)
         }
     }
     if (page.dialog == SettingsDialog.AdapterConsent) {

@@ -43,6 +43,7 @@ import io.github.gthclde.veneer.ui.PlaylistPicker
 import io.github.gthclde.veneer.ui.PlaylistPickerDialog
 import io.github.gthclde.veneer.ui.Route
 import io.github.gthclde.veneer.ui.DiagnosticsScreen
+import io.github.gthclde.veneer.ui.EngineLicencesScreen
 import io.github.gthclde.veneer.ui.FullscreenController
 import io.github.gthclde.veneer.ui.ScreenMode
 import io.github.gthclde.veneer.ui.AppScreen
@@ -152,6 +153,8 @@ class MainActivity : ComponentActivity() {
                                 setPictureInPictureParams(pipParams())
                             }
                         },
+                        versionName = versionName,
+                        engineLicencesPage = { onBack, modifier -> EngineLicencesScreen(app.gecko.runtime, onBack, modifier) },
                         diagnosticsPage = { onBack, modifier ->
                             DiagnosticsScreen(
                                 app.gecko, player, versionName,

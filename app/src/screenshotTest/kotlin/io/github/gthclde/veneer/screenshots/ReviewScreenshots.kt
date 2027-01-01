@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -478,6 +479,29 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         capture(dir, "53_settings_tab_order")
     }
 
+    /** Settings → About: the version, the source and the licences (issue #34). */
+    @Test fun about() {
+        show(world())
+        compose.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
+        settle()
+        compose.onNodeWithText(text(R.string.about_title)).performScrollTo()
+        settle()
+        capture(dir, "74_settings_about")
+        compose.onNodeWithText(text(R.string.about_title)).performClick()
+        settle()
+        capture(dir, "75_about")
+        compose.onNodeWithText(text(R.string.about_notice)).performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("uBlock Origin", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        settle()
+        capture(dir, "76_about_notice")
+        back()
+        settle()
+        compose.onNodeWithText("Apache License 2.0").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("TERMS AND CONDITIONS", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        settle()
+        capture(dir, "77_about_licence")
+    }
+
     /** Diagnostics, a page like the others: the mini player stays below it (issue #48). */
     @Test fun diagnostics() {
         val world = world()
@@ -487,6 +511,8 @@ abstract class ReviewScreenshots(private val language: String) : ScreenshotBase(
         DebugLog.clear()
         listOf("app start", "feed refresh: 8 channels, 3 new videos", "play smpl0000000", "quality: hd1080").forEach(DebugLog::add)
         compose.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
+        settle()
+        compose.onNodeWithText(text(R.string.about_title)).performScrollTo().performClick()
         settle()
         compose.onNodeWithText(text(R.string.open_diagnostics)).performScrollTo().performClick()
         settle()

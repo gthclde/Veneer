@@ -202,7 +202,9 @@ fun AppScreen(
     onReorderingChange: (Boolean) -> Unit,
     onPlayerBounds: (Rect) -> Unit,
     /** The diagnostics page; the activity fills it in, as copying and saving the log are its job. */
+    versionName: String,
     diagnosticsPage: @Composable (onBack: () -> Unit, modifier: Modifier) -> Unit,
+    engineLicencesPage: @Composable (onBack: () -> Unit, modifier: Modifier) -> Unit,
     onImport: () -> Unit,
     onExport: () -> Unit,
 ) {
@@ -307,7 +309,9 @@ fun AppScreen(
             http = http,
             navigator = navigator,
             homeBack = back == BackAction.Home,
+            versionName = versionName,
             diagnosticsPage = diagnosticsPage,
+            engineLicencesPage = engineLicencesPage,
             onImport = onImport,
             onExport = onExport,
             // Covered by the open player: not there for a screen reader either (issue #62).
@@ -1063,7 +1067,9 @@ private fun MainContent(
     http: YouTubeHttp,
     navigator: Navigator,
     homeBack: Boolean,
+    versionName: String,
     diagnosticsPage: @Composable (onBack: () -> Unit, modifier: Modifier) -> Unit,
+    engineLicencesPage: @Composable (onBack: () -> Unit, modifier: Modifier) -> Unit,
     onImport: () -> Unit,
     onExport: () -> Unit,
     modifier: Modifier,
@@ -1097,8 +1103,11 @@ private fun MainContent(
                 modifier = modifier,
             )
             Route.Search -> SearchScreen(search, searchHistory, watchHistory, player, openChannel, onOpen = navigator::open, onBack = navigator::back, modifier = modifier)
-            Route.Settings -> SettingsScreen(settings, player, refresher, adapterUpdates, watchHistory, searchHistory, onOpenDiagnostics = { navigator.open(Route.Diagnostics) }, onImport, onExport, onBack = navigator::back, modifier)
+            Route.Settings -> SettingsScreen(settings, player, refresher, adapterUpdates, watchHistory, searchHistory, onOpenAbout = { navigator.open(Route.About) }, onImport, onExport, onBack = navigator::back, modifier)
+            Route.About -> AboutScreen(versionName, adapterUpdates, onOpen = navigator::open, onBack = navigator::back, modifier)
             Route.Diagnostics -> diagnosticsPage(navigator::back, modifier)
+            is Route.Licence -> LicenceScreen(route.text, onBack = navigator::back, modifier)
+            Route.EngineLicences -> engineLicencesPage(navigator::back, modifier)
             is Route.Channel -> ChannelScreen(route.channelId, route.name, http, subscriptions, refresher, watchHistory, player, settings, onOpen = navigator::open, onBack = navigator::back, modifier)
             is Route.Playlist -> PlaylistScreen(route.playlistId, playlists, watchHistory, player, openChannel, onBack = navigator::back, modifier)
             is Route.RemotePlaylist -> RemotePlaylistScreen(route.playlistId, route.title, http, playlists, watchHistory, player, openChannel, onOpen = navigator::open, onBack = navigator::back, modifier)
